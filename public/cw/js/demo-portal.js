@@ -7,6 +7,7 @@ import { FORM_NOTE, WORKFLOW_NOTE, formToPortal, workflowToPortal } from "./port
 import { canModeratorEdit, changedFields, cleanProposed, sectorLabel, validateSend } from "./rules.js";
 import { ApiError } from "./api.js";
 import { APPROVED, APPROVED_LABEL, canApprove, portalHistory } from "./portal-rules.js";
+import { plural } from "./sector-grid.js";
 
 const slugOf = (s) => String(s ?? "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const at = (days) => new Date(Date.now() + (Number(days) || 0) * 864e5).toISOString();
@@ -21,7 +22,7 @@ const DECISIONS = {
   unpublish: { from: "published", to: "unpublished", admin: true, label: "Unpublished", kind: "unpublished" },
   republish: { from: "unpublished", to: "published", admin: true, label: "Published again", kind: "published" },
 };
-const KIND_LABEL = { submitted: "Submitted", opened: "Opened for review", draft: "Draft saved", approved: "Approved", requested: "Publish requested", edited: "Edited", previewed: "Previewed", published: "Published", failed: "Publish failed", unpublished: "Unpublished", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened", removed: "Removed", roles: "Roles and sectors", fields: "Field changes", suggestions: "Suggested fields", sectors: "Sector changes", other: "Other" };
+const KIND_LABEL = { submitted: "Submitted", opened: "Opened for review", draft: "Draft saved", approved: "Approved", requested: "Publish requested", edited: "Edited", previewed: "Previewed", published: "Published", failed: "Publish failed", unpublished: "Unpublished", sent_back: "Sent back", rejected: "Rejected", reopened: "Reopened", removed: "Removed", roles: "Roles and sectors", fields: "Field changes", suggestions: "Suggested fields", sectors: "Sector changes", plugins: "Plugin events", other: "Other" };
 /** The kind of a workflow history line (the same reading as the server's Audit Log, src/lib/auditLog.ts). */
 export function historyKind(text) {
   const t = String(text);
@@ -296,6 +297,70 @@ export function createDemoPortal(mock, { formItems = [], suggestions = [], plugi
     return Promise.resolve({ success: true, sectors: list.map((x) => ({ slug: x, name: (sectorOf(x) || {}).name || x })) });
   }
 
+  // ---- Admin > Plugins (Phase C): the plugins behind the demo's "Added by plugin" fields, with the same enable / disable / uninstall
+  const pluginList = [];
+  for (const s of mock.sectors) for (const f of s.formFields || []) {
+    if (f.source !== "plugin") continue;
+    const key = slugOf(f.pluginName || "plugin") || "plugin";
+    let p = pluginList.find((x) => x.key === key);
+    if (!p) {
+      p = { key, name: f.pluginName || "A plugin", version: "1.2.0", description: "Adds a directory of local robot dealers and service centres to sector pages.", enabled: true, adminState: "on", uninstalledAt: null, installedAt: at(-30), updatedAt: at(-3), refs: [] };
+      pluginList.push(p);
+    }
+    p.refs.push({ sector: s.slug, id: f.id, state: "created" });
+  }
+  const refField = (r) => ((sectorAny(r.sector) || {}).formFields || []).find((f) => f.id === r.id);
+  const pluginEffect = (adminState) => (adminState === "uninstalled" ? "archived" : adminState === "disabled" ? "hidden" : "active");
+  function pluginView(p) {
+    const counts = { created: 0, skipped: 0, hidden: 0, archived: 0 };
+    p.refs.forEach((r) => { counts[r.state] = (counts[r.state] || 0) + 1; });
+    const sectors = Array.from(new Set(p.refs.map((r) => r.sector))).map((slug) => ({ slug, name: (sectorAny(slug) || {}).name || slug }));
+    return { key: p.key, name: p.name, version: p.version, description: p.description, enabled: p.enabled, state: pluginEffect(p.adminState), wpState: "active", adminState: p.adminState,
+      uninstalledAt: p.uninstalledAt, installedAt: p.installedAt, updatedAt: p.updatedAt, sectors, counts,
+      fields: p.refs.map((r) => { const f = refField(r) || {}; const s = sectorAny(r.sector) || {}; return { sector: r.sector, sectorName: s.name || r.sector, slug: f.slug || "", name: f.name || "", state: r.state, status: f.status || "", note: "", contributions: f.slug ? usedBy(s, f) : 0 }; }) };
+  }
+  async function pluginsOf(actor) { // (not "plugins": that is the plugin names this function was given)
+    if (!actor.isAdmin) throw new ApiError(403, "FORBIDDEN", "You do not have access to this.");
+    return { plugins: pluginList.map(pluginView), syncConfigured: true };
+  }
+  // the same rule as the app (src/lib/pluginRegistry.ts): the demo has no WordPress, so only the Admin's choice moves the fields; only a
+  // field that still has the status the plugin gave it changes (an Admin's own change in between stays)
+  const HOLD = { active: "created", hidden: "hidden", archived: "archived" };
+  const FROM = { active: { hidden: ["hidden"], archived: ["archived"] }, hidden: { created: ["active"], archived: ["archived"] }, archived: { created: ["active", "hidden"], hidden: ["active", "hidden"] } };
+  function movePluginFields(p, to) {
+    const target = HOLD[to];
+    let n = 0;
+    for (const r of p.refs) {
+      if (r.state === target || !FROM[to][r.state]) continue;
+      const f = refField(r);
+      if (f && FROM[to][r.state].includes(f.status)) { f.status = target === "created" ? "active" : target; f.active = f.status === "active"; r.state = target; n += 1; }
+      else if (r.state !== "created") r.state = "created"; // an Admin changed the field in between: it follows the plugin again
+    }
+    p.refs.forEach((r) => { const s = sectorAny(r.sector); if (s) offered(s); });
+    p.updatedAt = new Date().toISOString();
+    return n;
+  }
+  function changePlugin(actor, key, body = {}) {
+    if (!actor.isAdmin) throw new ApiError(403, "FORBIDDEN", "You do not have access to this.");
+    const p = pluginList.find((x) => x.key === key);
+    if (!p) throw new ApiError(404, "NOT_FOUND", "We could not find that plugin.");
+    let message;
+    if (body.action === "uninstall") {
+      if (p.adminState === "uninstalled") return Promise.resolve({ success: true, message: "It is uninstalled already." });
+      const n = movePluginFields(p, "archived");
+      p.adminState = "uninstalled"; p.enabled = false; p.uninstalledAt = new Date().toISOString();
+      message = `${p.name} is uninstalled from the portal: ${plural(n, "field")} archived. Every contribution is kept. To bring it back, switch it on here; to remove the plugin itself, delete it in WordPress.`;
+    } else if (typeof body.enabled === "boolean") {
+      const wanted = body.enabled ? "on" : "disabled";
+      if (p.adminState === wanted || (!body.enabled && p.adminState === "uninstalled")) return Promise.resolve({ success: true, message: body.enabled ? "It is on already." : "It is off already." });
+      const n = movePluginFields(p, pluginEffect(wanted));
+      p.adminState = wanted; p.enabled = body.enabled; p.uninstalledAt = null;
+      message = body.enabled ? `${p.name} is enabled: ${plural(n, "field")} back for members.` : `${p.name} is disabled: ${plural(n, "field")} switched off for members. Contributions keep their fields.`;
+    } else throw new ApiError(400, "VALIDATION_FAILED", "Send { enabled } or { action: \"uninstall\" }.");
+    log(actor.name, "Admin", "plugins", `Plugin · ${p.name}`, message);
+    return Promise.resolve({ success: true, message });
+  }
+
   // ---- the Approved step (portal-rules.js, migration 030) on top of the mock's own workflow (api.js MockAdapter, which the plugin bundles)
   async function act(base, actor, id, action, payload = {}) {
     const it = mock.items.find((x) => x.id === Number(id));
@@ -361,6 +426,8 @@ export function createDemoPortal(mock, { formItems = [], suggestions = [], plugi
       addSector: (body) => addSector(actor, body),
       changeSector: (slug, change) => changeSector(actor, slug, change),
       setReviewerSectors: (name, sectors) => setReviewerSectors(actor, name, sectors),
+      plugins: () => pluginsOf(actor),
+      changePlugin: (key, body) => changePlugin(actor, key, body),
       auditLog: (q) => auditLog(actor, q),
       sectorCounts: () => sectorCounts(),
       mine: () => mock.mine({ name: actor.name, type: role === "admin" ? "Administrator" : "Moderator", minor: false }),

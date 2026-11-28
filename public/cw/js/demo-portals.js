@@ -60,7 +60,7 @@ export const NAV = {
   website: [["sector", "Robots by Sector"], ["ideas", "Community Ideas"], ["form", "Share Your Idea"], ["mine", "My Contributions"]],
   contributor: [["home", "Dashboard"], ["sectors", "Sectors"], ["mine", "My Contributions"]],
   moderator: [["moderation", "Moderation"], ["mine", "My Contributions"]],
-  admin: [["overview", "Overview"], ["requests", "Publish Requests"], ["sector-forms", "Sector Forms"], ["sectors-admin", "Sectors"], ["users", "Users & Roles"], ["ideas", "Community Ideas"], ["audit", "Audit Log"]],
+  admin: [["overview", "Overview"], ["requests", "Publish Requests"], ["sector-forms", "Sector Forms"], ["sectors-admin", "Sectors"], ["plugins", "Plugins"], ["users", "Users & Roles"], ["ideas", "Community Ideas"], ["audit", "Audit Log"]],
 };
 export const memberNav = (role) => [["home", "Home"], ...role.sections, ["sectors", "Sectors"], ["mine", "My Contributions"], ["form", "Share Your Idea"], ["notifications", "Notifications"], ["profile", "Profile & settings"]];
 
@@ -212,6 +212,7 @@ export function mountPortals(el, ctx) {
     if (page === "sectors-admin") return adm((m) => S.sectorsAdmin.mount(m, { adapter: as, sector: st.sector.sectorsAdmin || "", onSector: remember("sectorsAdmin"), moderationPath: "#moderation", sectorFormsPath: "#sector-forms" }));
     if (page === "overview") return adm((m) => S.overview.mount(m, { adapter: as, onSector: (slug) => { st.sector.requests = slug; show("admin", "requests"); } }));
     if (page === "audit") return adm((m) => S.audit.mount(m, { adapter: as }));
+    if (page === "plugins") return adm((m) => S.plugins.mount(m, { adapter: as, sectorFormsPath: "#sector-forms" }));
     if (page === "users") {
       return adm((m) => {
         m.classList.add("rv-pp");

@@ -172,7 +172,7 @@ describe("the layout and the forms", () => {
     expect(h).toMatch(/<a aria-current="page" class="active" href="\/admin\/moderation">/);
     state.isAdmin = true;
     const a = renderToStaticMarkup(await Layout({ children: null }));
-    expect(a.match(/href="\/admin\/[^"]*"/g)).toHaveLength(15); expect(a).toContain("<small>Admin</small>"); expect(a.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(a.match(/href="\/admin\/[^"]*"/g)).toHaveLength(16); expect(a).toContain('href="/admin/plugins"'); expect(a).toContain("<small>Admin</small>"); expect(a.match(/aria-current="page"/g)).toHaveLength(1); // 16 with Plugins (Phase C); the moderator's has none (above)
     expect(h).not.toMatch(/Sign Out|sign-out|logout/i);
     for (const f of ["page.tsx", "DecisionForm.tsx", "ReplyNoteForm.tsx", "layout.tsx", "sector/[slug]/page.tsx", "[id]/page.tsx"]) expect(fs.readFileSync(path.join(__dirname, "../src/app/(reviewer)/admin/moderation", f), "utf8"), f).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
   });
