@@ -652,3 +652,175 @@ Fix: opened directly, Admin > Sectors showed "Archive <sector>?" (and Rename) as
 |---|---|
 | <img src="B-admin-sectors-archive-dialog-1440-before.png" width="420" alt="B-admin-sectors-archive-dialog-1440-before.png"> | <img src="B-admin-sectors-archive-dialog-1440-after.png" width="420" alt="B-admin-sectors-archive-dialog-1440-after.png"> |
 
+# Phase C: the WordPress plugin update (plugin 1.6.0, migration 031)
+
+Taken the same way after migration 031 was applied to the throw-away e2e database, with plugin 1.6.0 on the throw-away WordPress (`portal.mjs --phase C`). A page's **before** is its latest earlier picture (Phase B's, else Phase A's); a new page has none. Names: `C-<role>-<page>-<width>-after.png`; `wpvisitor-` and `wpadmin-` mark the throw-away WordPress site.
+
+## admin-plugins (Phase C)
+
+New: Admin > Plugins (Admins only, one column inside the admin page): each plugin that adds fields with its name and version, description, sectors affected, fields added (and skipped / hidden / archived), the Enabled switch, Details and Uninstall. Here the throw-away site's test plugin, sent by the website through the signed sync, next to Phase B's made-up plugin, which WordPress does not have ("Deactivated in WordPress: its fields stay hidden until it is activated there").
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-plugins-1440-after.png" width="420" alt="C-admin-plugins-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-plugins-1024-after.png" width="420" alt="C-admin-plugins-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-plugins-390-after.png" width="420" alt="C-admin-plugins-390-after.png"> |
+
+## admin-plugins-empty (Phase C)
+
+Empty: "No plugins installed." In the test browser only, the page's request for its list was answered with an empty list: what a database shows before the website's first sync (the page and its code are the real ones; the database was not touched).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-plugins-empty-1440-after.png" width="420" alt="C-admin-plugins-empty-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-plugins-empty-1024-after.png" width="420" alt="C-admin-plugins-empty-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-plugins-empty-390-after.png" width="420" alt="C-admin-plugins-empty-390-after.png"> |
+
+## admin-plugins-details (Phase C)
+
+Details (side drawer): the status, the state in WordPress and in the portal, each field with its sector (a link to Sector Forms), what it went through (created; skipped with the reason; hidden; archived) and how many contributions use it.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-plugins-details-1440-after.png" width="420" alt="C-admin-plugins-details-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-plugins-details-1024-after.png" width="420" alt="C-admin-plugins-details-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-plugins-details-390-after.png" width="420" alt="C-admin-plugins-details-390-after.png"> |
+
+## admin-plugins-uninstall-confirm (Phase C)
+
+Uninstall asks first and says every contribution is kept: the fields are archived, never deleted, and the switch brings them back (not confirmed here).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-plugins-uninstall-confirm-1440-after.png" width="420" alt="C-admin-plugins-uninstall-confirm-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-plugins-uninstall-confirm-1024-after.png" width="420" alt="C-admin-plugins-uninstall-confirm-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-plugins-uninstall-confirm-390-after.png" width="420" alt="C-admin-plugins-uninstall-confirm-390-after.png"> |
+
+## admin-plugins-disabled (Phase C)
+
+Disabled by the Admin (the real route): the switch is off. The website never switches it back on, even when it sends its list again (checked in lifecycle.mjs and the tests).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-plugins-disabled-1440-after.png" width="420" alt="C-admin-plugins-disabled-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-plugins-disabled-1024-after.png" width="420" alt="C-admin-plugins-disabled-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-plugins-disabled-390-after.png" width="420" alt="C-admin-plugins-disabled-390-after.png"> |
+
+## admin-sector-forms-plugin (Phase C)
+
+Sector Forms: the plugin's fields with the "Added by plugin" badge and the plugin's name. They cannot be deleted, only hidden or archived. The plugin also asked for drone-sprayers, a link code an admin's field already has: skipped, and the admin's field is untouched.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-sector-forms-plugin-1440-after.png" width="420" alt="C-admin-sector-forms-plugin-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-sector-forms-plugin-1024-after.png" width="420" alt="C-admin-sector-forms-plugin-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-sector-forms-plugin-390-after.png" width="420" alt="C-admin-sector-forms-plugin-390-after.png"> |
+
+## admin-sector-forms-plugin-disabled (Phase C)
+
+The plugin disabled: its fields are Hidden in Sector Forms (Admins and Moderators still see them; contributions keep them).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-admin-sector-forms-plugin-disabled-1440-after.png" width="420" alt="C-admin-sector-forms-plugin-disabled-1440-after.png"> |
+| 1024 | (new page) | <img src="C-admin-sector-forms-plugin-disabled-1024-after.png" width="420" alt="C-admin-sector-forms-plugin-disabled-1024-after.png"> |
+| 390 | (new page) | <img src="C-admin-sector-forms-plugin-disabled-390-after.png" width="420" alt="C-admin-sector-forms-plugin-disabled-390-after.png"> |
+
+## contributor-sectors (Phase C)
+
+A contributor's sector page with the plugin enabled: the plugin's fields (Weather station, Feed planner) are listed with their Contribute buttons.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="A-contributor-sectors-1440-after.png" width="420" alt="A-contributor-sectors-1440-after.png"> | <img src="C-contributor-sectors-1440-after.png" width="420" alt="C-contributor-sectors-1440-after.png"> |
+| 1024 | <img src="A-contributor-sectors-1024-after.png" width="420" alt="A-contributor-sectors-1024-after.png"> | <img src="C-contributor-sectors-1024-after.png" width="420" alt="C-contributor-sectors-1024-after.png"> |
+| 390 | <img src="A-contributor-sectors-390-after.png" width="420" alt="A-contributor-sectors-390-after.png"> | <img src="C-contributor-sectors-390-after.png" width="420" alt="C-contributor-sectors-390-after.png"> |
+
+## contributor-sectors-plugin-disabled (Phase C)
+
+The same page with the plugin disabled: the plugin's fields are gone for members.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-contributor-sectors-plugin-disabled-1440-after.png" width="420" alt="C-contributor-sectors-plugin-disabled-1440-after.png"> |
+| 1024 | (new page) | <img src="C-contributor-sectors-plugin-disabled-1024-after.png" width="420" alt="C-contributor-sectors-plugin-disabled-1024-after.png"> |
+| 390 | (new page) | <img src="C-contributor-sectors-plugin-disabled-390-after.png" width="420" alt="C-contributor-sectors-plugin-disabled-390-after.png"> |
+
+## admin-overview (Phase C)
+
+Every admin page: "Plugins" in the Admin sidebar (after Sectors), for Admins only.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="A-admin-overview-1440-after.png" width="420" alt="A-admin-overview-1440-after.png"> | <img src="C-admin-overview-1440-after.png" width="420" alt="C-admin-overview-1440-after.png"> |
+| 1024 | <img src="A-admin-overview-1024-after.png" width="420" alt="A-admin-overview-1024-after.png"> | <img src="C-admin-overview-1024-after.png" width="420" alt="C-admin-overview-1024-after.png"> |
+| 390 | <img src="A-admin-overview-390-after.png" width="420" alt="A-admin-overview-390-after.png"> | <img src="C-admin-overview-390-after.png" width="420" alt="C-admin-overview-390-after.png"> |
+
+## moderator-moderation (Phase C)
+
+A Moderator's sidebar has no Plugins (the page and its routes are for Admins only: 403 or a redirect for every other role).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="B-moderator-moderation-1440-after.png" width="420" alt="B-moderator-moderation-1440-after.png"> | <img src="C-moderator-moderation-1440-after.png" width="420" alt="C-moderator-moderation-1440-after.png"> |
+| 1024 | <img src="B-moderator-moderation-1024-after.png" width="420" alt="B-moderator-moderation-1024-after.png"> | <img src="C-moderator-moderation-1024-after.png" width="420" alt="C-moderator-moderation-1024-after.png"> |
+| 390 | <img src="B-moderator-moderation-390-after.png" width="420" alt="B-moderator-moderation-390-after.png"> | <img src="C-moderator-moderation-390-after.png" width="420" alt="C-moderator-moderation-390-after.png"> |
+
+## admin-community-ideas (Phase C)
+
+Community Ideas: the portal's sector grid on top (All sectors, then one card per sector with ideas) filters the ideas. The same screen the WordPress plugin shows (next).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="A-admin-community-ideas-1440-after.png" width="420" alt="A-admin-community-ideas-1440-after.png"> | <img src="C-admin-community-ideas-1440-after.png" width="420" alt="C-admin-community-ideas-1440-after.png"> |
+| 1024 | <img src="A-admin-community-ideas-1024-after.png" width="420" alt="A-admin-community-ideas-1024-after.png"> | <img src="C-admin-community-ideas-1024-after.png" width="420" alt="C-admin-community-ideas-1024-after.png"> |
+| 390 | <img src="A-admin-community-ideas-390-after.png" width="420" alt="A-admin-community-ideas-390-after.png"> | <img src="C-admin-community-ideas-390-after.png" width="420" alt="C-admin-community-ideas-390-after.png"> |
+
+## admin-audit-log (Phase C)
+
+The Audit Log: every plugin event (installed, field added or skipped, disabled, enabled, new version, uninstalled), with the plugin or the Admin as the actor.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="B-admin-audit-log-1440-after.png" width="420" alt="B-admin-audit-log-1440-after.png"> | <img src="C-admin-audit-log-1440-after.png" width="420" alt="C-admin-audit-log-1440-after.png"> |
+| 1024 | <img src="B-admin-audit-log-1024-after.png" width="420" alt="B-admin-audit-log-1024-after.png"> | <img src="C-admin-audit-log-1024-after.png" width="420" alt="C-admin-audit-log-1024-after.png"> |
+| 390 | <img src="B-admin-audit-log-390-after.png" width="420" alt="B-admin-audit-log-390-after.png"> | <img src="C-admin-audit-log-390-after.png" width="420" alt="C-admin-audit-log-390-after.png"> |
+
+## wpvisitor-community-ideas (Phase C)
+
+WordPress (the throw-away site with plugin 1.6.0): Community Ideas with the sector grid. Its styles are scoped under .rv-app, so the theme is untouched.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-wpvisitor-community-ideas-1440-after.png" width="420" alt="C-wpvisitor-community-ideas-1440-after.png"> |
+| 1024 | (new page) | <img src="C-wpvisitor-community-ideas-1024-after.png" width="420" alt="C-wpvisitor-community-ideas-1024-after.png"> |
+| 390 | (new page) | <img src="C-wpvisitor-community-ideas-390-after.png" width="420" alt="C-wpvisitor-community-ideas-390-after.png"> |
+
+## wpadmin-plugin-settings (Phase C)
+
+WordPress > Settings > Contribution workflow (the site's administrator): "Fields added by other plugins" with the registered plugins, the last sync and Sync now. The shared secret lives in wp-config.php only and is never shown.
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-wpadmin-plugin-settings-1440-after.png" width="420" alt="C-wpadmin-plugin-settings-1440-after.png"> |
+
+## demo-admin-plugins (Phase C)
+
+Demo: the Plugins page (Disable, Enable, Uninstall and Details work in the demo too).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | (new page) | <img src="C-demo-admin-plugins-1440-after.png" width="420" alt="C-demo-admin-plugins-1440-after.png"> |
+| 1024 | (new page) | <img src="C-demo-admin-plugins-1024-after.png" width="420" alt="C-demo-admin-plugins-1024-after.png"> |
+| 390 | (new page) | <img src="C-demo-admin-plugins-390-after.png" width="420" alt="C-demo-admin-plugins-390-after.png"> |
+
+## demo-visitor-ideas (Phase C)
+
+Demo, Visitor: Community Ideas with the sector grid (Phase A's picture had none).
+
+| Width | Before | After (Phase C) |
+|---|---|---|
+| 1440 | <img src="A-demo-visitor-ideas-1440-after.png" width="420" alt="A-demo-visitor-ideas-1440-after.png"> | <img src="C-demo-visitor-ideas-1440-after.png" width="420" alt="C-demo-visitor-ideas-1440-after.png"> |
+| 1024 | <img src="A-demo-visitor-ideas-1024-after.png" width="420" alt="A-demo-visitor-ideas-1024-after.png"> | <img src="C-demo-visitor-ideas-1024-after.png" width="420" alt="C-demo-visitor-ideas-1024-after.png"> |
+| 390 | <img src="A-demo-visitor-ideas-390-after.png" width="420" alt="A-demo-visitor-ideas-390-after.png"> | <img src="C-demo-visitor-ideas-390-after.png" width="420" alt="C-demo-visitor-ideas-390-after.png"> |
+
