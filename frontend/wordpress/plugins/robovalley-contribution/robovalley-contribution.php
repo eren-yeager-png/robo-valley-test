@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -25,17 +25,48 @@
  * hooks, do not remove them). On as soon as the plugin is active, for every visitor and role, independent of the switch-over: they open
  * the contribute flow that is live (the current form, or "Share Your Idea" once switched over) with the sector (and the field) filled
  * in. A per-field off switch on the settings page is the only way to hide a field's button.
+ *
+ * FIELDS ADDED BY OTHER PLUGINS (1.6.0, plugin-fields.php): another plugin registers its fields per sector with
+ * rv_contribution_register_fields() (or the rv_contribution_plugin_fields filter); this plugin sends the list to the RoboValley app,
+ * signed with RV_CONTRIBUTION_SYNC_SECRET (wp-config.php), and the portal's Plugins page shows them. Deactivating that plugin hides its
+ * fields from members, deleting it archives them; contributions always keep their fields. A plugin can never publish or moderate.
+ *
+ * UPGRADES: the settings this plugin keeps are versioned (option rvd_db_version). rv_contrib_upgrade() brings them up to date on
+ * activation and, when the stored version is older than this file's, on plugins_loaded: nothing to run by hand. The plugin has no
+ * WordPress tables (all data lives in the RoboValley app), so there is nothing for dbDelta(); uninstalling never deletes contributions
+ * or fields (they are in the app).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.5.0';
+const RV_CONTRIB_VERSION = '1.6.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
+const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: 1.6.0, plugin fields)
+const RV_CONTRIB_DB_OPTION  = 'rvd_db_version';
 
 require_once __DIR__ . '/sector-buttons.php'; // the header button and the field buttons of the sector pages: the one injection hook
+require_once __DIR__ . '/plugin-fields.php';  // fields that other plugins add to sectors (1.6.0)
+
+/**
+ * Brings this plugin's stored settings up to RV_CONTRIB_DB_VERSION, one step at a time, each step safe to run again. It only ADDS
+ * options that are missing (add_option never overwrites), so a site's settings, pages and switches stay exactly as they are.
+ * Runs on activation (inside rv_contrib_setup) and on plugins_loaded whenever the stored version is older than this file's.
+ */
+function rv_contrib_upgrade() {
+	$from = (int) get_option( RV_CONTRIB_DB_OPTION, '1' );
+	if ( $from < 2 ) {
+		// 1.6.0: the plugin field registry's own state (the last sync, which plugin file registered which key, deleted plugins to report)
+		add_option( 'rv_contrib_plugin_sync', array(), '', false );
+		add_option( 'rv_contrib_plugin_files', array(), '', false );
+		add_option( 'rv_contrib_uninstalled', array(), '', false );
+	}
+	if ( (string) get_option( RV_CONTRIB_DB_OPTION, '' ) !== RV_CONTRIB_DB_VERSION ) {
+		update_option( RV_CONTRIB_DB_OPTION, RV_CONTRIB_DB_VERSION, false );
+	}
+}
 
 /** The pages this plugin owns: option name => [slug, title, shortcode]. */
 function rv_contrib_pages() {
@@ -90,6 +121,7 @@ function rv_contrib_setup() {
 		}
 	}
 	update_option( RV_CONTRIB_OPTION, RV_CONTRIB_VERSION, false );
+	rv_contrib_upgrade(); // the stored settings' version (rvd_db_version): on activation too
 	rv_contrib_apply_visibility();
 }
 register_activation_hook( __FILE__, 'rv_contrib_setup' );
@@ -124,6 +156,9 @@ add_action(
 	function () {
 		if ( get_option( RV_CONTRIB_OPTION ) !== RV_CONTRIB_VERSION ) {
 			rv_contrib_setup();
+		}
+		if ( (int) get_option( RV_CONTRIB_DB_OPTION, '1' ) < (int) RV_CONTRIB_DB_VERSION ) {
+			rv_contrib_upgrade(); // an update copied in without activation (FTP, a host's updater): the settings catch up on their own
 		}
 	}
 );
@@ -338,5 +373,7 @@ function rv_contrib_settings_page() {
 	echo '<p>' . esc_html__( 'When ON: "Share Your Idea" and "Community Ideas" are public, the current form pages send visitors to "Share Your Idea" (keeping the sector), and "Contribute to this sector" opens the new form. When OFF: exactly today\'s behaviour (the two pages are private again). Purge the site cache after changing it.', 'robovalley-contribution' ) . '</p>';
 	echo rv_contrib_fields_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
 	submit_button();
-	echo '</form></div>';
+	echo '</form>';
+	echo rv_contrib_plugin_fields_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
+	echo '</div>';
 }

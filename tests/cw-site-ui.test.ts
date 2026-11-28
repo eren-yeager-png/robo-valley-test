@@ -80,6 +80,18 @@ describe("Community Ideas", () => {
     const live = (await mock.publicList()).items.find((r: any) => r.id === it.id);
     expect(renderPublicCard(live)).toBe(fromPreview);
   });
+  it("plugin 1.6.0: the portal's sector grid on top (All sectors + one card per sector with ideas); a card shows that sector only", async () => {
+    await setUp();
+    await mountSite(el, { adapter: mock }); await settle();
+    const cards = Array.from(el.querySelectorAll(".rv-sg-card")) as HTMLButtonElement[];
+    expect(cards.map((c) => c.querySelector(".rv-sg-name")!.textContent)).toEqual(["All sectors", "Healthcare", "Other ideas"]);
+    expect(cards[0].getAttribute("aria-pressed")).toBe("true");
+    cards[1].click(); await settle();
+    expect(Array.from(el.querySelectorAll(".rv-sector h3")).map((h) => h.textContent)).toEqual(["Healthcare"]);
+    expect((el.querySelector('.rv-sg [data-sector="healthcare"]') as HTMLElement).getAttribute("aria-pressed")).toBe("true");
+    (el.querySelector('.rv-sg [data-sector=""]') as HTMLElement).click(); await settle();
+    expect(Array.from(el.querySelectorAll(".rv-sector h3")).map((h) => h.textContent)).toEqual(["Healthcare", "Other ideas"]);
+  });
   it("shows the empty-state text when nothing is published", async () => {
     await setUp(false);
     await mountSite(el, { adapter: mock }); await settle();

@@ -175,3 +175,51 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
     expect(hook).toContain("foreach ( array( 'resource_url', 'return_to' ) as $arg )");
   });
 });
+
+// Plugin 1.6.0 (Contribution Portal, Phase C): fields that other plugins register, sent to the app; the versioned settings.
+describe("fields added by other plugins (plugin-fields.php, 1.6.0)", () => {
+  const PF = read(DIR + "plugin-fields.php"), pf = strip(PF);
+  it("the documented API: rv_contribution_register_fields(), the rv_contribution_plugin_fields filter, the rv_contribution_register_plugins action", () => {
+    expect(pf).toContain("function rv_contribution_register_fields( $plugin_key, $args )");
+    expect(pf).toContain("apply_filters( 'rv_contribution_plugin_fields', rv_contrib_plugin_registry() )");
+    expect(pf).toContain("do_action( 'rv_contribution_register_plugins' )");
+    expect(code).toContain("require_once __DIR__ . '/plugin-fields.php';");
+    expect(PF).toContain("rv_contribution_register_fields( 'classroom-kit', array("); // the example in the file's header
+  });
+  it("sends the list signed with the wp-config secret (HMAC-SHA256 of time and body), never storing or printing the secret", () => {
+    expect(pf).toContain("hash_hmac( 'sha256', $t . '.' . $body, $secret )");
+    expect(pf).toContain("'X-RV-Signature' => 't=' . $t . ',v1='");
+    expect(pf).toContain("defined( 'RV_CONTRIBUTION_SYNC_SECRET' ) ? (string) RV_CONTRIBUTION_SYNC_SECRET : ''");
+    expect(pf).toContain("$app . '/api/plugins/sync'");
+    expect(pf).toContain("'timeout'     => 5");
+    expect(pf).not.toMatch(/update_option\([^;]*\$secret|echo[^;]*\$secret|add_option\([^;]*\$secret/);
+  });
+  it("checks only on admin page loads (never a visitor's page), and Sync now needs manage_options and a nonce", () => {
+    expect(pf).toMatch(/add_action\(\s*'admin_init',/);
+    expect(pf).not.toMatch(/add_action\(\s*'(wp|template_redirect|wp_head|wp_footer|the_content)'/);
+    const now = pf.slice(pf.indexOf("'admin_post_rv_contrib_sync_now'"));
+    expect(now).toContain("current_user_can( 'manage_options' )");
+    expect(now).toContain("check_admin_referer( 'rv_contrib_sync_now' )");
+  });
+  it("a deleted plugin is reported (its fields are archived), an (de)activated one is re-sent; no tables, roles or capabilities", () => {
+    expect(pf).toMatch(/add_action\(\s*'deleted_plugin',/);
+    expect(pf).toContain("add_action( 'activated_plugin', 'rv_contrib_plugin_sync_later' );");
+    expect(pf).toContain("add_action( 'deactivated_plugin', 'rv_contrib_plugin_sync_later' );");
+    expect(pf).not.toMatch(/dbDelta|CREATE TABLE|\$wpdb|add_role|add_cap|wp_delete_post|wp_update_post/i);
+  });
+});
+
+describe("the versioned settings (rvd_db_version, 1.6.0)", () => {
+  it("the upgrade routine runs on activation (inside rv_contrib_setup) and on plugins_loaded when the stored version is older", () => {
+    expect(code).toContain("const RV_CONTRIB_DB_OPTION  = 'rvd_db_version';");
+    expect(code).toMatch(/function rv_contrib_setup\(\) \{[\s\S]*rv_contrib_upgrade\(\);[\s\S]*\}\s*register_activation_hook\( __FILE__, 'rv_contrib_setup' \);/);
+    expect(code).toContain("if ( (int) get_option( RV_CONTRIB_DB_OPTION, '1' ) < (int) RV_CONTRIB_DB_VERSION ) {");
+  });
+  it("it only adds what is missing (add_option never overwrites); uninstall can remove the new options only on request", () => {
+    const up = code.slice(code.indexOf("function rv_contrib_upgrade()"), code.indexOf("/** The pages this plugin owns"));
+    expect(up).toContain("add_option( 'rv_contrib_plugin_sync', array(), '', false );");
+    expect(up).not.toMatch(/delete_option|update_option\( 'rv_contrib_(?!.*DB)/);
+    const u = read(DIR + "uninstall.php");
+    for (const o of ["rvd_db_version", "rv_contrib_plugin_sync", "rv_contrib_plugin_files", "rv_contrib_uninstalled"]) expect(u).toContain(`'${o}'`);
+  });
+});

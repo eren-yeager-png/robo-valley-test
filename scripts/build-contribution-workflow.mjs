@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds everything that is GENERATED from the contribution workflow's source files (public/cw), so nothing is ever hand-copied:
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/robovalley-contribution.js   the WordPress screens, as ONE script
-//   frontend/wordpress/plugins/robovalley-contribution/assets/css/contribution-workflow.css  a byte-identical copy of the stylesheet
+//   frontend/wordpress/plugins/robovalley-contribution/assets/css/contribution-workflow.css  the stylesheet, then the portal's sector grid
+//                                                                                            (public/cw/portal.css, scoped under .rv-app)
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the sector pages: header button + field buttons
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/rv-sector.css            their stylesheet (a byte-identical copy)
 //   docs/reference/contribution_demo.html                                                  the standalone demo (double-click, no server)
@@ -54,11 +55,11 @@ ${entry}
 const has = (f) => existsSync(join(SRC, "js", f));
 const BASE = ["lists.js", "utils.js", "rules.js", "api.js", "card.js"];
 
-/** The WordPress script: the public screens only (the form, and Community Ideas once it exists). */
+/** The WordPress script: the public screens only (the form, and Community Ideas with the portal's sector grid). */
 export function pluginScript() {
   const screens = ["form.js", "site.js"].filter(has);
   const mounts = screens.map((f) => `  if (kind === "${f.replace(".js", "")}") __req("${f}").mount(el);`).join("\n");
-  return bundle([...BASE, ...screens], `function start() {
+  return bundle([...BASE, "sector-grid.js", ...screens], `function start() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-rv-cw]"), function (el) {
     if (el.getAttribute("data-rv-cw-ready")) return;
     el.setAttribute("data-rv-cw-ready", "1");
@@ -430,10 +431,29 @@ ${fixed}
 `;
 }
 
+/**
+ * The sector grid's rules for the WordPress stylesheet (Community Ideas): the block between the SECTOR GRID marks of public/cw/portal.css,
+ * every selector scoped under .rv-app (the plugin never restyles the theme), after the few portal colours it uses. One source: the
+ * portal's own rules, so the website's grid looks like the portal's.
+ */
+export function gridCssForPlugin() {
+  const css = read(join(SRC, "portal.css"));
+  const from = css.indexOf("/* SECTOR GRID: BEGIN"), to = css.indexOf("/* SECTOR GRID: END */");
+  if (from < 0 || to < from) throw new Error("public/cw/portal.css has no SECTOR GRID: BEGIN ... END block");
+  const block = css.slice(from, to).replace(/\/\*[\s\S]*?\*\//g, "").trim();
+  const scoped = block.replace(/(^|[{}])([^{}@]+)\{/g, (m, end, sel) => `${end}\n${sel.split(",").map((s) => `.rv-app ${s.trim()}`).join(", ")} {`);
+  const tokens = ["border", "fg", "muted", "green", "green-soft", "focus"].map((n) => {
+    const v = (css.match(new RegExp(`--rvp-${n}:\\s*([^;]+);`)) || [])[1];
+    if (!v) throw new Error(`public/cw/portal.css has no --rvp-${n}`);
+    return `--rvp-${n}: ${v.trim()};`;
+  }).join(" ");
+  return `\n/* The portal's sector grid (Community Ideas), GENERATED from public/cw/portal.css by scripts/build-contribution-workflow.mjs. */\n.rv-app { ${tokens} }\n${scoped.replace(/^\n/, "")}\n`;
+}
+
 export function outputs() {
   return {
     [OUT.pluginJs]: pluginScript(),
-    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")),
+    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin(),
     [OUT.sectorJs]: sectorScript(),
     [OUT.sectorCss]: read(join(SRC, "sector.css")),
     [OUT.demo]: demoHtml(),
