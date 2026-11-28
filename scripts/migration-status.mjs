@@ -225,6 +225,12 @@ export const MIGRATIONS = [
     { kind: "index", name: "audit_log_at_idx" },
     trigger("audit_log", "audit_log_append_only", "cw_append_only()"),
   ] },
+  { id: "031", title: "plugin states", feature: "The WordPress plugins' state (what the website reports, and the Admin's choice on the Plugins page) and their fields follow it: hidden while a plugin is disabled, archived when it is uninstalled", requires: ["030"], checks: [
+    { kind: "column", table: "plugins", column: "wp_state" },
+    { kind: "column", table: "plugins", column: "admin_state" },
+    { kind: "constraint", name: "plugins_effective_ck" },
+    { kind: "constraint-allows", name: "plugin_fields_state_ck", value: "'archived'" },
+  ] },
 ];
 
 /** A plain-text description of a check, for messages. */
