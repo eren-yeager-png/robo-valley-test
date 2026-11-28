@@ -10,10 +10,10 @@ These scripts check the contribution workflow on a **throw-away stack on your ow
 Nothing here talks to a live database or website.
 
 - Every container port is bound to `127.0.0.1`. The scripts refuse any address that is not this computer.
-- Every password and secret is made up at run time and kept in `tools/contribution-e2e/.state/`. That folder is ignored by git, and the secrets are never printed. `rig.mjs down` deletes it.
+- Every password and secret is made up at run time and kept in `tools/contribution-e2e/.state/`. That folder is ignored by git, and the secrets are never printed. `rig.mjs down` deletes it. This includes the plugin sync's shared secret (plugin 1.6.0): the app gets it as `RV_PLUGIN_SYNC_SECRET`, the throw-away site as `RV_CONTRIBUTION_SYNC_SECRET`.
 - The app gets only the environment Node needs, plus the throw-away database, a made-up session secret and mock OTP. It never sees your own database, mail, bridge or API settings, so it cannot send a real email.
 - The browser blocks `*.vercel.app` and `*.neon.tech`, plus every host you list in `RV_E2E_BLOCK_HOSTS`. Put your live site's host names there. Before any check, the browser proves these hosts are unreachable and that the app is the local build. If either check fails, the run stops.
-- The WordPress site may reach only wordpress.org, to install Astra (`WP_HTTP_BLOCK_EXTERNAL`).
+- The WordPress site may reach only wordpress.org, to install Astra, and the local app for the plugin sync (`WP_HTTP_BLOCK_EXTERNAL`; the app is `host.docker.internal:<app port>` from inside the container, `RV_CONTRIBUTION_SYNC_URL`).
 
 ## What you need
 
@@ -26,9 +26,9 @@ Nothing here talks to a live database or website.
 ```sh
 node tools/contribution-e2e/rig.mjs up            # Postgres + base schema + every migration + made-up people; next build; next start; WordPress
 node tools/contribution-e2e/e2e.mjs               # the end-to-end check (prints PASS/FAIL per check, screenshots in tools/contribution-e2e/out/)
-node tools/contribution-e2e/lifecycle.mjs         # WordPress lifecycle: switch, deactivate, reactivate, version change, uninstall, reinstall
+node tools/contribution-e2e/lifecycle.mjs         # WordPress lifecycle: switch, deactivate, reactivate, version change, uninstall, reinstall; 1.6.0's plugin fields
 node tools/contribution-e2e/migrations-twice.mjs  # every migration twice on a fresh database (in the same Postgres container)
-node tools/contribution-e2e/portal.mjs --label after  # every portal page in every role at 1440, 1024 and 390 px (app and demo), with screenshots
+node tools/contribution-e2e/portal.mjs --label after  # every portal page in every role at 1440, 1024 and 390 px (app and demo), with screenshots (--phase B / C)
 node tools/contribution-e2e/migration-030-check.mjs  # migration 030 on a COPY of the e2e data: counts, unchanged values, twice, rollback (run before 030 reaches rvcw_e2e)
 node tools/contribution-e2e/rig.mjs down          # stop and delete everything, including the made-up secrets
 ```
@@ -90,6 +90,13 @@ Every container these scripts make carries the label `rvcw-e2e=1`. `down` remove
 - The per-field setting survives deactivation, reactivation and uninstalling.
 - A version change re-runs the setup.
 - Every way of turning the plugin off (switch, deactivate, uninstall) gives today's site back.
+- 1.6.0: the stored settings are version 2 (`rvd_db_version`), set on activation, and an older version is brought up to date on the next request.
+- 1.6.0, fields other plugins register (the test-only plugin, option `rv_e2e_register_fields`): the website sends its list to the app,
+  signed, and the app creates the field ("Added by plugin"; the Contribute form offers it); a link code an admin's field already has is
+  skipped and the admin's field is untouched; an unchanged list is not sent again; deactivated: hidden (the form no longer offers it);
+  activated: back; a new version: its new field is added; an Admin's "off" on the Plugins page (the app's admin route) stays off when the
+  website sends its list again, and the Admin's "on" brings the fields back; deleted: archived and marked uninstalled; installed again:
+  back; the plugin's Audit Log rows are plugin events only. Needs the app's migrations 030 and 031.
 
 **`migrations-twice.mjs`** runs every migration twice on a fresh database.
 
@@ -115,11 +122,13 @@ It writes `out/migration-030/report.md`, `report.json` and pages for the PR's pi
 schema (before and after) and row-count pictures with the browser behind the safety gate. A CHECK constraint is compared by its
 allowed values: the copy's `pg_dump | psql` stores the same list in another written form.
 
-The test-only WordPress plugin `wp-plugins/rv-e2e-dummy-fields` adds the plugin, JavaScript and suggested fields. **Never install it on a real site.**
+The test-only WordPress plugin `wp-plugins/rv-e2e-dummy-fields` adds the plugin, JavaScript and suggested fields, and (only while the
+option `rv_e2e_register_fields` is `1`) registers fields with plugin 1.6.0, in the version the option `rv_e2e_plugin_version` names.
+**Never install it on a real site.**
 
 ## The portal check (`portal.mjs`)
 
-It needs only the Postgres container and the app (`pg-up`, `build`, `app-up`); WordPress is not used. Once per database it adds the
+It needs only the Postgres container and the app (`pg-up`, `build`, `app-up`); WordPress is used only with `--phase C`. Once per database it adds the
 portal's sample data: two more made-up people (a parent and a mentor), a few items sent with the current form (one verified), and ideas
 sent with Share Your Idea through the app's own API (some approved, two published, one declined, one "Suggest a field").
 
@@ -140,7 +149,23 @@ a change); `--only app` or `--only demo` runs one half; `--demo <file>` checks a
 With `--phase B` (after migration 030), it also adds a few states to the throw-away data and takes them:
 
 - an idea a Moderator approved that waits for its publishing request;
-- a field a made-up plugin manages (the real registry is filled by the plugin from Phase C on);
+- a field a made-up plugin manages, with its registry row (from Phase C on the real registry is filled by the website's sync);
 - an archived field.
 
 It then opens Moderation's Approved tab, a field's Edit drawer, "+ Add sector" and a moderator's "Edit sectors" in Users & Roles.
+
+With `--phase C` (after migration 031, with plugin 1.6.0 on the throw-away WordPress: `rig.mjs wp-up`), it also lets the test-only
+plugin register its fields and has the website send them to the app (the real signed sync), then takes:
+
+- the Plugins page with that plugin (and Phase B's made-up one, which WordPress does not have: each run starts it as if WordPress had
+  it, so the real sync switches it off and hides its field: "Deactivated in WordPress"), its Details drawer and the Uninstall
+  confirmation (not confirmed);
+- the Plugins page empty: in that browser only, the page's request for its list answers an empty list (the answer a database gives before
+  the website's first sync; the page and its code are the real ones, the database is not touched);
+- Sector Forms with the "Added by plugin" badge;
+- the plugin switched off by the Admin (the real route): the Plugins page, Sector Forms (the field Hidden) and a contributor's sector page
+  (the field gone); then it is switched back on;
+- WordPress: Community Ideas with the sector grid (public for the moment of the pictures, then the switch is put back) and the plugin's
+  settings (Fields added by other plugins, the last sync, Sync now) as the site's administrator.
+
+At the end the test-only plugin stops registering fields again and the website sends its list, so the other checks see no plugin fields.

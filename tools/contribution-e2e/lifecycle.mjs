@@ -2,11 +2,15 @@
 // WordPress lifecycle of robovalley-contribution on the throw-away site (rig.mjs up): never a duplicate page, the sector buttons come and
 // go with the plugin, the administrator's per-field setting survives, and every way of turning it off (switch OFF, deactivate,
 // uninstall) gives today's behaviour back. Run it AFTER e2e.mjs or on a fresh site; it starts from switch OFF.
+// 1.6.0 (Contribution Portal, Phase C): the settings version (rvd_db_version), and the fields another plugin registers (the test-only
+// rv-e2e-dummy-fields): sent to the app, signed; created there; a clash skipped; deactivated -> hidden (not on the Contribute form);
+// activated -> back; a new version adds a field; an Admin's "off" on the Plugins page stays off when the website sends its list again;
+// deleted -> archived; installed again -> back. Needs the app's migrations 030 and 031.
 //   node tools/contribution-e2e/lifecycle.mjs
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, WP as W, assertLocal } from "./lib/config.mjs";
-import { installPlugin, wp } from "./lib/docker.mjs";
+import { APP, ROOT, USERS, WP as W, assertLocal, secrets } from "./lib/config.mjs";
+import { installPlugin, sql, wp } from "./lib/docker.mjs";
 
 assertLocal(W);
 const PLUGIN = join(ROOT, "frontend", "wordpress", "plugins", "robovalley-contribution");
@@ -62,6 +66,60 @@ try {
   installPlugin("robovalley-contribution", PLUGIN);
   check("installed again: still exactly two pages (no duplicate), one per shortcode", `${pages()} ${shortcodes()}`, "community-ideas,private share-your-idea,private 2");
   check("installed again: the buttons are back", await buttons(), true);
+
+  // ---- 1.6.0: the settings version and the fields other plugins register (the app's sync; migrations 030 and 031)
+  check("1.6.0: the stored settings are version 2 (rvd_db_version), set on activation", option("rvd_db_version"), "2");
+  wp(["option", "update", "rvd_db_version", "1"]);
+  await code(`${W}/`); // any request runs the version check (plugins_loaded)
+  check("1.6.0: an older settings version is brought up to date on the next request (no activation needed)", option("rvd_db_version"), "2");
+  const DUMMY = join(ROOT, "tools", "contribution-e2e", "wp-plugins", "rv-e2e-dummy-fields");
+  const syncNow = (force = false) => JSON.parse(wp(["eval", `echo wp_json_encode( rv_contrib_plugin_sync( ${force ? "true" : "false"} ) );`]) || "{}");
+  const fieldState = (slug) => sql(`SELECT coalesce(r.status, '-') || '/' || pf.state FROM plugin_fields pf LEFT JOIN sector_robot_types r ON r.id = pf.field_id WHERE pf.plugin_key = 'rv-e2e-dummy-fields' AND pf.field_slug = '${slug}'`);
+  const offered = async (slug) => (((await (await fetch(`${APP}/api/cw/form-config`)).json()).sectors || []).find((x) => x.slug === "agriculture-dairy")?.robots || []).some((r) => r.slug === slug);
+  if (!/rv-e2e-dummy-fields/.test(wp(["plugin", "list", "--field=name", "--status=active"]))) installPlugin("rv-e2e-dummy-fields", DUMMY);
+  wp(["option", "update", "rv_e2e_plugin_version", "1.0.0"]);
+  wp(["option", "update", "rv_e2e_register_fields", "1"]);
+  const first = syncNow();
+  check("plugin fields: the website sends its plugins' fields, signed, and the app applies them", first.ok === true && first.plugins === 1, true);
+  check("plugin fields: the plugin's field is created in the portal (Added by plugin), Active", fieldState("plugin-weather-station"), "active/created");
+  check("plugin fields: the Contribute form offers it", await offered("plugin-weather-station"), true);
+  check("plugin fields: a link code an admin's field already has is skipped; the admin's field is untouched",
+    `${fieldState("drone-sprayers")} ${sql("SELECT r.source FROM sector_robot_types r JOIN sectors s ON s.id = r.sector_id WHERE s.slug = 'agriculture-dairy' AND r.slug = 'drone-sprayers'")}`, "-/skipped admin");
+  check("plugin fields: an unchanged list is not sent again", syncNow().at, first.at);
+  wp(["plugin", "deactivate", "rv-e2e-dummy-fields"]);
+  syncNow();
+  check("plugin deactivated: its field is hidden from members (the Contribute form no longer offers it)", `${fieldState("plugin-weather-station")} ${await offered("plugin-weather-station")}`, "hidden/hidden false");
+  wp(["plugin", "activate", "rv-e2e-dummy-fields"]);
+  syncNow();
+  check("plugin activated again: its field is back", `${fieldState("plugin-weather-station")} ${await offered("plugin-weather-station")}`, "active/created true");
+  wp(["option", "update", "rv_e2e_plugin_version", "1.1.0"]);
+  syncNow();
+  check("a new plugin version: its new field is added, the old one stays", `${fieldState("js-feed-planner")} ${fieldState("plugin-weather-station")}`, "active/created active/created");
+  // the Plugins page: an Admin's switch (the app's admin route, signed in as the made-up admin); the website never switches it back on
+  const login = await fetch(`${APP}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: USERS.admin.email, password: secrets().users.admin }), redirect: "manual" });
+  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const adminSwitch = async (body) => (await fetch(`${APP}/api/admin/plugins/rv-e2e-dummy-fields`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) })).json();
+  check("Plugins page: the Admin switches the plugin off: its fields are hidden from members",
+    `${(await adminSwitch({ enabled: false })).success} ${fieldState("plugin-weather-station")} ${await offered("plugin-weather-station")}`, "true hidden/hidden false");
+  wp(["option", "update", "rv_e2e_plugin_version", "1.2.0"]); // a change on the website: the list is sent again
+  check("Plugins page: the website sends its list again (a new version): the plugin stays off (only an Admin switches it back on)",
+    `${syncNow().ok} ${fieldState("plugin-weather-station")} ${fieldState("js-feed-planner")} ${await offered("plugin-weather-station")}`, "true hidden/hidden hidden/hidden false");
+  check("Plugins page: the Admin switches it on: its fields are back",
+    `${(await adminSwitch({ enabled: true })).success} ${fieldState("plugin-weather-station")} ${await offered("plugin-weather-station")}`, "true active/created true");
+  wp(["plugin", "uninstall", "rv-e2e-dummy-fields", "--deactivate"]);
+  check("plugin deleted: WordPress reported it (queued for the app)", option("rv_contrib_uninstalled").includes("rv-e2e-dummy-fields"), true);
+  syncNow();
+  check("plugin deleted: its fields are archived (never deleted; contributions keep them)", `${fieldState("plugin-weather-station")} ${fieldState("js-feed-planner")}`, "archived/archived archived/archived");
+  check("plugin deleted: the app marked it uninstalled", sql("SELECT (uninstalled_at IS NOT NULL)::text || '/' || enabled::text FROM plugins WHERE plugin_key = 'rv-e2e-dummy-fields'"), "true/false");
+  installPlugin("rv-e2e-dummy-fields", DUMMY);
+  syncNow();
+  check("plugin installed again: its fields are back", `${fieldState("plugin-weather-station")} ${fieldState("js-feed-planner")}`, "active/created active/created");
+  check("a plugin never touched a contribution: the plugin's audit rows are plugin events only",
+    sql("SELECT count(*) FROM audit_log WHERE actor_role = 'plugin' AND action NOT LIKE 'plugin\\_%'"), "0");
+  check("the Audit Log has the Admin's switch (off, then on) with the Admin's name",
+    sql("SELECT string_agg(action, ',' ORDER BY id) FROM (SELECT id, action FROM audit_log WHERE actor_role = 'admin' AND target_type = 'plugin' ORDER BY id DESC LIMIT 2) x"), "plugin_disable,plugin_enable");
+  wp(["option", "update", "rv_e2e_register_fields", "0"]); // leave the site as the other checks expect: no plugin registers fields
+  syncNow();
 } catch (e) {
   fail++; console.log("FAIL crashed: " + String((e && e.stack) || e).slice(0, 600));
 } finally {
