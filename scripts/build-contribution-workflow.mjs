@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds everything that is GENERATED from the contribution workflow's source files (public/cw), so nothing is ever hand-copied:
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/robovalley-contribution.js   the WordPress screens, as ONE script
-//   frontend/wordpress/plugins/robovalley-contribution/assets/css/contribution-workflow.css  a byte-identical copy of the stylesheet
+//   frontend/wordpress/plugins/robovalley-contribution/assets/css/contribution-workflow.css  the stylesheet, then the portal's sector grid
+//                                                                                            (public/cw/portal.css, scoped under .rv-app)
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the sector pages: header button + field buttons
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/rv-sector.css            their stylesheet (a byte-identical copy)
 //   docs/reference/contribution_demo.html                                                  the standalone demo (double-click, no server)
@@ -54,11 +55,11 @@ ${entry}
 const has = (f) => existsSync(join(SRC, "js", f));
 const BASE = ["lists.js", "utils.js", "rules.js", "api.js", "card.js"];
 
-/** The WordPress script: the public screens only (the form, and Community Ideas once it exists). */
+/** The WordPress script: the public screens only (the form, and Community Ideas with the portal's sector grid). */
 export function pluginScript() {
   const screens = ["form.js", "site.js"].filter(has);
   const mounts = screens.map((f) => `  if (kind === "${f.replace(".js", "")}") __req("${f}").mount(el);`).join("\n");
-  return bundle([...BASE, ...screens], `function start() {
+  return bundle([...BASE, "sector-grid.js", ...screens], `function start() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-rv-cw]"), function (el) {
     if (el.getAttribute("data-rv-cw-ready")) return;
     el.setAttribute("data-rv-cw-ready", "1");
@@ -340,13 +341,14 @@ export const PARITY = [
   "Data update: fields have a status (Active, Hidden, Archived), a description and an icon; + Add field takes an editable link code; Archive keeps contributions (Restore brings it back); Delete asks first and only when nothing uses the field; a plugin's field is never deleted",
   "Data update: suggested fields are their own records: Approve / Edit & approve (name, link code, description) add the field with the Suggested by member badge; Reject needs a reason",
   "Data update: Admin > Sectors: + Add sector, Rename, Move up / down, Card style (icon, colour), Archive (refused while contributions there wait) and Restore",
+  "Plugins (Phase C): Admin > Plugins lists the WordPress plugins that add fields (name and version, description, sectors affected, fields added, Enabled switch, Details drawer, Uninstall with a confirmation that contributions are kept); empty state \"No plugins installed.\"; disabling hides the plugin's fields from members, uninstalling archives them, the switch brings them back; the website never switches back on what an Admin switched off",
   "Data update: Users & Roles: Edit sectors limits a moderator to some sectors (Moderation then shows only those); the Audit Log lists every approval, request, publication, rejection, field, suggestion, sector and role change",
 ];
 
 /** The standalone demo: every portal and role with the SAME screens production uses, sample data everywhere, the parity checklist. */
 export function demoHtml() {
   const modules = ["portal-rules.js", "form.js", "moderator.js", "admin.js", "site.js", "dialog.js", "review.js", "preview.js", "fields.js", "sector.js", "portal-status.js", "portal-ui.js",
-    "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js",
+    "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js", "plugins-admin.js",
     "demo-portal.js", "demo-portals.js"].filter(has);
   const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css"))];
   const portalCss = [join(ROOT, "src", "app", "admin", "admin.css"), join(ROOT, "src", "app", "_cw", "cw-portal.css")].filter(existsSync).map(read);
@@ -357,7 +359,7 @@ var mock = new api.MockAdapter({ sectors: SECTORS, me: { name: "Ananya R.", type
 __req("demo-seed.js").seed(mock).then(function () {
   mock.publishDelay = 900;
   var screens = { form: __req("form.js"), site: __req("site.js"), sectors: __req("sectors.js"), mine: __req("mine.js"), moderation: __req("moderation.js"), requests: __req("requests.js"),
-    sectorForms: __req("sector-forms.js"), overview: __req("overview.js"), audit: __req("audit.js"), sectorsAdmin: __req("sectors-admin.js") };
+    sectorForms: __req("sector-forms.js"), overview: __req("overview.js"), audit: __req("audit.js"), sectorsAdmin: __req("sectors-admin.js"), plugins: __req("plugins-admin.js") };
   var demo = portals.mountPortals(document.querySelector("[data-portals]"), { mock: mock, screens: screens, sectors: mock.sectors });
   var hash = location.hash.replace("#", "").split("/");
   if (hash[0]) { try { demo.show(hash[0], hash[1]); } catch (e) { /* an old link: the start page */ } }
@@ -429,10 +431,29 @@ ${fixed}
 `;
 }
 
+/**
+ * The sector grid's rules for the WordPress stylesheet (Community Ideas): the block between the SECTOR GRID marks of public/cw/portal.css,
+ * every selector scoped under .rv-app (the plugin never restyles the theme), after the few portal colours it uses. One source: the
+ * portal's own rules, so the website's grid looks like the portal's.
+ */
+export function gridCssForPlugin() {
+  const css = read(join(SRC, "portal.css"));
+  const from = css.indexOf("/* SECTOR GRID: BEGIN"), to = css.indexOf("/* SECTOR GRID: END */");
+  if (from < 0 || to < from) throw new Error("public/cw/portal.css has no SECTOR GRID: BEGIN ... END block");
+  const block = css.slice(from, to).replace(/\/\*[\s\S]*?\*\//g, "").trim();
+  const scoped = block.replace(/(^|[{}])([^{}@]+)\{/g, (m, end, sel) => `${end}\n${sel.split(",").map((s) => `.rv-app ${s.trim()}`).join(", ")} {`);
+  const tokens = ["border", "fg", "muted", "green", "green-soft", "focus"].map((n) => {
+    const v = (css.match(new RegExp(`--rvp-${n}:\\s*([^;]+);`)) || [])[1];
+    if (!v) throw new Error(`public/cw/portal.css has no --rvp-${n}`);
+    return `--rvp-${n}: ${v.trim()};`;
+  }).join(" ");
+  return `\n/* The portal's sector grid (Community Ideas), GENERATED from public/cw/portal.css by scripts/build-contribution-workflow.mjs. */\n.rv-app { ${tokens} }\n${scoped.replace(/^\n/, "")}\n`;
+}
+
 export function outputs() {
   return {
     [OUT.pluginJs]: pluginScript(),
-    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")),
+    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin(),
     [OUT.sectorJs]: sectorScript(),
     [OUT.sectorCss]: read(join(SRC, "sector.css")),
     [OUT.demo]: demoHtml(),

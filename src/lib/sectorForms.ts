@@ -397,6 +397,45 @@ export async function insertSuggestedField(c: Db, o: { sectorId: number; name: s
 }
 
 /**
+ * Contribution Portal, Phase C (pluginRegistry.ts, inside its transaction): adds a field a WordPress plugin registered, at the end of the
+ * sector's list, with the source "plugin" and the plugin's key. Never duplicates and never takes an admin's field: when the sector already
+ * has a field with that link code or that name, nothing is created and the clash is answered (the plugin's field is then "skipped").
+ */
+export async function insertPluginField(c: Db, o: { sectorId: number; slug: string; name: string; description: string; pluginKey: string; active: boolean }):
+  Promise<{ ok: true; id: number } | { ok: false; clash: "slug" | "name" | "limit"; with: string }> {
+  const have = (await c.query("SELECT id, slug, name, sort_order FROM sector_robot_types WHERE sector_id = $1 FOR UPDATE", [o.sectorId])).rows;
+  const key = (n: string) => n.replace(/\s+/g, " ").toLowerCase();
+  const bySlug = have.find((r) => r.slug === o.slug);
+  if (bySlug) return { ok: false, clash: "slug", with: String(bySlug.name) };
+  const byName = have.find((r) => key(r.name) === key(o.name));
+  if (byName) return { ok: false, clash: "name", with: String(byName.name) };
+  if (have.length >= ROBOTS_PER_SECTOR) return { ok: false, clash: "limit", with: "" };
+  const order = have.reduce((m, r) => Math.max(m, Number(r.sort_order)), 0) + 10;
+  const id = Number((await c.query(
+    "INSERT INTO sector_robot_types (sector_id, slug, name, sort_order, description, source, plugin_key, status) VALUES ($1, $2, $3, $4, $5, 'plugin', $6, $7) RETURNING id",
+    [o.sectorId, o.slug, o.name, order, o.description || null, o.pluginKey, o.active ? "active" : "hidden"])).rows[0].id);
+  return { ok: true, id };
+}
+
+/** Phase C: switches these fields from one status to another (only the ones still in `from`); answers the ids it changed. */
+export async function setFieldsStatus(c: Db, ids: number[], from: FieldStatus[], to: FieldStatus): Promise<number[]> {
+  if (!ids.length) return [];
+  const { rows } = await c.query(
+    "UPDATE sector_robot_types SET status = $3, updated_at = now() WHERE id = ANY($1::int[]) AND status = ANY($2::varchar[]) RETURNING id", [ids, from, to]);
+  return rows.map((r) => Number(r.id));
+}
+
+/** Phase C: the name, link code and status of these fields (id -> details), for the Plugins page and the sync. */
+export async function fieldDetails(db: Db, ids: number[]): Promise<Map<number, { name: string; slug: string; status: FieldStatus }>> {
+  const out = new Map<number, { name: string; slug: string; status: FieldStatus }>();
+  if (!ids.length) return out;
+  for (const r of (await db.query("SELECT id, name, slug, status FROM sector_robot_types WHERE id = ANY($1::int[])", [ids])).rows) {
+    out.set(Number(r.id), { name: String(r.name), slug: String(r.slug), status: r.status as FieldStatus });
+  }
+  return out;
+}
+
+/**
  * Deletes one field (robot type) of a sector, only when no contribution of any status uses it and no plugin manages it; otherwise it
  * answers why and offers Archive. The database refuses both cases too. Writes an Audit Log row (030).
  */

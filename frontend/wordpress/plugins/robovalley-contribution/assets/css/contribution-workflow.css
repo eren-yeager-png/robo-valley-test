@@ -75,3 +75,50 @@
 	.rv-app .rv-refrow .rv-ref-remark { grid-column: 1; }
 	.rv-app .rv-panel { padding: 16px; }
 }
+
+/* The portal's sector grid (Community Ideas), GENERATED from public/cw/portal.css by scripts/build-contribution-workflow.mjs. */
+.rv-app { --rvp-border: #E5E9E7; --rvp-fg: #1B2B26; --rvp-muted: #56675F; --rvp-green: #237A33; --rvp-green-soft: #EAF5EC; --rvp-focus: #2563EB; }
+.rv-app .rv-sg { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 1fr; gap: 16px; align-items: stretch; width: 100%; min-width: 0; }
+.rv-app .rv-sg-card {
+  appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 112px;
+  margin: 0; padding: 16px; border: 1px solid var(--rvp-border); border-radius: 16px; background: var(--rv-sg-tint, #F6F8F7); color: var(--rvp-fg);
+  font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.rv-app .rv-sg-card:hover { transform: translateY(-2px); border-color: #AFC0B5; box-shadow: 0 6px 16px rgba(16, 40, 30, .12); }
+.rv-app .rv-sg-card:focus-visible { outline: 3px solid var(--rvp-focus); outline-offset: 2px; }
+.rv-app .rv-sg-card.is-selected { padding: 15px; border: 2px solid var(--rvp-green); background: var(--rvp-green-soft); }
+.rv-app .rv-sg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.rv-app .rv-sg-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(255, 255, 255, .8); color: var(--rv-sg-ink, #1F5130); font-size: 15px; font-weight: 800; }
+.rv-app .rv-sg-flags { display: inline-flex; align-items: center; gap: 6px; }
+.rv-app .rv-sg-count { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 7px; border: 1px solid var(--rvp-border); border-radius: 999px; background: #FFFFFF; color: #1F2937; font-size: 12px; font-weight: 800; }
+.rv-app .rv-sg-count--amber { border-color: #FCD34D; background: #FEF3C7; color: #92400E; }
+.rv-app .rv-sg-count--purple { border-color: #C4B5FD; background: #EDE9FE; color: #5B21B6; }
+.rv-app .rv-sg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 0 2px #FFFFFF; }
+.rv-app .rv-sg-check { display: none; color: var(--rvp-green); }
+.rv-app .rv-sg-card.is-selected .rv-sg-check { display: inline-flex; }
+.rv-app .rv-sg-name { font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: break-word; max-width: 100%; }
+.rv-app .rv-sg-meta { font-size: 13px; line-height: 1.35; color: var(--rvp-muted); }
+.rv-app .rv-sg-chip { margin-top: auto; padding: 2px 8px; border: 1px solid #A7D3B0; border-radius: 6px; background: #FFFFFF; color: #1B5E28; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.rv-app .rv-sg--compact .rv-sg-card { min-height: 76px; gap: 4px; }
+.rv-app .rv-sg-t1 { --rv-sg-tint: #EEF6F0; --rv-sg-ink: #1F6B3A; }
+.rv-app .rv-sg-t2 { --rv-sg-tint: #EEF3FB; --rv-sg-ink: #1E4E8C; }
+.rv-app .rv-sg-t3 { --rv-sg-tint: #FBF5EA; --rv-sg-ink: #8A5A12; }
+.rv-app .rv-sg-t4 { --rv-sg-tint: #F4F0FB; --rv-sg-ink: #5B3A99; }
+.rv-app .rv-sg-t5 { --rv-sg-tint: #ECF7F6; --rv-sg-ink: #146B66; }
+.rv-app .rv-sg-t6 { --rv-sg-tint: #FBF0F2; --rv-sg-ink: #9B2C4A; }
+.rv-app .rv-sg-t7 { --rv-sg-tint: #F1F4F6; --rv-sg-ink: #3B4A5A; }
+.rv-app .rv-sg-t8 { --rv-sg-tint: #F3F8EA; --rv-sg-ink: #4D6B12; }
+@media (prefers-color-scheme: dark) {
+.rv-app .dshell .rv-sg-card { background: var(--surface); }
+.rv-app .dshell .rv-sg-card.is-selected { background: #18382F; }
+.rv-app .dshell .rv-sg-icon { background: var(--rv-sg-tint); }
+.rv-app .dshell .rv-sg-count, .rv-app .dshell .rv-sg-chip { background: var(--bg); color: var(--fg); }
+}
+
+@media (max-width: 599.98px) {
+.rv-app .rv-sg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 379.98px) {
+.rv-app .rv-sg { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) {
+.rv-app .rv-sg-card { transition: none; }
+.rv-app .rv-sg-card:hover { transform: none; } }

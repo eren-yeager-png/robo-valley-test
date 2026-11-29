@@ -172,7 +172,8 @@ describe("migration 012", () => {
 
 /** Undoes the later migrations whose tables point at 012's, newest first. Their tables are empty here, so none of them refuses. */
 async function undoLater(pg: PGlite, name: string) {
-  await applyFile(runner(pg), name, read("db/rollback/030_down.sql")); // newest first (030: suggestions, plugin fields and moderator sectors point at sectors)
+  await applyFile(runner(pg), name, read("db/rollback/031_down.sql")); // newest first (031 adds to 030's plugin tables)
+  await applyFile(runner(pg), name, read("db/rollback/030_down.sql")); // 030: suggestions, plugin fields and moderator sectors point at sectors
   await applyFile(runner(pg), name, read("db/rollback/026_down.sql")); // 026: questions point at sectors
   await applyFile(runner(pg), name, read("db/rollback/025_down.sql")); // 025 points at 024, and 024 at sectors
   await applyFile(runner(pg), name, read("db/rollback/024_down.sql")); // 024: robot types point at sectors

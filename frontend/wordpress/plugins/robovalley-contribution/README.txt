@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.5.0
+RoboValley Contribution - WordPress plugin, version 1.6.0
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -10,7 +10,8 @@ The current Contribute form (plugin rv-contribution-v2) is not changed by this p
 below is turned on.
 
 NEEDS
-  * The RoboValley app with database migrations 027 and 028 applied (before 027 the pages say they are not available yet).
+  * The RoboValley app with database migrations 027 and 028 applied (before 027 the pages say they are not available yet). For the
+    fields other plugins add (1.6.0): migrations 030 and 031, and the same shared secret in both places (see below).
   * The app address the current Contribute form already uses: RV_CONTRIBUTION_APP_URL in wp-config.php (or the
     robovalley_api_base option of the RoboValley Landing plugin). Nothing new to set.
   * WordPress 6.4 or newer, PHP 7.4 or newer.
@@ -51,15 +52,51 @@ THE SWITCH-OVER (one setting, OFF by default)
   Deactivating this plugin is a full undo as well (its pages go back to private).
   Purge the site cache after changing the setting.
 
+FIELDS ADDED BY OTHER PLUGINS (1.6.0, plugin-fields.php)
+  Another plugin adds fields to a sector like this (the whole API):
+    add_action( 'rv_contribution_register_plugins', function () {
+        if ( ! function_exists( 'rv_contribution_register_fields' ) ) { return; }
+        rv_contribution_register_fields( 'classroom-kit', array(
+            'name' => 'Classroom Kit', 'version' => '1.0.0', 'description' => 'Adds robot kit fields.', 'file' => __FILE__,
+            'fields' => array( array( 'sector' => 'education', 'slug' => 'kit-finder', 'name' => 'Kit finder', 'description' => '...' ) ),
+        ) );
+    } );
+  (or the filter rv_contribution_plugin_fields: key => the same array). The key: lower-case letters, digits, - and _, never changed.
+  This plugin sends the whole list to the RoboValley app whenever it changes (checked on admin page loads, one request of 5 seconds
+  at most), signed with RV_CONTRIBUTION_SYNC_SECRET in wp-config.php (at least 32 characters; the app has the same value as
+  RV_PLUGIN_SYNC_SECRET). The secret is never stored in the database or shown. Settings > Contribution workflow lists the registered
+  plugins, the last sync, and "Sync now".
+  In the portal (Admin > Plugins and Sector Forms, "Added by plugin"):
+    active plugin    its missing fields are created; a link code or name an admin's field already has is skipped and logged
+    deactivated      its fields are hidden from members; contributions keep their fields (Moderators and Admins still see them)
+    activated again  they come back
+    deleted          its fields are archived (never deleted); installed again, they come back
+    a new version    may add fields; existing fields are never deleted or overwritten
+  An administrator can also switch a plugin off (or uninstall it) on the Plugins page. That choice is the administrator's: nothing the
+  website sends switches it back on (an activated or reinstalled plugin then keeps its fields off until an administrator switches it
+  on). A plugin can never publish, approve, reject or edit a contribution, change a role or skip moderation.
+
+SETTINGS VERSION
+  The settings this plugin keeps are versioned (option rvd_db_version, 2 since 1.6.0). They are brought up to date on activation and,
+  when the stored version is older, on the next page load (an update copied in by FTP or a host's updater): nothing to run by hand.
+  The plugin has no WordPress tables.
+
 INSTALL OR UPDATE
   WordPress > Plugins > Add New Plugin > Upload Plugin > robovalley-contribution-<version>.zip
   (choose "Replace current with uploaded" when updating), Activate, then purge all caches.
 
 UNINSTALL
-  Keeps everything by default (the ideas live in the app). Only when RV_CONTRIB_UNINSTALL_DELETE is defined as true in
-  wp-config.php are this plugin's own options removed. Pages are never deleted automatically.
+  Keeps everything by default: the ideas, the fields (also the ones other plugins registered) and every contribution live in the app
+  and are never touched from WordPress. Only when RV_CONTRIB_UNINSTALL_DELETE is defined as true in wp-config.php are this plugin's own
+  options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.6.0  Fields added by other plugins: rv_contribution_register_fields() and the rv_contribution_plugin_fields filter; the list is sent
+         to the RoboValley app (signed with RV_CONTRIBUTION_SYNC_SECRET) whenever it changes, and deleted plugins are reported, so the
+         portal's Plugins page shows them and their fields are hidden while a plugin is deactivated and archived when it is deleted
+         (an administrator's own switch on the Plugins page always wins). Settings: the registered plugins, the last sync, "Sync now". The stored settings are versioned (rvd_db_version) and upgraded
+         on activation and on plugins_loaded. Community Ideas: the sectors as cards (the portal's sector grid) to filter the ideas.
+         Needs app migrations 030 and 031 for the plugin fields; everything else works as in 1.5.0.
   1.5.0  "+ Contribute to this sector" in the header of every Robots by Sector page and a sticky button on every field (existing ones,
          ones added later through "Suggest a field" or by other plugins), one injection point (sector-buttons.php), a per-field off
          switch; long words wrap and wide tables scroll inside the cards; the switch-over redirect keeps the field and the way back.

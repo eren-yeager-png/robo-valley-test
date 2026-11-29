@@ -33,7 +33,7 @@ describe("the standalone demo", () => {
       const labels = Array.from(d.querySelectorAll(".rvd-nav a")).map((a) => a.textContent!.trim());
       expect(new Set(labels).size, `${role}: one sidebar item per page`).toBe(labels.length);
       if (role === "admin") {
-        expect(labels).toEqual(["Overview", "Publish Requests", "Sector Forms", "Sectors", "Users & Roles", "Community Ideas", "Audit Log"]);
+        expect(labels).toEqual(["Overview", "Publish Requests", "Sector Forms", "Sectors", "Plugins", "Users & Roles", "Community Ideas", "Audit Log"]);
       } else expect(labels, role).toContain("My Contributions");
       if (role === "moderator") expect(labels).toEqual(["Moderation", "My Contributions"]);
       if (role === "contributor") expect(labels).toEqual(["Dashboard", "Sectors", "My Contributions"]);

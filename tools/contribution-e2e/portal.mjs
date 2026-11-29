@@ -5,12 +5,14 @@
 //   keyboard reaching the page with a visible focus ring;
 // and a screenshot of each page, named <phase>-<role>-<page>-<width>-<label>.png. Our own headless browser behind the safety gate
 // (lib/browser.mjs: pass your live site's host names in RV_E2E_BLOCK_HOSTS at run time). Exit code 1 if a check failed (--label after).
-//   node tools/contribution-e2e/portal.mjs --label before|after [--out <dir>] [--only app|demo] [--demo <file>] [--phase A]
+//   node tools/contribution-e2e/portal.mjs --label before|after [--out <dir>] [--only app|demo] [--demo <file>] [--phase A|B|C]
+// --phase B adds the states of migration 030; --phase C (migration 031, plugin 1.6.0) the Plugins page and the WordPress side (it needs
+// the throw-away WordPress too: rig.mjs wp-up).
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { APP, OUT, ROOT, USERS, assertLocal, secrets } from "./lib/config.mjs";
-import { sql } from "./lib/docker.mjs";
+import { APP, OUT, ROOT, USERS, WP, assertLocal, secrets } from "./lib/config.mjs";
+import { installPlugin, sql, wp } from "./lib/docker.mjs";
 import { seed } from "./lib/seed.mjs";
 import { startBrowser } from "./lib/browser.mjs";
 
@@ -149,8 +151,8 @@ async function seedIdeas(b) {
 }
 
 // Phase B (migration 030, --phase B): a few states worth seeing, in the throw-away data only: an idea a Moderator approved that waits for
-// its publishing request, a field a plugin manages (a made-up plugin row: the real registry is filled by the plugin from Phase C on) and
-// an archived field.
+// its publishing request, a field a plugin manages (a made-up plugin, its field and the field's registry row: from Phase C on the real
+// registry is filled by the website's sync) and an archived field.
 async function seedPhaseB(b) {
   if (Number(sql("SELECT count(*) FROM cw_contributions WHERE status = 'approved'")) === 0) {
     if ((await signIn(b, "member")) !== 200) throw new Error("sign-in failed: member");
@@ -162,8 +164,87 @@ async function seedPhaseB(b) {
   }
   sql("INSERT INTO plugins (plugin_key, name, version, description) VALUES ('classroom-kit', 'Classroom Kit', '1.0.0', 'Adds robot kit fields to the Education sector.') ON CONFLICT (plugin_key) DO NOTHING");
   sql("INSERT INTO sector_robot_types (sector_id, slug, name, sort_order, source, plugin_key, description) SELECT id, 'kit-finder', 'Kit finder', 90, 'plugin', 'classroom-kit', 'Find the robot kits your school can borrow.' FROM sectors WHERE slug = 'education' ON CONFLICT DO NOTHING");
+  sql("INSERT INTO plugin_fields (plugin_key, sector_id, field_slug, field_name, description, field_id) SELECT 'classroom-kit', r.sector_id, r.slug, r.name, r.description, r.id FROM sector_robot_types r JOIN sectors s ON s.id = r.sector_id WHERE s.slug = 'education' AND r.slug = 'kit-finder' AND r.plugin_key = 'classroom-kit' ON CONFLICT DO NOTHING");
   sql("INSERT INTO sector_robot_types (sector_id, slug, name, sort_order, status) SELECT id, 'old-kits', 'Old kits', 95, 'archived' FROM sectors WHERE slug = 'education' ON CONFLICT DO NOTHING");
   console.log("Phase B sample states: ready");
+}
+
+// Phase C (migration 031, plugin 1.6.0, --phase C): the throw-away WordPress's test plugin (rv-e2e-dummy-fields 1.1.0) registers its
+// fields and the website sends them to the app, signed (the real sync, not a database insert): the Plugins page then lists a real plugin
+// next to Phase B's made-up one (which WordPress does not have, so it shows as deactivated in WordPress), and its fields carry the
+// "Added by plugin" badge in Sector Forms.
+const DUMMY = join(ROOT, "tools", "contribution-e2e", "wp-plugins", "rv-e2e-dummy-fields");
+const siteSync = () => JSON.parse(wp(["eval", "echo wp_json_encode( rv_contrib_plugin_sync( true ) );"]) || "{}");
+async function seedPhaseC(b) {
+  // Phase B's made-up plugin (WordPress never had it) starts each run as if WordPress had it, so the website's real sync below switches it
+  // off the way it does a deactivated plugin: its field hidden, and Admin > Plugins says "Deactivated in WordPress"
+  sql("UPDATE plugins SET wp_state = 'active', enabled = (admin_state = 'on'), uninstalled_at = CASE WHEN admin_state = 'uninstalled' THEN uninstalled_at END WHERE plugin_key = 'classroom-kit' AND wp_state <> 'active'");
+  sql("UPDATE sector_robot_types SET status = 'active' WHERE plugin_key = 'classroom-kit' AND status = 'hidden' AND id IN (SELECT field_id FROM plugin_fields WHERE plugin_key = 'classroom-kit' AND state = 'hidden')");
+  sql("UPDATE plugin_fields SET state = 'created' WHERE plugin_key = 'classroom-kit' AND state = 'hidden'");
+  if (!/rv-e2e-dummy-fields/.test(wp(["plugin", "list", "--field=name", "--status=active"]))) installPlugin("rv-e2e-dummy-fields", DUMMY);
+  wp(["option", "update", "rv_e2e_plugin_version", "1.1.0"]);
+  wp(["option", "update", "rv_e2e_register_fields", "1"]);
+  const r = siteSync();
+  if (!r.ok) throw new Error(`the website's plugin sync did not work: ${J(r).slice(0, 300)}`);
+  if (String(sql("SELECT admin_state FROM plugins WHERE plugin_key = 'rv-e2e-dummy-fields'")).trim() !== "on") { // an earlier run stopped half way
+    if ((await signIn(b, "admin")) !== 200) throw new Error("sign-in failed: admin");
+    await call(b, "POST", "/api/admin/plugins/rv-e2e-dummy-fields", { enabled: true });
+  }
+  console.log("Phase C: the website sent its plugins (rv-e2e-dummy-fields 1.1.0)");
+}
+// every width of one app page as one person
+async function views(b, who, role, page, path, ready, rootSel = ".adm-main, main") {
+  if ((await signIn(b, who)) !== 200) throw new Error(`sign-in failed: ${who}`);
+  for (const [w, h] of WIDTHS) {
+    await b.viewport(w, h);
+    await b.go(APP + path, ready);
+    await b.ev("document.fonts && document.fonts.ready");
+    await measure(b, `${role}-${page}`, rootSel, w, h);
+  }
+}
+// in THIS browser only, the Plugins page's request for its list answers an empty list: the answer a database gives before the website's
+// first sync (the page and its code are the real ones; the database is not touched)
+const EMPTY_LIST = `(function(){var f=window.fetch;window.fetch=function(u,o){if(/\\/api\\/admin\\/plugins(\\?|$)/.test(String(u))&&(!o||!o.method||o.method==='GET')){return Promise.resolve(new Response(JSON.stringify({success:true,plugins:[],syncConfigured:true}),{status:200,headers:{'content-type':'application/json'}}));}return f.apply(this,arguments);};})();`;
+async function phaseCViews(b) {
+  const fake = await b.send("Page.addScriptToEvaluateOnNewDocument", { source: EMPTY_LIST });
+  try {
+    await views(b, "admin", "admin", "plugins-empty", "/admin/plugins", "!!document.querySelector('.rv-pp-empty')");
+  } finally {
+    await b.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.result.identifier });
+  }
+  // the Admin switches the test plugin off (the real route), and what that does: the page, Sector Forms, a member's sector page
+  if ((await signIn(b, "admin")) !== 200) throw new Error("sign-in failed: admin");
+  const off = await call(b, "POST", "/api/admin/plugins/rv-e2e-dummy-fields", { enabled: false });
+  if (!off.success) throw new Error(`switching the plugin off did not work: ${J(off).slice(0, 200)}`);
+  try {
+    await views(b, "admin", "admin", "plugins-disabled", "/admin/plugins", "!!document.querySelector('[data-toggle=\"rv-e2e-dummy-fields\"][aria-checked=\"false\"]')");
+    await views(b, "admin", "admin", "sector-forms-plugin-disabled", "/admin/sector-forms?sector=agriculture-dairy", "!!document.querySelector('.rv-pp-table')");
+    await views(b, "mentor", "contributor", "sectors-plugin-disabled", "/dashboard/sectors?sector=agriculture-dairy", "!!document.querySelector('.rv-sg, .rv-sector-cards')");
+  } finally {
+    await signIn(b, "admin");
+    await call(b, "POST", "/api/admin/plugins/rv-e2e-dummy-fields", { enabled: true }); // back on
+  }
+  // the WordPress side (plugin 1.6.0): Community Ideas with the portal's sector grid (public while the switch is ON), and the plugin's
+  // settings for the site's administrator (Fields added by other plugins: the registered plugins, the last sync, Sync now)
+  const sw = wp(["option", "get", "rv_contrib_switch_over"]).trim() || "0";
+  wp(["option", "update", "rv_contrib_switch_over", "1"]);
+  try {
+    await b.send("Network.clearBrowserCookies");
+    for (const [w, h] of WIDTHS) {
+      await b.viewport(w, h);
+      await b.go(WP + "/community-ideas/", "!!document.querySelector('.rv-sg-card')");
+      await b.ev("document.fonts && document.fonts.ready");
+      await measure(b, "wpvisitor-community-ideas", ".rv-cw-root", w, h);
+    }
+  } finally {
+    wp(["option", "update", "rv_contrib_switch_over", sw]);
+  }
+  await b.viewport(1440, 900);
+  await b.go(WP + "/wp-login.php", "!!document.querySelector('#user_login')");
+  await b.ev(`(function(){document.querySelector('#user_login').value=${J("local")};document.querySelector('#user_pass').value=${J(secrets().wpadmin)};document.querySelector('#wp-submit').click();})()`);
+  if (!(await b.waitFor("location.pathname.indexOf('/wp-admin') === 0 && document.readyState === 'complete'", 30000))) throw new Error("the site's administrator could not sign in to WordPress");
+  await b.go(WP + "/wp-admin/options-general.php?page=rv-contribution-workflow", "!!document.querySelector('.wrap a.button[href*=\"rv_contrib_sync_now\"]')");
+  await measure(b, "wpadmin-plugin-settings", ".wrap", 1440, 900);
 }
 
 const BOTH = "before,after";
@@ -194,6 +275,10 @@ const APP_PAGES = () => {
     ["parent", "parent", "my-contributions", "/my-contributions", "!!document.querySelector('.rv-pp-table, .rv-mine-table, .cw-notice')", BOTH],
     ["mentor", "contributor", "sectors", "/dashboard/sectors?sector=agriculture-dairy", "!!document.querySelector('.rv-sg, .rv-sector-cards')", BOTH],
     ["mentor", "contributor", "my-contributions", "/my-contributions", "!!document.querySelector('.rv-pp-table, .rv-mine-table, .cw-notice')", BOTH],
+    ...(PHASE === "C" ? [
+      ["admin", "admin", "plugins", "/admin/plugins", "!!document.querySelector('[data-plugin=\"rv-e2e-dummy-fields\"]')", "after"],
+      ["admin", "admin", "sector-forms-plugin", "/admin/sector-forms?sector=agriculture-dairy", "!!document.querySelector('.rv-pp-table')", "after"],
+    ] : []),
   ];
 };
 // a few pages in a state worth seeing: after opening a drawer or a tab (after only; the screens did not exist before)
@@ -208,6 +293,10 @@ const INTERACTIONS = [
     ["admin", "admin", "add-sector", "/admin/sectors?sector=education", "!!document.querySelector('[data-sec=\"add\"]')", "document.querySelector('[data-sec=\"add\"]').click()", "!!document.querySelector('.rv-pp-modal [data-secform]')"],
     ["admin", "admin", "users-edit-sectors", "/admin/users", "!!document.querySelector('.rv-ms button')", "document.querySelector('.rv-ms button').click()", "!!document.querySelector('.rv-ms-list')"],
   ] : []),
+  ...(PHASE === "C" ? [
+    ["admin", "admin", "plugins-details", "/admin/plugins", "!!document.querySelector('[data-details=\"rv-e2e-dummy-fields\"]')", "document.querySelector('[data-details=\"rv-e2e-dummy-fields\"]').click()", "!!document.querySelector('.rv-pp-drawer')"],
+    ["admin", "admin", "plugins-uninstall-confirm", "/admin/plugins", "!!document.querySelector('[data-uninstall=\"rv-e2e-dummy-fields\"]')", "document.querySelector('[data-uninstall=\"rv-e2e-dummy-fields\"]').click()", "!!document.querySelector('.rv-dlg')"],
+  ] : []),
   ["mentor", "contributor", "contribute-dialog", "/dashboard/sectors?sector=agriculture-dairy", "!!document.querySelector('[data-quick]')", "(document.querySelector('[data-quick=\"drone-sprayers\"]') || document.querySelector('[data-quick]')).click()", "!!document.querySelector('.rv-pp-modal')"],
 ];
 
@@ -215,7 +304,8 @@ async function appRun(b) {
   seedSql();
   await seed(); // the people (idempotent)
   await seedIdeas(b);
-  if (PHASE === "B") await seedPhaseB(b);
+  if (PHASE === "B" || PHASE === "C") await seedPhaseB(b);
+  if (PHASE === "C") await seedPhaseC(b);
   for (const [who, role, page, path, ready, labels] of APP_PAGES()) {
     if (!labels.split(",").includes(LABEL)) continue;
     if ((await signIn(b, who)) !== 200) throw new Error(`sign-in failed: ${who}`);
@@ -234,6 +324,14 @@ async function appRun(b) {
       await b.go(APP + path, ready);
       await b.ev(doIt); await b.waitFor(done, 8000);
       await measure(b, `${role}-${page}`, ".rv-pp-drawer, .cw-modal, .rv-pp-modal, .adm-main, main", w, h);
+    }
+  }
+  if (PHASE === "C") {
+    try {
+      await phaseCViews(b);
+    } finally {
+      wp(["option", "update", "rv_e2e_register_fields", "0"]); // leave the site as the other checks expect: no plugin registers fields
+      siteSync();
     }
   }
 }

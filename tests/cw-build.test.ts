@@ -56,6 +56,16 @@ describe("only HTML, CSS and plain JavaScript in this feature's files (acceptanc
     }
     expect(readdirSync(".").some((f) => /^tailwind\.config/.test(f))).toBe(false);
   });
+  it("the plugin's stylesheet = the source stylesheet + the portal's sector grid, every grid rule scoped under .rv-app too (plugin 1.6.0)", () => {
+    const out = read(OUT.pluginCss), src = read("public/cw/contribution-workflow.css");
+    expect(out.startsWith(src)).toBe(true);
+    const grid = out.slice(src.length).replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = grid.replace(/@media[^{]+\{/g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean);
+    expect(selectors.length).toBeGreaterThan(20);
+    for (const s of selectors) for (const one of s.split(",")) expect(one.trim(), s).toMatch(/^\.rv-app\b/);
+    expect(grid).not.toContain("!important");
+    expect(grid).toContain(".rv-app .rv-sg-card");
+  });
   it("every rule of the WordPress stylesheet is scoped under .rv-app (it cannot restyle the theme), and none uses !important", () => {
     const css = read("public/cw/contribution-workflow.css").replace(/\/\*[\s\S]*?\*\//g, "");
     const selectors = css.replace(/@media[^{]+\{/g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean);
