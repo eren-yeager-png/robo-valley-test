@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { OUT, outputs, PARITY, toModule } from "../scripts/build-contribution-workflow.mjs";
+import { builtInFormPhp, C2_ASSETS, OUT, outputs, PARITY, toModule } from "../scripts/build-contribution-workflow.mjs";
 
 const read = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const walk = (d: string): string[] => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
@@ -23,6 +23,28 @@ describe("generated files", () => {
   it("the bundler refuses an import or export form it does not understand", () => {
     expect(() => toModule("x.js", 'export default function () {}')).toThrow(/does not handle/);
     expect(() => toModule("x.js", 'import x from "./y.js";')).toThrow(/does not handle/);
+  });
+});
+
+describe("the Contribute form built into robovalley-contribution (1.7.0: ONE plugin, ONE ZIP)", () => {
+  const SRC = "frontend/wordpress/plugins/rv-contribution-v2/", PLUG = "frontend/wordpress/plugins/robovalley-contribution/", IN = PLUG + "rv-contribution-v2/";
+  it("its assets are the source's, byte for byte", () => {
+    for (const f of C2_ASSETS) expect(readFileSync(IN + "assets/" + f).equals(readFileSync(SRC + "assets/" + f)), f).toBe(true);
+    expect(readdirSync(IN + "assets").sort()).toEqual([...C2_ASSETS].sort()); // and nothing else
+  });
+  it("its PHP is the source's, function for function: only the plugin header is left out and the version is the plugin's", () => {
+    const src = read(SRC + "rv-contribution-v2.php"), built = read(IN + "rv-contribution-v2.php");
+    const body = (t: string) => t.split("\n").filter((l) => !/^ \* (Plugin Name|Description|Version|Requires PHP|Author): |^ \* (THE CONTRIBUTE FORM, built into|Made by scripts\/build|robovalley-contribution\.php loads it)/.test(l)).filter((l) => !/^const RV_C2_VERSION = /.test(l));
+    expect(body(built)).toEqual(body(src));
+    expect(built).toMatch(/^const RV_C2_VERSION = RV_CONTRIB_VERSION; /m);
+  });
+  it("WordPress finds ONE plugin: only robovalley-contribution.php has a plugin header; the built-in copy has none and sits one folder down", () => {
+    for (const f of readdirSync(PLUG).filter((x) => x.endsWith(".php"))) expect(/^\s*\*\s*Plugin Name:/m.test(read(PLUG + f)), f).toBe(f === "robovalley-contribution.php");
+    expect(read(IN + "rv-contribution-v2.php")).not.toMatch(/^\s*\*\s*(Plugin Name|Version|Description|Author|Requires PHP):/m);
+  });
+  it("the copy is refused when the source no longer has the expected header or version line (it would otherwise be copied wrongly)", () => {
+    expect(() => builtInFormPhp("<?php\n/**\n */\nconst RV_C2_VERSION = '9.9.9';\n")).toThrow(/plugin header/);
+    expect(() => builtInFormPhp(read(SRC + "rv-contribution-v2.php").replace(/^const RV_C2_VERSION = .*$/m, ""))).toThrow(/RV_C2_VERSION/);
   });
 });
 

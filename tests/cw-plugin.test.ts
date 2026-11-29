@@ -76,6 +76,7 @@ describe("uninstall keeps everything by default", () => {
     const u = read(DIR + "uninstall.php");
     expect(u).toContain("defined( 'RV_CONTRIB_UNINSTALL_DELETE' ) && true === RV_CONTRIB_UNINSTALL_DELETE");
     expect(u).not.toMatch(/wp_delete_post|DROP|TRUNCATE|\$wpdb/);
+    expect(u).toContain("'rv_contrib_old_form_retired'"); // 1.7.0: the one-time notice's flag is the plugin's own option too
   });
 });
 
@@ -97,7 +98,24 @@ describe("the current Contribute form (rv-contribution-v2) is untouched", () => 
       expect(createHash("sha256").update(raw).digest("hex"), f).toBe(sha);
     }
   });
-  it("the new plugin never calls the current form's code or edits its pages; it only names their addresses for the switch-over", () => {
+  it("1.7.0: the form is BUILT IN, and loaded only while the separate plugin is not active; the plugin's own code never calls it", () => {
+    expect(code).toContain("const RV_CONTRIB_OLD_FORM = 'rv-contribution-v2/rv-contribution-v2.php';");
+    expect(code).toContain("if ( ! defined( 'RV_C2_VERSION' ) && ! rv_contrib_old_form_active() ) {\n\trequire_once __DIR__ . '/rv-contribution-v2/rv-contribution-v2.php';");
+    // active on the site or the whole network, AND its file still there (a plugin whose files were deleted never blocks the built-in copy)
+    expect(code).toMatch(/function rv_contrib_old_form_active\(\) \{[\s\S]*?active_sitewide_plugins[\s\S]*?'active_plugins'[\s\S]*?file_exists\( WP_PLUGIN_DIR \. '\/' \. RV_CONTRIB_OLD_FORM \)/);
+    const built = read(DIR + "rv-contribution-v2/rv-contribution-v2.php");
+    expect(built).toContain("const RV_C2_VERSION = RV_CONTRIB_VERSION;"); // its scripts carry the plugin's version
+    expect(built.match(/wp_enqueue_(style|script)\([^;]+\);/g)!.every((e) => e.includes("RV_C2_VERSION"))).toBe(true);
+  });
+  it("1.7.0: an administrator's admin page switches the separate form plugin off ONCE (not one active for a whole network), and says so once", () => {
+    const init = code.match(/'admin_init',\s*function \(\) \{\s*if \( ! rv_contrib_old_form_active\(\) \|\| ! current_user_can\( 'activate_plugins' \) \) \{[\s\S]*?\n\t\}\n\);/)![0];
+    expect(init).toMatch(/is_multisite\(\) && array_key_exists\( RV_CONTRIB_OLD_FORM[\s\S]*?return;[\s\S]*?deactivate_plugins\( RV_CONTRIB_OLD_FORM, true \);/);
+    expect(init).toContain("update_option( 'rv_contrib_old_form_retired', 'switched-off', false );");
+    expect(PHP).toContain("so the separate plugin \"RoboValley Contribution (v2)\" was switched off. The Contribute pages work as before; you can delete that plugin.");
+    expect(code).toContain("update_option( 'rv_contrib_old_form_retired', 'told', false );"); // the notice is shown once
+    expect(PHP).toContain("Please deactivate the separate plugin \"RoboValley Contribution (v2)\" for the whole network");
+  });
+  it("the plugin's own code never calls the current form's functions or edits its pages; it only names their addresses for the switch-over", () => {
     expect(code + sb).not.toMatch(/rv_c2_/);
     expect(sb.split("\n").filter((l) => /contribute-now/.test(l)).map((l) => l.trim())).toEqual(["return home_url( '/' . ( $slugs ? $slugs[0] : 'contribute-now' ) . '/' );"]);
     const named = code.split("\n").filter((l) => /contribute-now|'contribution'|'contributor'/.test(l)).map((l) => l.trim());

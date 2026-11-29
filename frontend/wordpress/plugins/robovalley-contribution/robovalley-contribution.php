@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.6.1
+ * Version: 1.7.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -10,16 +10,19 @@
  * Text Domain: robovalley-contribution
  *
  * Zero manual setup: on activation (and whenever this file's version changes) it creates its pages if missing, as PRIVATE (visible
- * to WordPress administrators only), and never touches a page someone edited or the pages of the current Contribute form
- * (plugin rv-contribution-v2), which stays exactly as it is.
+ * to WordPress administrators only), and never touches a page someone edited or the pages of the current Contribute form.
+ *
+ * ONE PLUGIN (1.7.0): the current Contribute form, until 1.6 the separate plugin "RoboValley Contribution (v2)" (rv-contribution-v2),
+ * is built in (folder rv-contribution-v2/, see below). Upload this ONE plugin; the separate one is switched off by itself.
  *
  * The app address is the one the current Contribute form already uses: RV_CONTRIBUTION_APP_URL in wp-config.php (or, if that is not
  * set, the robovalley_api_base option of the RoboValley Landing plugin). Nothing new to configure.
  *
  * SWITCH-OVER (one setting, OFF by default: Settings > Contribution workflow). ON: both pages are public, the current form's pages
  * (contribute-now, contribution, contributor, or RV_CONTRIBUTION_PAGES) redirect to "Share Your Idea" with 301 (keeping ?sector=, never
- * cached so it can be undone), and the "Contribute to this sector" button points at the new form. OFF (or this plugin deactivated):
- * exactly today's behaviour: the pages are private again, no redirect, the button as the current form prints it.
+ * cached so it can be undone), and the "Contribute to this sector" button points at the new form. OFF: the pages are private
+ * again, no redirect, and the current form serves its pages. Deactivating this plugin switches off everything it does, the built-in
+ * Contribute form included (the pages then show their own content); to go back to the two separate plugins, upload their ZIPs.
  *
  * "+ CONTRIBUTE TO THIS SECTOR" IN THE HEADER AND ON EVERY FIELD of every Robots by Sector page (sector-buttons.php: THE injection
  * hooks, do not remove them). On as soon as the plugin is active, for every visitor and role, independent of the switch-over: they open
@@ -41,7 +44,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.6.1';
+const RV_CONTRIB_VERSION = '1.7.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: 1.6.0, plugin fields)
@@ -49,6 +52,59 @@ const RV_CONTRIB_DB_OPTION  = 'rvd_db_version';
 
 require_once __DIR__ . '/sector-buttons.php'; // the header button and the field buttons of the sector pages: the one injection hook
 require_once __DIR__ . '/plugin-fields.php';  // fields that other plugins add to sectors (1.6.0)
+
+/*
+ * THE CONTRIBUTE FORM, BUILT IN (1.7.0). The former separate plugin "RoboValley Contribution (v2)" ships in this plugin's
+ * rv-contribution-v2/ folder, file for file (scripts/build-contribution-workflow.mjs makes the copy; only its plugin header is left out
+ * and its version is this plugin's). It reads the same wp-config.php settings as before (RV_CONTRIBUTION_V2, RV_CONTRIBUTION_APP_URL,
+ * RV_CONTRIBUTION_PAGES, RV_CONTRIBUTE_PUBLIC, RV_CONTRIBUTION_SECTOR_PARENT) and stores nothing in the database: nothing to migrate.
+ * ONE COPY AT A TIME: while the separate plugin is still active (a site that had both), it keeps serving the form and the built-in copy
+ * is NOT loaded (both declare the same functions). An administrator's next admin page switches the separate plugin off once, and a
+ * notice says so; from then on the built-in copy serves the form, so the site never shows two forms or fails on a duplicate.
+ */
+const RV_CONTRIB_OLD_FORM = 'rv-contribution-v2/rv-contribution-v2.php';
+
+/** Is the former separate form plugin active (and present) on this site? Read from the settings: it may load after this plugin. */
+function rv_contrib_old_form_active() {
+	$network = is_multisite() && array_key_exists( RV_CONTRIB_OLD_FORM, (array) get_site_option( 'active_sitewide_plugins', array() ) );
+	$active  = $network || in_array( RV_CONTRIB_OLD_FORM, (array) get_option( 'active_plugins', array() ), true );
+	return $active && file_exists( WP_PLUGIN_DIR . '/' . RV_CONTRIB_OLD_FORM );
+}
+if ( ! defined( 'RV_C2_VERSION' ) && ! rv_contrib_old_form_active() ) {
+	require_once __DIR__ . '/rv-contribution-v2/rv-contribution-v2.php';
+}
+
+/* An administrator's admin page: the separate form plugin is switched off once (silently: it has no deactivation step of its own),
+   and the notice below says so. One activated for a whole network (multisite) is left to the network administrator, with a notice. */
+add_action(
+	'admin_init',
+	function () {
+		if ( ! rv_contrib_old_form_active() || ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		if ( is_multisite() && array_key_exists( RV_CONTRIB_OLD_FORM, (array) get_site_option( 'active_sitewide_plugins', array() ) ) ) {
+			return;
+		}
+		deactivate_plugins( RV_CONTRIB_OLD_FORM, true );
+		update_option( 'rv_contrib_old_form_retired', 'switched-off', false );
+	}
+);
+add_action(
+	'admin_notices',
+	function () {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		if ( rv_contrib_old_form_active() ) {
+			echo '<div class="notice notice-warning"><p>' . esc_html__( 'RoboValley Contribution now includes the Contribute form. Please deactivate the separate plugin "RoboValley Contribution (v2)" for the whole network: until then it keeps serving the form.', 'robovalley-contribution' ) . '</p></div>';
+			return;
+		}
+		if ( 'switched-off' === (string) get_option( 'rv_contrib_old_form_retired', '' ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'RoboValley Contribution now includes the Contribute form, so the separate plugin "RoboValley Contribution (v2)" was switched off. The Contribute pages work as before; you can delete that plugin.', 'robovalley-contribution' ) . '</p></div>';
+			update_option( 'rv_contrib_old_form_retired', 'told', false );
+		}
+	}
+);
 
 /**
  * Brings this plugin's stored settings up to RV_CONTRIB_DB_VERSION, one step at a time, each step safe to run again. It only ADDS

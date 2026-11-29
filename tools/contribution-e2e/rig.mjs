@@ -156,8 +156,9 @@ async function wpUp() {
     page("Contribute now", "contribute-now", "<p>The page text before the plugin switches it.</p>");
     wp(["post", "create", "--post_type=post", "--post_status=publish", "--post_title=A news post", "--post_name=news", "--post_content=<p>Text</p>"]);
   }
-  const plugins = [["rv-contribution-v2", join(ROOT, "frontend", "wordpress", "plugins", "rv-contribution-v2")],
-    ["robovalley-contribution", join(ROOT, "frontend", "wordpress", "plugins", "robovalley-contribution")],
+  // robovalley-contribution carries the current Contribute form inside since 1.7.0 (one plugin); the separate rv-contribution-v2 is not
+  // installed (lifecycle.mjs installs it, as released before 1.7.0, to check the upgrade from the two plugins)
+  const plugins = [["robovalley-contribution", join(ROOT, "frontend", "wordpress", "plugins", "robovalley-contribution")],
     ["rv-e2e-dummy-fields", join(TOOLS, "wp-plugins", "rv-e2e-dummy-fields")]];
   for (const [name, dir] of plugins) installPlugin(name, dir);
   log(`WordPress ready at ${WP} (Astra; sector pages; plugins: ${plugins.map((p) => p[0]).join(", ")})`);

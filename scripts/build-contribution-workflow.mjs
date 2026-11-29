@@ -6,11 +6,15 @@
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the sector pages: header button + field buttons
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/rv-sector.css            their stylesheet (a byte-identical copy)
 //   docs/reference/contribution_demo.html                                                  the standalone demo (double-click, no server)
+//   frontend/wordpress/plugins/robovalley-contribution/rv-contribution-v2/                 the Contribute form, BUILT IN since 1.7.0: the
+//                                                                                            former separate plugin's files, unchanged, except
+//                                                                                            that its PHP loses the plugin header (WordPress
+//                                                                                            must see ONE plugin) and takes the plugin's version
 // The ES modules are joined by a tiny module bundler (each module keeps its own scope), so one versioned file is served: imports
 // between ES modules would not carry the plugin's ?ver= and could be served stale after an update. tests/cw-build.test.ts checks
 // that the committed files are exactly what this script produces.
 // usage: node scripts/build-contribution-workflow.mjs [--check]
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +29,29 @@ export const OUT = {
   sectorCss: join(PLUGIN, "assets", "css", "rv-sector.css"),
   demo: join(ROOT, "docs", "reference", "contribution_demo.html"),
 };
+
+// The Contribute form (frontend/wordpress/plugins/rv-contribution-v2, the source) is shipped INSIDE robovalley-contribution since 1.7.0,
+// so a site installs one plugin. Its folder name is kept, one level down, where WordPress does not look for plugins.
+const C2 = join(ROOT, "frontend", "wordpress", "plugins", "rv-contribution-v2");
+const C2_IN = join(PLUGIN, "rv-contribution-v2");
+export const C2_ASSETS = ["rv-contribution-v2.css", "rv-contribution-v2.html", "rv-contribution-v2.js", "rv-site.css"];
+/**
+ * The form's PHP as built in: the same file without its plugin header fields (WordPress must find ONE plugin in the ZIP, and one
+ * version: the plugin's) and with RV_C2_VERSION = RV_CONTRIB_VERSION, so its scripts' ?ver= follows the plugin. Everything else,
+ * function for function, is the source. Throws when the source no longer has the lines this relies on (then this needs a look).
+ */
+export function builtInFormPhp(src = read(join(C2, "rv-contribution-v2.php"))) {
+  const fields = /^ \* (Plugin Name|Description|Version|Requires PHP|Author): .*\n/gm;
+  if ((src.match(fields) || []).length !== 5 || !/^ \* Plugin Name: /m.test(src)) throw new Error("rv-contribution-v2.php: the plugin header is not the expected five fields");
+  const version = /^const RV_C2_VERSION = '[0-9.]+';$/m;
+  if (!version.test(src)) throw new Error("rv-contribution-v2.php: no `const RV_C2_VERSION = '<version>';` line");
+  const note = " * THE CONTRIBUTE FORM, built into RoboValley Contribution since 1.7.0 (formerly the separate plugin \"RoboValley Contribution (v2)\").\n"
+    + " * Made by scripts/build-contribution-workflow.mjs from frontend/wordpress/plugins/rv-contribution-v2: do not edit this copy.\n"
+    + " * robovalley-contribution.php loads it only while that separate plugin is not active. Its version is the plugin's.\n";
+  let first = true;
+  return src.replace(fields, () => (first ? ((first = false), note) : ""))
+    .replace(version, "const RV_C2_VERSION = RV_CONTRIB_VERSION; // the plugin's version, so the form's scripts are fetched again after each update");
+}
 
 /** One ES module as a scoped function: `import`s become lookups, `export`s are collected. Only the forms our sources use are allowed. */
 export function toModule(file, src) {
@@ -457,6 +484,9 @@ export function outputs() {
     [OUT.sectorJs]: sectorScript(),
     [OUT.sectorCss]: read(join(SRC, "sector.css")),
     [OUT.demo]: demoHtml(),
+    // the built-in Contribute form (1.7.0): its PHP as builtInFormPhp makes it, its assets byte for byte
+    [join(C2_IN, "rv-contribution-v2.php")]: builtInFormPhp(),
+    ...Object.fromEntries(C2_ASSETS.map((f) => [join(C2_IN, "assets", f), read(join(C2, "assets", f))])),
   };
 }
 
@@ -466,6 +496,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   for (const [file, content] of Object.entries(outputs())) {
     const now = existsSync(file) ? read(file) : null;
     if (check) { if (now !== content) { stale++; console.log(`out of date: ${file}`); } continue; }
+    mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
     console.log(`wrote ${file} (${content.length} chars)`);
   }

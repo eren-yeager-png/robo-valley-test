@@ -1,16 +1,22 @@
 #!/usr/bin/env node
 // WordPress lifecycle of robovalley-contribution on the throw-away site (rig.mjs up): never a duplicate page, the sector buttons come and
-// go with the plugin, the administrator's per-field setting survives, and every way of turning it off (switch OFF, deactivate,
-// uninstall) gives today's behaviour back. Run it AFTER e2e.mjs or on a fresh site; it starts from switch OFF.
+// go with the plugin, the administrator's per-field setting survives, switch OFF gives the current form back, and deactivating or
+// uninstalling switches everything off (since 1.7.0 the current form is built in, so it goes with the plugin). Run it AFTER e2e.mjs or
+// on a fresh site; it starts from switch OFF.
+// 1.7.0 (ONE plugin): a site with the two separate plugins as released before (robovalley-contribution 1.6.0 and rv-contribution-v2
+// 0.1.14, taken from git) gets 1.7.0 uploaded over robovalley-contribution: nothing fails while both are there, the separate plugin
+// keeps serving the one form until an administrator's next admin page switches it off (with a notice, once), then the built-in copy
+// serves it; the buttons, the settings and the signed sync stay as they were.
 // 1.6.0 (Contribution Portal, Phase C): the settings version (rvd_db_version), and the fields another plugin registers (the test-only
 // rv-e2e-dummy-fields): sent to the app, signed; created there; a clash skipped; deactivated -> hidden (not on the Contribute form);
 // activated -> back; a new version adds a field; an Admin's "off" on the Plugins page stays off when the website sends its list again;
 // deleted -> archived; installed again -> back. Needs the app's migrations 030 and 031.
 //   node tools/contribution-e2e/lifecycle.mjs
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { APP, ROOT, USERS, WP as W, assertLocal, secrets } from "./lib/config.mjs";
-import { installPlugin, sql, wp } from "./lib/docker.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { APP, C, ROOT, STATE, USERS, WP as W, assertLocal, secrets } from "./lib/config.mjs";
+import { docker, installPlugin, sql, wp } from "./lib/docker.mjs";
 
 assertLocal(W);
 const PLUGIN = join(ROOT, "frontend", "wordpress", "plugins", "robovalley-contribution");
@@ -29,9 +35,56 @@ const v2btn = async () => { const tag = ((await html(SECTOR)).match(/<a\b[^>]*\b
 /** Whether the sector page loads the script that adds "Contribute to this sector" (header and fields). */
 const buttons = async () => /assets\/js\/rv-sector\.js/.test(await html(SECTOR));
 const option = (name) => { try { return wp(["option", "get", name]); } catch { return "(absent)"; } };
+// 1.7.0 helpers: a plugin folder as released before 1.7.0 (git objects, byte for byte), a plugin's version and status, the form's
+// script address on the Contribute page, one administrator's admin page (signed in to WordPress), the signed sync.
+const BEFORE = "7e23506"; // main with robovalley-contribution 1.6.0 and rv-contribution-v2 0.1.14: what a live site had before 1.7.0
+const released = (name) => {
+  const dir = join(STATE, "released", name), base = `frontend/wordpress/plugins/${name}/`;
+  rmSync(dir, { recursive: true, force: true });
+  for (const f of execFileSync("git", ["-C", ROOT, "ls-tree", "-r", "--name-only", BEFORE, base], { encoding: "utf8" }).split("\n").filter(Boolean)) {
+    mkdirSync(dirname(join(dir, f.slice(base.length))), { recursive: true });
+    writeFileSync(join(dir, f.slice(base.length)), execFileSync("git", ["-C", ROOT, "show", `${BEFORE}:${f}`]));
+  }
+  return dir;
+};
+// new file times after a copy, as an upload writes them (PHP's opcache keeps a file whose time did not change)
+const fresh = (name) => docker("exec", C.wp.container, "sh", "-c", `find /var/www/html/wp-content/plugins/${name} -type f -exec touch {} +`);
+const plugin = (name, field) => { try { return wp(["plugin", "get", name, `--field=${field}`]).trim(); } catch { return "(none)"; } };
+const formScript = async () => ((await html(`${W}/contribute-now/`)).match(/<script[^>]+src=['"]([^'"]*rv-contribution-v2\.js[^'"]*)['"]/) || [])[1] || "";
+const forms = async () => ((await html(`${W}/contribute-now/`)).match(/id="rv-c2"/g) || []).length;
+const adminPage = async () => {
+  const jar = new Map([["wordpress_test_cookie", "WP%20Cookie%20check"]]);
+  const cookies = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+  const keep = (r) => { for (const c of r.headers.getSetCookie()) { const kv = c.split(";")[0], i = kv.indexOf("="); jar.set(kv.slice(0, i), kv.slice(i + 1)); } };
+  keep(await fetch(`${W}/wp-login.php`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", cookie: cookies() },
+    body: new URLSearchParams({ log: "local", pwd: secrets().wpadmin, "wp-submit": "Log In", redirect_to: `${W}/wp-admin/`, testcookie: "1" }) }));
+  const r = await fetch(`${W}/wp-admin/`, { headers: { cookie: cookies() }, redirect: "manual" });
+  return { status: r.status, html: await r.text() };
+};
+const syncOk = () => JSON.parse(wp(["eval", "echo wp_json_encode( rv_contrib_plugin_sync( true ) );"]) || "{}").ok === true;
 
 try {
   wp(["option", "update", "rv_contrib_switch_over", "0"]);
+  // ---- 1.7.0: from the two separate plugins to ONE ("Replace current with uploaded" over RoboValley Contribution)
+  try { wp(["option", "delete", "rv_contrib_old_form_retired"]); } catch { /* not set */ }
+  installPlugin("rv-contribution-v2", released("rv-contribution-v2")); fresh("rv-contribution-v2");
+  installPlugin("robovalley-contribution", released("robovalley-contribution")); fresh("robovalley-contribution");
+  check("1.7.0 upgrade, before: both separate plugins active (1.6.0, and the form 0.1.14)",
+    `${plugin("robovalley-contribution", "version")} ${plugin("rv-contribution-v2", "version")} ${plugin("rv-contribution-v2", "status")}`, "1.6.0 0.1.14 active");
+  installPlugin("robovalley-contribution", PLUGIN); fresh("robovalley-contribution"); // the plugin stays active: no activation step runs
+  check("1.7.0 upload while the separate form plugin is still active: no error, every page answers",
+    `${plugin("robovalley-contribution", "version")} ${await code(`${W}/`)} ${await code(`${W}/contribute-now/`)} ${await code(SECTOR)}`, `${version} 200 200 200`);
+  check("1.7.0 upload: until an administrator's next admin page the separate plugin serves the form, and there is ONE form",
+    `${(await formScript()).includes("/plugins/rv-contribution-v2/assets/rv-contribution-v2.js?ver=0.1.14")} ${await forms()}`, "true 1");
+  const admin1 = await adminPage();
+  check("1.7.0: an administrator's admin page switches the separate plugin off and says so",
+    `${admin1.status} ${plugin("rv-contribution-v2", "status")} ${/RoboValley Contribution now includes the Contribute form, so the separate plugin/.test(admin1.html)}`, "200 inactive true");
+  check("1.7.0: from then on the built-in copy serves the ONE form, with the plugin's version",
+    `${(await formScript()).includes(`/plugins/robovalley-contribution/rv-contribution-v2/assets/rv-contribution-v2.js?ver=${version}`)} ${await forms()}`, "true 1");
+  check("1.7.0: the sector buttons, the settings version and the signed sync are as before", `${await buttons()} ${option("rvd_db_version")} ${syncOk()}`, "true 2 true");
+  check("1.7.0: the notice is shown once", /RoboValley Contribution now includes the Contribute form/.test((await adminPage()).html), false);
+  wp(["plugin", "delete", "rv-contribution-v2"]);
+  check("1.7.0: the separate plugin deleted: the form and the buttons stay", `${await code(`${W}/contribute-now/`)} ${await forms()} ${await buttons()}`, "200 1 true");
   check("start: the two pages exist once, private (switch OFF)", pages(), "community-ideas,private share-your-idea,private");
   check("start: the sector page has the contribute buttons' script", await buttons(), true);
   wp(["option", "update", "rv_contrib_switch_over", "1"]);
@@ -40,9 +93,8 @@ try {
   wp(["option", "update", "rv_contrib_fields_off", "agriculture-dairy/drone-sprayers"]);
   wp(["plugin", "deactivate", "robovalley-contribution"]);
   check("deactivated (switch still ON): both pages private again", pages(), "community-ideas,private share-your-idea,private");
-  check("deactivated: /contribute-now/ is the current form again (200)", await code(`${W}/contribute-now/`), 200);
-  check("deactivated: the current form's sector button points at the current form", await v2btn(), `${W}/contribute-now/?sector=agriculture-dairy`);
-  check("deactivated: no contribute buttons' script on the sector page (the current form's own button is back)", await buttons(), false);
+  check("deactivated: /contribute-now/ is the page itself (200) without the form: since 1.7.0 the form goes with the plugin", `${await code(`${W}/contribute-now/`)} ${await forms()}`, "200 0");
+  check("deactivated: no contribute button of any kind on the sector page", `${await buttons()} ${await v2btn()}`, "false null");
   check("deactivated: a visitor gets 404 on the new form", await code(`${W}/share-your-idea/`), 404);
   wp(["plugin", "activate", "robovalley-contribution"]);
   check("reactivated (switch ON): still exactly two pages, public again, no duplicate", pages(), "community-ideas,publish share-your-idea,publish");
@@ -62,10 +114,10 @@ try {
   check("uninstalled: the plugin's files are gone", /robovalley-contribution/.test(wp(["plugin", "list", "--field=name"])), false);
   check("uninstalled: its pages stay (an administrator decides), private", pages(), "community-ideas,private share-your-idea,private");
   check("uninstalled: its settings stay unless RV_CONTRIB_UNINSTALL_DELETE is set", /drone-sprayers/.test(option("rv_contrib_fields_off")), true);
-  check("uninstalled: the sector page is today's page (no buttons' script, the current form's button)", `${await buttons()} ${await v2btn()}`, `false ${W}/contribute-now/?sector=agriculture-dairy`);
+  check("uninstalled: no contribute button of any kind, and no form (everything went with the plugin)", `${await buttons()} ${await v2btn()} ${await forms()}`, "false null 0");
   installPlugin("robovalley-contribution", PLUGIN);
   check("installed again: still exactly two pages (no duplicate), one per shortcode", `${pages()} ${shortcodes()}`, "community-ideas,private share-your-idea,private 2");
-  check("installed again: the buttons are back", await buttons(), true);
+  check("installed again: the buttons and the built-in form are back", `${await buttons()} ${await forms()}`, "true 1");
 
   // ---- 1.6.0: the settings version and the fields other plugins register (the app's sync; migrations 030 and 031)
   check("1.6.0: the stored settings are version 2 (rvd_db_version), set on activation", option("rvd_db_version"), "2");

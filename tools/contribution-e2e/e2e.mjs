@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // END-TO-END check of the contribution workflow on the throw-away local stack (rig.mjs up): the app (next start) on 127.0.0.1 with its
-// own Postgres container, and a throw-away WordPress with Astra, rv-contribution-v2 (the current form, exactly as in the repo),
-// robovalley-contribution (this checkout) and the test-only rv-e2e-dummy-fields plugin. Our own headless Chrome or Edge behind the
+// own Postgres container, and a throw-away WordPress with Astra, robovalley-contribution (this checkout; the current Contribute form is
+// built into it since 1.7.0) and the test-only rv-e2e-dummy-fields plugin. Our own headless Chrome or Edge behind the
 // safety gate (lib/browser.mjs). Prints PASS/FAIL per check; exit code 1 if any check failed. Screenshots go to tools/contribution-e2e/out/.
 //   node tools/contribution-e2e/e2e.mjs [out dir]
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -93,7 +93,7 @@ try {
   check("A0b a link to a sector that is not open says so above the question, and chooses nothing", /not open for contributions right now, so none is chosen/.test(gone.note) && gone.picker && gone.ticked === 0, gone);
   check("app sign-in (member)", (await signIn("member")) === 200);
   await go(W + "/contribute-now/?sector=agriculture-dairy", "(function(){var f=document.getElementById('robot-field');return !!document.getElementById('rv-c2') && !!f && !f.hidden})()");
-  check("A1 the current form renders on /contribute-now/ (rv-contribution-v2), with the sector's robot question", await ev("!!document.getElementById('rv-c2') && !!document.querySelector('#robot-choices select')"));
+  check("A1 the current form renders on /contribute-now/ (built into robovalley-contribution since 1.7.0), with the sector's robot question", await ev("!!document.getElementById('rv-c2') && !!document.querySelector('#robot-choices select')"));
   await ev("document.querySelector('input[name=\"type\"]').click()");
   await setVal('input[name="title"]', OLD_TITLE);
   await setVal('textarea[name="description"]', `Submitted through the current Contribute form during the end-to-end check ${RUN}.`);
