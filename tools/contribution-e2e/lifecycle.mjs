@@ -52,13 +52,13 @@ const fresh = (name) => docker("exec", C.wp.container, "sh", "-c", `find /var/ww
 const plugin = (name, field) => { try { return wp(["plugin", "get", name, `--field=${field}`]).trim(); } catch { return "(none)"; } };
 const formScript = async () => ((await html(`${W}/contribute-now/`)).match(/<script[^>]+src=['"]([^'"]*rv-contribution-v2\.js[^'"]*)['"]/) || [])[1] || "";
 const forms = async () => ((await html(`${W}/contribute-now/`)).match(/id="rv-c2"/g) || []).length;
-const adminPage = async () => {
+const adminPage = async (path = "/wp-admin/") => {
   const jar = new Map([["wordpress_test_cookie", "WP%20Cookie%20check"]]);
   const cookies = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
   const keep = (r) => { for (const c of r.headers.getSetCookie()) { const kv = c.split(";")[0], i = kv.indexOf("="); jar.set(kv.slice(0, i), kv.slice(i + 1)); } };
   keep(await fetch(`${W}/wp-login.php`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", cookie: cookies() },
-    body: new URLSearchParams({ log: "local", pwd: secrets().wpadmin, "wp-submit": "Log In", redirect_to: `${W}/wp-admin/`, testcookie: "1" }) }));
-  const r = await fetch(`${W}/wp-admin/`, { headers: { cookie: cookies() }, redirect: "manual" });
+    body: new URLSearchParams({ log: "local", pwd: secrets().wpadmin, "wp-submit": "Log In", redirect_to: `${W}${path}`, testcookie: "1" }) }));
+  const r = await fetch(`${W}${path}`, { headers: { cookie: cookies() }, redirect: "manual" });
   return { status: r.status, html: await r.text() };
 };
 const syncOk = () => JSON.parse(wp(["eval", "echo wp_json_encode( rv_contrib_plugin_sync( true ) );"]) || "{}").ok === true;
@@ -67,8 +67,9 @@ try {
   wp(["option", "update", "rv_contrib_switch_over", "0"]);
   // ---- 1.7.0: from the two separate plugins to ONE ("Replace current with uploaded" over RoboValley Contribution)
   try { wp(["option", "delete", "rv_contrib_old_form_retired"]); } catch { /* not set */ }
-  installPlugin("rv-contribution-v2", released("rv-contribution-v2")); fresh("rv-contribution-v2");
+  // as a live site had them: 1.6.0 first (it carries no form), then the separate form plugin (with 1.7.0 running it cannot be activated)
   installPlugin("robovalley-contribution", released("robovalley-contribution")); fresh("robovalley-contribution");
+  installPlugin("rv-contribution-v2", released("rv-contribution-v2")); fresh("rv-contribution-v2");
   check("1.7.0 upgrade, before: both separate plugins active (1.6.0, and the form 0.1.14)",
     `${plugin("robovalley-contribution", "version")} ${plugin("rv-contribution-v2", "version")} ${plugin("rv-contribution-v2", "status")}`, "1.6.0 0.1.14 active");
   installPlugin("robovalley-contribution", PLUGIN); fresh("robovalley-contribution"); // the plugin stays active: no activation step runs
@@ -83,6 +84,9 @@ try {
     `${(await formScript()).includes(`/plugins/robovalley-contribution/rv-contribution-v2/assets/rv-contribution-v2.js?ver=${version}`)} ${await forms()}`, "true 1");
   check("1.7.0: the sector buttons, the settings version and the signed sync are as before", `${await buttons()} ${option("rvd_db_version")} ${syncOk()}`, "true 2 true");
   check("1.7.0: the notice is shown once", /RoboValley Contribution now includes the Contribute form/.test((await adminPage()).html), false);
+  const row = (((await adminPage("/wp-admin/plugins.php")).html.match(/<tr[^>]*data-plugin="rv-contribution-v2\/rv-contribution-v2\.php"[\s\S]*?<\/tr>/) || [""])[0]);
+  check("1.7.0: on the Plugins screen the separate plugin offers no Activate (it would load the same functions twice) and says where the form is",
+    `${/action=activate/.test(row)} ${/Built into RoboValley Contribution/.test(row)}`, "false true");
   wp(["plugin", "delete", "rv-contribution-v2"]);
   check("1.7.0: the separate plugin deleted: the form and the buttons stay", `${await code(`${W}/contribute-now/`)} ${await forms()} ${await buttons()}`, "200 1 true");
   check("start: the two pages exist once, private (switch OFF)", pages(), "community-ideas,private share-your-idea,private");

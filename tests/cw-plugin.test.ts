@@ -115,6 +115,12 @@ describe("the current Contribute form (rv-contribution-v2) is untouched", () => 
     expect(code).toContain("update_option( 'rv_contrib_old_form_retired', 'told', false );"); // the notice is shown once
     expect(PHP).toContain("Please deactivate the separate plugin \"RoboValley Contribution (v2)\" for the whole network");
   });
+  it("1.7.0: while the built-in copy runs, the separate plugin's row offers no Activate (the same functions would load twice)", () => {
+    expect(code).toMatch(/\$rv_contrib_old_form_links = function \( \$links \) \{\s*if \( defined\( 'RV_C2_VERSION' \) && ! rv_contrib_old_form_active\(\) \) \{\s*unset\( \$links\['activate'\] \);/);
+    expect(code).toContain("add_filter( 'plugin_action_links_' . RV_CONTRIB_OLD_FORM, $rv_contrib_old_form_links );");
+    expect(code).toContain("add_filter( 'network_admin_plugin_action_links_' . RV_CONTRIB_OLD_FORM, $rv_contrib_old_form_links );");
+    expect(PHP).toContain("esc_html__( 'Built into RoboValley Contribution', 'robovalley-contribution' )");
+  });
   it("the plugin's own code never calls the current form's functions or edits its pages; it only names their addresses for the switch-over", () => {
     expect(code + sb).not.toMatch(/rv_c2_/);
     expect(sb.split("\n").filter((l) => /contribute-now/.test(l)).map((l) => l.trim())).toEqual(["return home_url( '/' . ( $slugs ? $slugs[0] : 'contribute-now' ) . '/' );"]);

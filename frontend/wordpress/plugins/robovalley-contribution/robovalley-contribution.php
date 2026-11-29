@@ -89,6 +89,18 @@ add_action(
 		update_option( 'rv_contrib_old_form_retired', 'switched-off', false );
 	}
 );
+/* On the Plugins screen the separate form plugin offers no "Activate" while the built-in copy runs: activating it would load the same
+   functions twice (WordPress would refuse it with a fatal-error message and change nothing). Its row says where the form is now. */
+$rv_contrib_old_form_links = function ( $links ) {
+	if ( defined( 'RV_C2_VERSION' ) && ! rv_contrib_old_form_active() ) {
+		unset( $links['activate'] );
+		$links['rv-built-in'] = '<span>' . esc_html__( 'Built into RoboValley Contribution', 'robovalley-contribution' ) . '</span>';
+	}
+	return $links;
+};
+add_filter( 'plugin_action_links_' . RV_CONTRIB_OLD_FORM, $rv_contrib_old_form_links );
+add_filter( 'network_admin_plugin_action_links_' . RV_CONTRIB_OLD_FORM, $rv_contrib_old_form_links );
+
 add_action(
 	'admin_notices',
 	function () {
