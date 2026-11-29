@@ -28,8 +28,17 @@ const pages = () => wp(["post", "list", "--post_type=page", "--post_status=any",
   .split("\n").filter((l) => /^(share-your-idea|community-ideas),/.test(l)).sort().join(" ");
 const shortcodes = () => JSON.parse(wp(["post", "list", "--post_type=page", "--post_status=any", "--fields=ID,post_content", "--format=json"]))
   .filter((p) => /\[rv_contribution_form\]|\[rv_community_ideas\]/.test(p.post_content)).length;
-const code = async (u) => (await fetch(u, { redirect: "manual" })).status;
-const html = async (u) => (await fetch(u)).text();
+// A page read (GET) is tried once more on a NETWORK error only: Apache may close a kept-alive connection just as the next request
+// reuses it ("fetch failed"). An HTTP answer is never retried, so a wrong status or page still fails its check.
+const get = async (u, opts) => {
+  try { return await fetch(u, opts); } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    await new Promise((r) => setTimeout(r, 300));
+    return fetch(u, opts);
+  }
+};
+const code = async (u) => (await get(u, { redirect: "manual" })).status;
+const html = async (u) => (await get(u)).text();
 /** The current form's own sector button (rv-contribution-v2) on the sector page: where it points. */
 const v2btn = async () => { const tag = ((await html(SECTOR)).match(/<a\b[^>]*\brv-c2-sector-btn\b[^>]*>/) || [""])[0]; return (tag.match(/href="([^"]*)"/) || [])[1] || null; };
 /** Whether the sector page loads the script that adds "Contribute to this sector" (header and fields). */
@@ -58,7 +67,7 @@ const adminPage = async (path = "/wp-admin/") => {
   const keep = (r) => { for (const c of r.headers.getSetCookie()) { const kv = c.split(";")[0], i = kv.indexOf("="); jar.set(kv.slice(0, i), kv.slice(i + 1)); } };
   keep(await fetch(`${W}/wp-login.php`, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded", cookie: cookies() },
     body: new URLSearchParams({ log: "local", pwd: secrets().wpadmin, "wp-submit": "Log In", redirect_to: `${W}${path}`, testcookie: "1" }) }));
-  const r = await fetch(`${W}${path}`, { headers: { cookie: cookies() }, redirect: "manual" });
+  const r = await get(`${W}${path}`, { headers: { cookie: cookies() }, redirect: "manual" });
   return { status: r.status, html: await r.text() };
 };
 const syncOk = () => JSON.parse(wp(["eval", "echo wp_json_encode( rv_contrib_plugin_sync( true ) );"]) || "{}").ok === true;
@@ -131,7 +140,7 @@ try {
   const DUMMY = join(ROOT, "tools", "contribution-e2e", "wp-plugins", "rv-e2e-dummy-fields");
   const syncNow = (force = false) => JSON.parse(wp(["eval", `echo wp_json_encode( rv_contrib_plugin_sync( ${force ? "true" : "false"} ) );`]) || "{}");
   const fieldState = (slug) => sql(`SELECT coalesce(r.status, '-') || '/' || pf.state FROM plugin_fields pf LEFT JOIN sector_robot_types r ON r.id = pf.field_id WHERE pf.plugin_key = 'rv-e2e-dummy-fields' AND pf.field_slug = '${slug}'`);
-  const offered = async (slug) => (((await (await fetch(`${APP}/api/cw/form-config`)).json()).sectors || []).find((x) => x.slug === "agriculture-dairy")?.robots || []).some((r) => r.slug === slug);
+  const offered = async (slug) => (((await (await get(`${APP}/api/cw/form-config`)).json()).sectors || []).find((x) => x.slug === "agriculture-dairy")?.robots || []).some((r) => r.slug === slug);
   if (!/rv-e2e-dummy-fields/.test(wp(["plugin", "list", "--field=name", "--status=active"]))) installPlugin("rv-e2e-dummy-fields", DUMMY);
   wp(["option", "update", "rv_e2e_plugin_version", "1.0.0"]);
   wp(["option", "update", "rv_e2e_register_fields", "1"]);
