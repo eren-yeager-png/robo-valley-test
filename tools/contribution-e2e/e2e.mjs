@@ -80,6 +80,13 @@ try {
 
   // ---------------------------------------------------------------- A. the current form (switch OFF) still works, unchanged
   const oldBefore = Number(sql("SELECT count(*) FROM contributions"));
+  // A0: its sector picker, opened directly as a student, lists every active sector from the database; the status line is gone
+  // (it would name the reason since rv-contribution-v2 0.1.15: "Sectors could not be loaded: ...")
+  check("app sign-in (student)", (await signIn("minor")) === 200);
+  await go(W + "/contribute-now/", "(function(){var s=document.getElementById('sector-status');return !!s && (s.hidden || s.textContent !== 'Loading sectors…')})()");
+  const pickerWant = Number(sql("SELECT count(*) FROM sectors WHERE is_active AND NOT is_demo"));
+  const picker = await ev("({status:(function(s){return s.hidden?'':s.textContent})(document.getElementById('sector-status')),n:document.querySelectorAll('#sector-choices input[name=\"sector\"]').length,off:document.getElementById('sector-toggle').disabled})");
+  check("A0 the current form's sector picker lists every active sector from the database for a student, with no error line", picker.status === "" && picker.n === pickerWant && pickerWant > 1 && picker.off === false, { picker, pickerWant });
   check("app sign-in (member)", (await signIn("member")) === 200);
   await go(W + "/contribute-now/?sector=agriculture-dairy", "(function(){var f=document.getElementById('robot-field');return !!document.getElementById('rv-c2') && !!f && !f.hidden})()");
   check("A1 the current form renders on /contribute-now/ (rv-contribution-v2), with the sector's robot question", await ev("!!document.getElementById('rv-c2') && !!document.querySelector('#robot-choices select')"));

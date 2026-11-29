@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.14
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.15
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -139,3 +139,13 @@ NEW IN 0.1.12
 
 NEW IN 0.1.14
   * Reverts the responsive changes from 0.1.13 (#86); the .rv-rt block is 880px wide again.
+
+NEW IN 0.1.15
+  * When the sector list cannot be loaded, the form says why instead of one sentence for every failure:
+      - the app's database is missing an update (503 NOT_SET_UP): "Reloading will not help; please tell the RoboValley team."
+        An administrator sees which updates are missing in the app under Admin > Settings > Database setup.
+      - too many requests from the visitor's network (429): reload after the number of seconds the app gives.
+      - no answer at all: the connection failed or the browser blocked the answer.
+      - any other error: shown with its error code and HTTP status.
+    An answer with no sectors still says "No sectors are set up yet." The rest of the form works exactly as before.
+  * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.14.

@@ -239,8 +239,8 @@ describe("?sector= preselects sectors (the Contribute to this sector link)", () 
     const create = calls.find((c) => c.method === "POST" && c.path === "/api/contributions");
     expect(create?.body.sectors).toEqual(["education"]);
   });
-  it("the plugin version moved to 0.1.14 so browsers fetch the new styles", () => {
-    expect(PHP).toMatch(/Version: 0\.1\.14/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.14'/);
+  it("the plugin version moved to 0.1.15 so browsers fetch the new script", () => {
+    expect(PHP).toMatch(/Version: 0\.1\.15/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.15'/);
   });
 });
 
@@ -784,13 +784,39 @@ describe("sectors: a searchable list, and the sector already set from a sector p
     expect(q("#message").textContent).toContain("sent for review");
     expect(q("#sector-fixed").hidden).toBe(false); expect(box("agriculture-dairy").checked).toBe(true);
   });
-  it("an answer with no sectors says none are set up; no answer says they could not be loaded (both keep the list closed)", async () => {
+  it("an answer with no sectors says none are set up; a failed answer says WHY (0.1.15); every case keeps the list closed", async () => {
+    const status = () => q("#sector-status").textContent;
+    const closed = () => { expect(q<HTMLButtonElement>("#sector-toggle").disabled).toBe(true); expect(q("#sector-status").hidden).toBe(false); };
     await at("", { success: true, sectors: [] });
-    expect(q("#sector-status").textContent).toBe("No sectors are set up yet. Please try again later.");
-    expect(q<HTMLButtonElement>("#sector-toggle").disabled).toBe(true);
+    expect(status()).toBe("No sectors are set up yet. Please try again later."); closed();
+    // the app's database lacks the sector tables (migration 012 not applied there): reloading cannot help, so it is not suggested
+    await at("", { success: false, error: "NOT_SET_UP", message: "The Contribute hub is not set up yet." }, undefined, 503);
+    expect(status()).toBe("Sectors could not be loaded: RoboValley's database is missing an update (NOT_SET_UP). Reloading will not help; please tell the RoboValley team."); closed();
+    // too many requests from this network: the app's 429 says how long to wait
+    await at("", { success: false, error: "RATE_LIMITED", retryAfter: 23 }, undefined, 429);
+    expect(status()).toBe("Sectors could not be loaded: too many requests from your network right now. Please reload the page in 23 seconds."); closed();
+    await at("", { success: false, error: "RATE_LIMITED", retryAfter: 1 }, undefined, 429);
+    expect(status()).toMatch(/in 1 second\.$/);
+    await at("", { success: false, error: "RATE_LIMITED" }, undefined, 429); // no retryAfter: a minute, the app's window
+    expect(status()).toMatch(/in 60 seconds\.$/);
+    // any other error: its code and HTTP status
+    await at("", { success: false, error: "SERVER_ERROR", message: "The numbers are not available right now. Please try again." }, undefined, 500);
+    expect(status()).toBe("Sectors could not be loaded: RoboValley answered with an error (SERVER_ERROR, HTTP 500). Please reload the page; if it keeps happening, please tell the RoboValley team."); closed();
+    await at("", { success: false, error: "<b>not a code</b>" }, undefined, 502); // only a plain error code is ever repeated
+    expect(status()).toBe("Sectors could not be loaded: RoboValley answered with an error (HTTP 502). Please reload the page; if it keeps happening, please tell the RoboValley team.");
+    // no answer: the connection failed, or the browser blocked the answer (an answer without the CORS header, a platform's time-out page)
+    await at("", SIX, (c) => { if (c.path === "/api/contributions/sectors") throw new TypeError("Failed to fetch"); return undefined; });
+    expect(status()).toBe("Sectors could not be loaded: RoboValley did not answer (the connection failed or the answer was blocked). Please check your connection and reload the page."); closed();
+    expect(document.body.textContent).not.toContain("Sectors could not be loaded. Please reload the page."); // the old one-for-all sentence
+  });
+  it("sending while the list could not be loaded repeats the same reason under the form (0.1.15)", async () => {
     await at("", { success: false, error: "NOT_SET_UP" }, undefined, 503);
-    expect(q<HTMLButtonElement>("#sector-toggle").disabled).toBe(true);
-    expect(q("#sector-status").textContent).toBe("Sectors could not be loaded. Please reload the page.");
+    chooseType("problem");
+    field("title").value = "Weekend robotics club"; field("description").value = "A free weekend club where students build simple robots.";
+    const p = q<HTMLInputElement>('#choices input[value="Projects"]'); p.checked = true; p.dispatchEvent(new Event("change"));
+    await submit();
+    expect(q("#message").textContent).toBe("Sectors could not be loaded: RoboValley's database is missing an update (NOT_SET_UP). Reloading will not help; please tell the RoboValley team.");
+    expect(calls.some((c) => c.method === "POST")).toBe(false); // nothing is sent without a sector
   });
 });
 
