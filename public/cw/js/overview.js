@@ -15,7 +15,7 @@ export async function mount(el, opts = {}) {
   el.classList.add("rv-cw-root", "rv-pp");
   let d;
   try { d = await adapter.portal("overview"); } catch (e) {
-    el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-ov-h" }) + noticeHtml("err", esc(e && e.status === 503 ? "Contributions are not set up on this database yet." : (e && e.message) || "The numbers could not be loaded. Please try again."));
+    el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-ov-h" }) + noticeHtml("err", esc(e && e.status === 503 ? (e.error === "NOT_SET_UP" && e.message ? e.message : "Contributions are not set up on this database yet.") : (e && e.message) || "The numbers could not be loaded. Please try again.")); // NOT_SET_UP: the app names the missing migrations
     return null;
   }
   const t = d.totals || {};

@@ -6,6 +6,7 @@ import { json } from "../../../../lib/http";
 import { pool } from "../../../../lib/db";
 import { guardReviewer } from "../../../../lib/reviewerGuard";
 import { PORTAL_VIEWS, PortalNotSetUp, portalData, type PortalView } from "../../../../lib/portalReview";
+import { notSetUpMessage } from "../../../../lib/schemaGap";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,7 +27,11 @@ export async function GET(req: Request) {
     const { absent: _absent, ...data } = await portalData(pool as never, { view, sector, viewerId: g.userId, isAdmin: g.isAdmin, allowed: g.sectors });
     return withCors(req, json({ success: true, ...data }), METHODS);
   } catch (e) {
-    if (e instanceof PortalNotSetUp) return withCors(req, json({ success: false, error: "NOT_SET_UP", message: e.message }, 503), METHODS);
+    if (e instanceof PortalNotSetUp) {
+      // the cause in the server log (which parts are missing; never data), and an answer that names the migrations this database lacks
+      console.error(`review portal: not set up (missing: ${e.absent.join(", ") || "unknown"})`);
+      return withCors(req, json({ success: false, error: "NOT_SET_UP", message: await notSetUpMessage(pool as never, "Reviewing is", e.message) }, 503), METHODS);
+    }
     console.error("review portal failed: server error");
     return withCors(req, json({ success: false, error: "SERVER_ERROR", message: "The contributions could not be loaded. Please try again." }, 500), METHODS);
   }

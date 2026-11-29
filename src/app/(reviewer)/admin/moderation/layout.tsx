@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Mulish } from "next/font/google";
 import { requireReviewerPage } from "../../../../lib/reviewerPage";
+import { pool } from "../../../../lib/db";
+import { missingMigrationsCached } from "../../../../lib/schemaGap";
 import { siteUrl } from "../../../../lib/session";
 import AdminShell from "../../../admin/_components/AdminShell";
+import SchemaBanner from "../../../admin/_components/SchemaBanner";
 import "../../../join/join.css";
 import "../../../login/login.css";
 import "../../../dashboard/dashboard.css";
@@ -21,9 +24,14 @@ export const dynamic = "force-dynamic";
 // are for administrators and refuse them anyway. Each page, and every API behind it, checks again on its own.
 export default async function ModerationLayout({ children }: { children: React.ReactNode }) {
   const me = await requireReviewerPage({ passwordChange: true }); // each page runs the full guard itself (pages are not re-run with the layout)
+  // the migrations this database lacks (read only): shown to administrators, who apply them; moderators cannot
+  const gap = me.isAdmin && !me.mustChangePassword ? await missingMigrationsCached(pool as never) : null;
   return (
     <div className={`rv ${display.variable} ${body.variable}`}>
-      <AdminShell landingUrl={siteUrl()} locked={me.mustChangePassword} role={me.isAdmin ? "admin" : "moderator"}>{children}</AdminShell>
+      <AdminShell landingUrl={siteUrl()} locked={me.mustChangePassword} role={me.isAdmin ? "admin" : "moderator"}>
+        <SchemaBanner ids={gap} />
+        {children}
+      </AdminShell>
     </div>
   );
 }

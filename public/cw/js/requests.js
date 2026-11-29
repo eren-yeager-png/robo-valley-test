@@ -30,7 +30,7 @@ export async function mount(el, opts = {}) {
 
   async function load() {
     try { st.data = await adapter.portal("requests", { sector: st.sector }); } catch (e) {
-      el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-req-h" }) + noticeHtml("err", esc(e && e.status === 503 ? "The contribution workflow is not set up yet." : (e && e.message) || MESSAGES.failed));
+      el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-req-h" }) + noticeHtml("err", esc(e && e.status === 503 ? (e.error === "NOT_SET_UP" && e.message ? e.message : "The contribution workflow is not set up yet.") : (e && e.message) || MESSAGES.failed)); // NOT_SET_UP: the app names the missing migrations
       return false;
     }
     return true;

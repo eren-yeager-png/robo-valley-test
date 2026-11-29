@@ -25,7 +25,8 @@ export type PortalRow = {
   /** a Rejected idea: who declined it (a Moderator) or rejected it (an Admin), and when */
   decision?: { label: string; at: string | null };
 };
-export class PortalNotSetUp extends Error { constructor() { super("Reviewing is not set up on this database yet."); } }
+/** `absent`: which parts the database lacks ("sectors": migration 012; "form": the current form's tables, 012-019; "workflow": 027-029). */
+export class PortalNotSetUp extends Error { constructor(readonly absent: string[] = []) { super("Reviewing is not set up on this database yet."); } }
 
 const missing = (e: unknown) => ["42P01", "42703"].includes((e as { code?: string } | null)?.code ?? "");
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
@@ -114,7 +115,7 @@ export type PortalData = {
 export async function portalData(db: Db, o: { view: PortalView; sector: string; viewerId: number; isAdmin: boolean; allowed?: string[] | null }): Promise<PortalData> {
   const absent: string[] = [];
   const all = await sectorCounts(db, absent);
-  if (absent.includes("sectors") || (absent.includes("form") && absent.includes("workflow"))) throw new PortalNotSetUp();
+  if (absent.includes("sectors") || (absent.includes("form") && absent.includes("workflow"))) throw new PortalNotSetUp([...absent]);
   const limitedTo = o.isAdmin ? null : o.allowed ?? null;
   const sectors = limitedTo ? all.filter((s) => limitedTo.includes(s.slug)) : all;
   const names = all.map((s) => ({ slug: s.slug, name: s.name }));

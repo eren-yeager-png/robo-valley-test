@@ -1,0 +1,178 @@
+// Regression for the five Admin "not set up" errors (29-11-2026: Publish Requests, Moderation, Sector Forms, Sectors, Plugins), on
+// databases built migration by migration through the runner's own applyFile (helpers/migratedClone), signed in as an administrator:
+//   * on a database that lacks migrations, each page's API answers 503 NOT_SET_UP with a message that NAMES the migrations this
+//     database lacks (the same list as Admin > Settings > Database setup), and writes one server log line naming the missing table or
+//     column (never data); on 031 all five answer 200;
+//   * every admin page shows one warning at the top while migrations are missing (SchemaBanner), and nothing once all are applied;
+//   * when the server starts, one log line says loudly that the database is behind the code (src/instrumentation.ts).
+// In-process databases only; nothing here can reach a real server.
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createSessionToken } from "../src/lib/session";
+import { setPool } from "./helpers/currentPool";
+import { migratedClone } from "./helpers/migratedClone";
+
+const m = vi.hoisted(() => ({ cookie: undefined as string | undefined }));
+vi.mock("../src/lib/db", async () => { const c = await import("./helpers/currentPool"); return { get pool() { return c.getPool(); } }; });
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (n: string) => (n === "rv_session" && m.cookie ? { name: n, value: m.cookie } : undefined) }) }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error("REDIRECT:" + to); }, useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/admin/plugins" }));
+vi.mock("next/font/google", () => ({ Bricolage_Grotesque: () => ({ variable: "font-display" }), Mulish: () => ({ variable: "font-body" }) }));
+
+import { GET as reviewPortal } from "../src/app/api/review/portal/route";
+import { GET as sectorForms } from "../src/app/api/admin/portal/sector-forms/route";
+import { GET as sectorCounts } from "../src/app/api/admin/sector-counts/route";
+import { GET as plugins } from "../src/app/api/admin/plugins/route";
+import SchemaBanner from "../src/app/admin/_components/SchemaBanner";
+import AdminLayout from "../src/app/admin/layout";
+import ModerationLayout from "../src/app/(reviewer)/admin/moderation/layout";
+import { __resetSchemaGapCache, migrationsPhrase, missingMigrations, missingMigrationsCached, startupSchemaCheck } from "../src/lib/schemaGap";
+import { register } from "../src/instrumentation";
+
+const SECRET = "unit-test-secret-unit-test-secret-1234";
+type Pg = Awaited<ReturnType<typeof migratedClone>>["pg"];
+const upTo = (last: string) => migratedClone((id) => id <= last);
+const logged = () => vi.mocked(console.error).mock.calls.map((c) => String(c[0]));
+async function asAdmin(pg: Pg) {
+  setPool(pg);
+  const id = String(((await pg.query("INSERT INTO users (full_name, email, mobile, role, password_hash, email_verification) VALUES ('The Boss', 'boss@example.com', '9876543210', 'admin', 'x', 'email') RETURNING id")).rows[0] as { id: unknown }).id);
+  m.cookie = createSessionToken({ id, role: "admin" }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
+}
+const PAGES = {
+  "Publish Requests": () => reviewPortal(new Request("http://localhost/api/review/portal?view=requests")),
+  Moderation: () => reviewPortal(new Request("http://localhost/api/review/portal?view=moderation")),
+  "Sector Forms": () => sectorForms(new Request("http://localhost/api/admin/portal/sector-forms")),
+  Sectors: () => sectorCounts(new Request("http://localhost/api/admin/sector-counts")),
+  Plugins: () => plugins(new Request("http://localhost/api/admin/plugins")),
+} as const;
+const answer = async (page: keyof typeof PAGES) => { const r = await PAGES[page](); return { status: r.status, body: await r.json() }; };
+
+beforeEach(() => { vi.stubEnv("SESSION_SECRET", SECRET); vi.spyOn(console, "error").mockImplementation(() => undefined); vi.spyOn(console, "log").mockImplementation(() => undefined); __resetSchemaGapCache(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); m.cookie = undefined; });
+
+describe("migrationsPhrase", () => {
+  it("names one migration, two, a run, and a mix", () => {
+    expect(migrationsPhrase(["031"])).toBe("migration 031");
+    expect(migrationsPhrase(["030", "031"])).toBe("migrations 030 and 031");
+    expect(migrationsPhrase(Array.from({ length: 21 }, (_, i) => String(11 + i).padStart(3, "0")))).toBe("migrations 011 to 031");
+    expect(migrationsPhrase(["012", "020", "027", "028", "029", "030", "031"])).toBe("migrations 012, 020 and 027 to 031");
+    expect(migrationsPhrase([])).toBe("");
+  });
+});
+
+describe("the five Admin pages on a database that has migrations 001-010 only (the state seen in the SQL editor on 26-11)", () => {
+  it("each answers 503 NOT_SET_UP naming migrations 011 to 031, and logs the missing table", async () => {
+    const { pg } = await upTo("010");
+    await asAdmin(pg);
+    const subjects = { "Publish Requests": "Reviewing is", Moderation: "Reviewing is", "Sector Forms": "Sectors are", Sectors: "Contributions are", Plugins: "Plugins are" } as const;
+    for (const page of Object.keys(PAGES) as (keyof typeof PAGES)[]) {
+      const a = await answer(page);
+      expect([page, a.status, a.body.success, a.body.error]).toEqual([page, 503, false, "NOT_SET_UP"]);
+      expect(a.body.message, page).toBe(`${subjects[page]} not set up on this database yet: migrations 011 to 031 are not applied (Settings > Database setup lists them and how to apply them). Nothing was changed.`);
+      expect(a.body.message, page).not.toMatch(/relation|SELECT|pg_/);
+    }
+    expect(logged()).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^review portal: not set up \(missing: .*sectors/),
+      'admin sector forms: database error 42P01 (relation "sectors" does not exist)',
+      'admin sector counts: database error 42P01 (relation "sectors" does not exist)',
+      'admin plugins: database error 42P01 (relation "plugins" does not exist)',
+    ]));
+    await pg.close();
+  });
+});
+
+describe("Plugins on a database without 030 / 031, and all five on 031", () => {
+  it("029: Plugins names migrations 030 and 031; the four other pages answer 200", async () => {
+    const { pg } = await upTo("029");
+    await asAdmin(pg);
+    const p = await answer("Plugins");
+    expect([p.status, p.body.message]).toEqual([503, "Plugins are not set up on this database yet: migrations 030 and 031 are not applied (Settings > Database setup lists them and how to apply them). Nothing was changed."]);
+    for (const page of ["Publish Requests", "Moderation", "Sector Forms", "Sectors"] as const) expect([page, (await answer(page)).status]).toEqual([page, 200]);
+    await pg.close();
+  });
+  it("030 without 031: Plugins names migration 031, and the log names the missing column", async () => {
+    const { pg } = await upTo("030");
+    await asAdmin(pg);
+    const p = await answer("Plugins");
+    expect([p.status, p.body.message]).toEqual([503, "Plugins are not set up on this database yet: migration 031 is not applied (Settings > Database setup lists them and how to apply them). Nothing was changed."]);
+    expect(logged()).toContain('admin plugins: database error 42703 (column "wp_state" does not exist)');
+    await pg.close();
+  });
+  it("031: all five answer 200, and nothing is logged", async () => {
+    const { pg } = await upTo("031");
+    await asAdmin(pg);
+    for (const page of Object.keys(PAGES) as (keyof typeof PAGES)[]) expect([page, (await answer(page)).status]).toEqual([page, 200]);
+    expect(logged()).toEqual([]);
+    await pg.close();
+  });
+});
+
+describe("the warning on every admin page (SchemaBanner, read by the two admin layouts)", () => {
+  it("names the missing migrations in the existing setup-notice design and links to the setup steps; nothing without a gap", () => {
+    const h = renderToStaticMarkup(SchemaBanner({ ids: ["030", "031"] })!);
+    expect(h).toContain('class="adm-note setup"'); expect(h).toContain('role="status"');
+    expect(h).toContain("This database is behind the code: migrations 030 and 031 are not applied");
+    expect(h).toContain('href="/admin/settings#database-setup"');
+    expect(renderToStaticMarkup(SchemaBanner({ ids: ["031"] })!)).toContain("migration 031 is not applied");
+    expect(SchemaBanner({ ids: [] })).toBeNull(); expect(SchemaBanner({ ids: null })).toBeNull();
+  });
+  it("the admin pages and Moderation show it to an administrator on a 029 database, above the page; never to a moderator; not on 031", async () => {
+    const old = await upTo("029");
+    await asAdmin(old.pg);
+    const admin = renderToStaticMarkup((await AdminLayout({ children: React.createElement("p", null, "PAGE BODY") }))!);
+    expect(admin).toContain("This database is behind the code: migrations 030 and 031 are not applied");
+    expect(admin.indexOf("data-schema-banner")).toBeLessThan(admin.indexOf("PAGE BODY"));
+    expect(renderToStaticMarkup((await ModerationLayout({ children: React.createElement("p", null, "PAGE BODY") }))!)).toContain("data-schema-banner");
+    const mod = String(((await old.pg.query("INSERT INTO users (full_name, email, mobile, role, password_hash, email_verification, is_moderator) VALUES ('Ravi Kumar', 'mod@example.com', '9876543210', 'TC', 'x', 'email', true) RETURNING id")).rows[0] as { id: unknown }).id);
+    m.cookie = createSessionToken({ id: mod, role: "TC" }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
+    const asMod = renderToStaticMarkup((await ModerationLayout({ children: React.createElement("p", null, "PAGE BODY") }))!);
+    expect(asMod).toContain("PAGE BODY"); expect(asMod).not.toContain("data-schema-banner");
+    await old.pg.close();
+    __resetSchemaGapCache();
+    const now = await upTo("031");
+    await asAdmin(now.pg);
+    expect(renderToStaticMarkup((await AdminLayout({ children: React.createElement("p", null, "PAGE BODY") }))!)).not.toContain("data-schema-banner");
+    await now.pg.close();
+  });
+  it("the list is read at most once a minute (one schema read per server instance), and is null when the schema cannot be read", async () => {
+    const { pg } = await upTo("031");
+    let reads = 0;
+    const counting = { query: (sql: string, p?: unknown[]) => { reads++; return pg.query(sql, p as never); } };
+    expect(await missingMigrationsCached(counting, 1000)).toEqual([]); const first = reads;
+    expect(await missingMigrationsCached(counting, 1000 + 59_000)).toEqual([]);
+    expect(first).toBeGreaterThan(0); expect(reads).toBe(first);
+    await missingMigrationsCached(counting, 1000 + 61_000); expect(reads).toBeGreaterThan(first); // a minute later it reads again
+    __resetSchemaGapCache();
+    expect(await missingMigrationsCached({ query: async () => { throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }); } })).toBeNull();
+    expect(await missingMigrations({ query: async () => { throw new Error("no"); } })).toBeNull();
+    await pg.close();
+  });
+});
+
+describe("the check when the server starts (src/instrumentation.ts)", () => {
+  it("logs loudly when the database is behind, quietly when it is not, and never waits forever", async () => {
+    const log = { error: vi.fn(), info: vi.fn() };
+    const old = await upTo("029");
+    expect(await startupSchemaCheck(old.pg as never, log)).toEqual(["030", "031"]);
+    expect(log.error).toHaveBeenCalledWith('schema check: DATABASE BEHIND THE CODE: migrations 030 and 031 are not applied on this database. The features that need them answer "not set up" until they are applied (Admin > Settings > Database setup).');
+    await old.pg.close();
+    const now = await upTo("031");
+    log.error.mockClear();
+    expect(await startupSchemaCheck(now.pg as never, log)).toEqual([]);
+    expect(log.info).toHaveBeenCalledWith("schema check: every migration is applied on this database."); expect(log.error).not.toHaveBeenCalled();
+    await now.pg.close();
+    expect(await startupSchemaCheck({ query: () => new Promise(() => undefined) } as never, log, 50)).toBeNull();
+    expect(log.error).toHaveBeenCalledWith("schema check: the database did not answer within 0.05 seconds; its migrations could not be checked.");
+  });
+  it("register() runs it on the Node.js server, and never while the app is being built", async () => {
+    const old = await upTo("029");
+    setPool(old.pg);
+    vi.stubEnv("NEXT_RUNTIME", "nodejs"); vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    await register(); await new Promise((r) => setTimeout(r, 300));
+    expect(logged()).toEqual([]);
+    vi.stubEnv("NEXT_PHASE", "phase-production-server");
+    await register();
+    await vi.waitFor(() => expect(logged().some((l) => l.startsWith("schema check: DATABASE BEHIND THE CODE: migrations 030 and 031"))).toBe(true), { timeout: 10000 });
+    await old.pg.close();
+  });
+});
