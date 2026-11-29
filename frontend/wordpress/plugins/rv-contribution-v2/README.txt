@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.15
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.16
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -149,3 +149,11 @@ NEW IN 0.1.15
       - any other error: shown with its error code and HTTP status.
     An answer with no sectors still says "No sectors are set up yet." The rest of the form works exactly as before.
   * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.14.
+
+NEW IN 0.1.16
+  * A "Contribute to this sector" link (or one kept through sign-in) that names a sector which is not open any more (archived or
+    switched off in Admin > Sectors) or was never a sector: one short line above the sector question says so ("...is not open
+    for contributions right now, so none is chosen. Please choose a sector below."), instead of an unexplained empty list.
+    With several sectors in the link, the open ones are still chosen and the line says one was left out. Nothing from the link is
+    repeated on the page.
+  * Only the script and the version changed; the page markup and both stylesheets are still the same files as in 0.1.14.

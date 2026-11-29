@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.6.0
+RoboValley Contribution - WordPress plugin, version 1.6.1
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -91,6 +91,9 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.6.1  Share Your Idea: a link that names a sector which is not open any more (archived or switched off in Admin > Sectors) or was
+         never a sector says so under the Sector question ("...is not open for contributions right now, so it is not chosen"),
+         instead of an unexplained "Not sure". Nothing else changed; the stored settings stay version 2 (no upgrade step).
   1.6.0  Fields added by other plugins: rv_contribution_register_fields() and the rv_contribution_plugin_fields filter; the list is sent
          to the RoboValley app (signed with RV_CONTRIBUTION_SYNC_SECRET) whenever it changes, and deleted plugins are reported, so the
          portal's Plugins page shows them and their fields are hidden while a plugin is deactivated and archived when it is deleted

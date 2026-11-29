@@ -80,15 +80,16 @@ describe("uninstall keeps everything by default", () => {
 });
 
 describe("the current Contribute form (rv-contribution-v2) is untouched", () => {
-  // the files exactly as they are on main (plugin 0.1.15, the live form): any change to them fails here. 0.1.15 changed only the
-  // script (a sector list that could not be loaded says why), the version and the README; the markup and both stylesheets are 0.1.14's.
+  // the files exactly as they are on main (plugin 0.1.16, the live form): any change to them fails here. 0.1.15 and 0.1.16 changed only
+  // the script (0.1.15: a sector list that could not be loaded says why; 0.1.16: a link to a sector that is not open says so), the
+  // version and the README; the markup and both stylesheets are 0.1.14's.
   const PINNED: Record<string, string> = {
-    "README.txt": "5b7d53f1388437e55fc7088d0ac073a7d27cd082d7c3a0c3004de5a8e89f1222",
+    "README.txt": "085af2699a4ffaa74af4afedf4c05b4d7e3e76d94efe17c1d71bd0cb9444ceef",
     "assets/rv-contribution-v2.css": "5bcc55b0c9d4529341824d0ec1797e9c95d3ffb6f1c4a79521805030745d0571",
     "assets/rv-contribution-v2.html": "6d548a6e2dd23343c748b52923b2020b3beeaa2498f8414e357141317f2d99e8",
-    "assets/rv-contribution-v2.js": "bcb40716ae2ca4be986e7142a33478b4895c10afe8a4bf657591d57fc115073a",
+    "assets/rv-contribution-v2.js": "9c38d44f70d17e78af9628cea01b4f103fdec03558ddf8f4b66be462568c3dd8",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "rv-contribution-v2.php": "158d8754d493a7986e59665c2d53a53d98b32b31bc2693cb2f2b8795182432c2",
+    "rv-contribution-v2.php": "8f1e3d850cbcee6e7c780ab9aadcc093fedd8d98d8a0c708939f8e22a503481d",
   };
   it("every file is byte-identical to main", () => {
     for (const [f, sha] of Object.entries(PINNED)) {
