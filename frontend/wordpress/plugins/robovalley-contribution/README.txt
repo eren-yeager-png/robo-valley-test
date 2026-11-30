@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.6.0
+RoboValley Contribution - WordPress plugin, version 1.7.0
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -6,8 +6,10 @@ A thin shell: the screens are plain HTML, CSS and JavaScript (no Bootstrap, no f
 app's database. This plugin has no database tables and no WordPress roles. The Moderator Workspace and the Admin Approval
 Dashboard (with the Publish Preview) are pages of the app's admin portal, not WordPress pages.
 
-The current Contribute form (plugin rv-contribution-v2) is not changed by this plugin and keeps working until the switch-over
-below is turned on.
+ONE PLUGIN (1.7.0): the current Contribute form, until 1.6 the separate plugin "RoboValley Contribution (v2)" (rv-contribution-v2),
+is built in (folder rv-contribution-v2/ inside this plugin, the same files). It serves the Contribute pages exactly as before, with
+the same wp-config.php settings (RV_CONTRIBUTION_V2, RV_CONTRIBUTION_APP_URL, RV_CONTRIBUTION_PAGES, RV_CONTRIBUTE_PUBLIC,
+RV_CONTRIBUTION_SECTOR_PARENT), until the switch-over below is turned on. It stores nothing in the database, so nothing is migrated.
 
 NEEDS
   * The RoboValley app with database migrations 027 and 028 applied (before 027 the pages say they are not available yet). For the
@@ -84,6 +86,11 @@ SETTINGS VERSION
 INSTALL OR UPDATE
   WordPress > Plugins > Add New Plugin > Upload Plugin > robovalley-contribution-<version>.zip
   (choose "Replace current with uploaded" when updating), Activate, then purge all caches.
+  From the two separate plugins (1.6 and "RoboValley Contribution (v2)"): upload this ONE ZIP over RoboValley Contribution. While
+  the separate form plugin is still active it keeps serving the form and the built-in copy waits (the two never run together); the
+  next admin page you open switches the separate plugin off once and a notice says so. You may then delete it. Nothing else to do.
+  Deactivating this plugin switches off everything it does, the Contribute form included. To go back: upload the previous ZIPs of
+  both plugins ("Replace current with uploaded") and activate RoboValley Contribution (v2) again.
 
 UNINSTALL
   Keeps everything by default: the ideas, the fields (also the ones other plugins registered) and every contribution live in the app
@@ -91,6 +98,15 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.7.0  ONE PLUGIN: the current Contribute form (formerly the separate plugin "RoboValley Contribution (v2)", its 0.1.16 code) is
+         built in: folder rv-contribution-v2/, made from that plugin's files by scripts/build-contribution-workflow.mjs (the plugin
+         header left out, the version is this plugin's). Upgrading from the two plugins: upload this one; the separate one is switched
+         off on the next admin page (never both at once, so no duplicate functions), with a notice. Its improvements come along: a
+         sector list that cannot be loaded says why, and a link to a sector that is not open says so. Includes 1.6.1. No database
+         change; the stored settings stay version 2.
+  1.6.1  (Built for review only, never released.) Share Your Idea: a link that names a sector which is not open any more (archived or switched off in Admin > Sectors) or was
+         never a sector says so under the Sector question ("...is not open for contributions right now, so it is not chosen"),
+         instead of an unexplained "Not sure". Nothing else changed; the stored settings stay version 2 (no upgrade step).
   1.6.0  Fields added by other plugins: rv_contribution_register_fields() and the rv_contribution_plugin_fields filter; the list is sent
          to the RoboValley app (signed with RV_CONTRIBUTION_SYNC_SECRET) whenever it changes, and deleted plugins are reported, so the
          portal's Plugins page shows them and their fields are hidden while a plugin is deactivated and archived when it is deleted

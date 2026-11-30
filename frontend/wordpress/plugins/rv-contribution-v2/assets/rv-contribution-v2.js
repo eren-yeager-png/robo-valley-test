@@ -313,19 +313,26 @@
 	   again when the contribution is saved). Then the picker is replaced by one read-only line, "Sector · <name>" (0.1.8: no Change
 	   link, no list: a contribution started from a sector page is for that sector). The list appears only on the general Contribute
 	   page. A value that matches no sector leaves the normal list with nothing chosen. A hand-made ?sector=a,b shows both as text.
-	   The app is told where the contribution was started (fromSectorPage), so Edit can look the same way later. */
+	   The app is told where the contribution was started (fromSectorPage), so Edit can look the same way later.
+	   0.1.16: a sector in the link that is not open (archived, switched off, or unknown) is said plainly (sectorGone). */
 	function preselectSectors() {
-		var m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec( location.search ), ticked = [];
+		var m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec( location.search ), ticked = [], missing = 0;
 		if ( m ) {
 			m[ 1 ].split( ',' ).slice( 0, 20 ).forEach( function ( slug ) {
+				var found = false;
 				sectorBoxes().forEach( function ( b ) {
-					if ( b.value === slug && ! b.checked ) {
-						b.checked = true;
-						ticked.push( b );
+					if ( b.value === slug ) {
+						found = true;
+						if ( ! b.checked ) {
+							b.checked = true;
+							ticked.push( b );
+						}
 					}
 				} );
+				missing += found ? 0 : 1;
 			} );
 		}
+		sectorGone( missing > 0, ticked.length > 0 );
 		pageRobot = null;
 		if ( ! ticked.length ) {
 			showPicker();
@@ -340,6 +347,26 @@
 				pageRobot = { sector: ticked[ 0 ].value, slug: r.slug, name: r.name };
 			}
 		} );
+	}
+	/* 0.1.16: the link ("Contribute to this sector", or one kept through sign-in) named a sector the app does not offer any more
+	   (archived, switched off, or never a sector). One short line says so above the sector question, instead of an unexplained
+	   empty list. It repeats nothing from the link. Created here, so the page's markup is the same as before. */
+	function sectorGone( show, someChosen ) {
+		var note = $( '#sector-gone' );
+		if ( ! note && ! show ) {
+			return;
+		}
+		if ( ! note ) {
+			note = document.createElement( 'p' );
+			note.className = 'notice';
+			note.id = 'sector-gone';
+			note.setAttribute( 'role', 'status' );
+			sectorField.insertBefore( note, sectorFixed );
+		}
+		note.textContent = someChosen
+			? 'One of the sectors in the link you followed is not open for contributions right now, so it is not included.'
+			: 'The sector in the link you followed is not open for contributions right now, so none is chosen. Please choose a sector below.';
+		note.hidden = ! show;
 	}
 	function showFixed( ticked ) {
 		$( '#sector-fixed-names' ).textContent = ticked.map( function ( b ) { return b.getAttribute( 'data-name' ) || b.value; } ).join( ', ' );

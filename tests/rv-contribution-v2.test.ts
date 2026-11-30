@@ -239,8 +239,8 @@ describe("?sector= preselects sectors (the Contribute to this sector link)", () 
     const create = calls.find((c) => c.method === "POST" && c.path === "/api/contributions");
     expect(create?.body.sectors).toEqual(["education"]);
   });
-  it("the plugin version moved to 0.1.15 so browsers fetch the new script", () => {
-    expect(PHP).toMatch(/Version: 0\.1\.15/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.15'/);
+  it("the plugin version moved to 0.1.16 so browsers fetch the new script", () => {
+    expect(PHP).toMatch(/Version: 0\.1\.16/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.16'/);
   });
 });
 
@@ -768,10 +768,25 @@ describe("sectors: a searchable list, and the sector already set from a sector p
     expect(q("#sector-fixed").textContent).toBe("Sectors · Agriculture & Dairy, Education");
     expect(q("#sector-picker").hidden).toBe(true);
   });
-  it("a slug that is not a sector falls back to the normal list with nothing chosen", async () => {
+  it("a slug that is not a sector (archived, switched off, unknown) falls back to the normal list with nothing chosen, and says so (0.1.16)", async () => {
     await at("?sector=not-a-sector");
     expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
     expect(Array.from(document.querySelectorAll<HTMLInputElement>("#sector-choices input")).some((i) => i.checked)).toBe(false);
+    const note = q("#sector-gone");
+    expect(note.hidden).toBe(false); expect(note.getAttribute("role")).toBe("status"); expect(note.className).toBe("notice");
+    expect(note.textContent).toBe("The sector in the link you followed is not open for contributions right now, so none is chosen. Please choose a sector below.");
+    expect(note.textContent).not.toContain("not-a-sector"); // nothing from the link is repeated
+    expect(note.nextElementSibling?.id).toBe("sector-fixed"); // above the sector question
+  });
+  it("a link with an open and a closed sector keeps the open one and says one was left out; an open sector alone says nothing (0.1.16)", async () => {
+    await at("?sector=education,old-sector");
+    expect(q("#sector-fixed").textContent).toBe("Sector · Education");
+    expect(q("#sector-gone").hidden).toBe(false);
+    expect(q("#sector-gone").textContent).toBe("One of the sectors in the link you followed is not open for contributions right now, so it is not included.");
+    await at("?sector=education");
+    expect(document.getElementById("sector-gone")).toBeNull(); // only made when needed: the page's markup stays as before
+    await at("");
+    expect(document.getElementById("sector-gone")).toBeNull();
   });
   it("the preset sector is sent; after sending, the page is ready again for the same sector", async () => {
     await at("?sector=agriculture-dairy", SIX, (c) => c.method === "POST" && c.path === "/api/contributions" ? reply({ success: true, id: 42, status: "draft" }, 201) : c.path === "/api/contributions/42/submit" ? reply({ success: true, id: 42, status: "pending_review" }) : undefined);

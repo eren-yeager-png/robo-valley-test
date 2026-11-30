@@ -10,7 +10,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 if ( defined( 'RV_CONTRIB_UNINSTALL_DELETE' ) && true === RV_CONTRIB_UNINSTALL_DELETE ) {
 	foreach ( array( 'rv_contrib_setup_version', 'rv_contrib_page_form', 'rv_contrib_page_ideas', 'rv_contrib_switch_over', 'rv_contrib_fields_off',
-		'rvd_db_version', 'rv_contrib_plugin_sync', 'rv_contrib_plugin_files', 'rv_contrib_uninstalled' ) as $option ) {
+		'rvd_db_version', 'rv_contrib_plugin_sync', 'rv_contrib_plugin_files', 'rv_contrib_uninstalled', 'rv_contrib_old_form_retired' ) as $option ) {
 		delete_option( $option );
 	}
 }

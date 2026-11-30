@@ -60,6 +60,20 @@ describe("the form", () => {
     await open({}, "sector=healthcare");
     expect($("#rv-f-sector").value).toBe("healthcare");
   });
+  it("a link to a sector that is not open (archived, switched off) or unknown says so under the question and leaves Not sure (1.6.1)", async () => {
+    await open({}, "sector=not-a-sector");
+    expect($("#rv-f-sector").value).toBe("not-sure");
+    const note = document.getElementById("rv-f-sector-gone")!;
+    expect(note.textContent).toBe("The sector in the link you followed is not open for contributions right now, so it is not chosen. Choose another one, or leave “Not sure”.");
+    expect(note.getAttribute("role")).toBe("status");
+    expect($("#rv-f-sector").getAttribute("aria-describedby")).toBe("rv-f-sector-gone"); // read out with the question
+    expect(note.textContent).not.toContain("not-a-sector"); // nothing from the link is repeated
+    await open({}, "sector=healthcare");
+    expect(document.getElementById("rv-f-sector-gone")).toBeNull();
+    expect($("#rv-f-sector").getAttribute("aria-describedby")).toBeNull();
+    await open();
+    expect(document.getElementById("rv-f-sector-gone")).toBeNull();
+  });
   it("shows every problem together in one red notice and sends nothing (acceptance 3)", async () => {
     await open();
     choose("rv-kind", "Suggestion");

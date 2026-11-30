@@ -931,6 +931,9 @@ function restoreQuery(query, storage) {
 function renderForm(body, ctx) {
   const { me, sectors, query, sample } = ctx;
   const presetSector = sectors.some((s) => s.slug === query.get("sector")) ? query.get("sector") : NOT_SURE;
+  // the link named a sector that is not open any more (archived, switched off) or never was: say so under the question, instead of
+  // an unexplained "Not sure" (nothing from the link is repeated)
+  const sectorGone = Boolean(query.get("sector")) && presetSector === NOT_SURE;
   const sectorOptions = [[NOT_SURE, NOT_SURE_LABEL], ...sectors.map((s) => [s.slug, s.name])];
   const path0 = query.get("resource_path") || (sample ? SAMPLE.resourcePath : "");
   const url0 = query.get("resource_url") || (sample ? SAMPLE.resourceUrl : "");
@@ -965,7 +968,7 @@ function renderForm(body, ctx) {
       <label for="rv-f-name">Your name <span class="rv-opt">(from your profile)</span></label><input id="rv-f-name" readonly value="${esc(me.name)}">
       <label for="rv-f-type">I am a <span class="rv-opt">(from your profile)</span></label><input id="rv-f-type" readonly value="${esc(me.type)}">
       <fieldset class="rv-fs"><legend class="rv-lbl">Category</legend>${pills("rv-cat", CATEGORIES, sample ? SAMPLE.categories : [])}</fieldset>
-      <label for="rv-f-sector">Sector <span class="rv-opt">(optional)</span></label><select id="rv-f-sector">${options(sectorOptions, presetSector)}</select>
+      <label for="rv-f-sector">Sector <span class="rv-opt">(optional)</span></label><select id="rv-f-sector"${sectorGone ? ' aria-describedby="rv-f-sector-gone"' : ""}>${options(sectorOptions, presetSector)}</select>${sectorGone ? '<p class="rv-hint" id="rv-f-sector-gone" role="status">The sector in the link you followed is not open for contributions right now, so it is not chosen. Choose another one, or leave &ldquo;Not sure&rdquo;.</p>' : ""}
       <label for="rv-f-robot">Robot type <span class="rv-opt">(optional)</span></label><select id="rv-f-robot"></select>
     </div>
     <div>
