@@ -61,6 +61,11 @@
 .rv-app .rv-sector h3 { border-bottom: 2px solid #1d4ed8; padding-bottom: 6px; display: inline-block; margin: 8px 0 12px; font-size: 1.15rem; }
 .rv-app .rv-pub-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 10px; }
 .rv-app .rv-empty { color: #64748b; font-style: italic; }
+/* Community Ideas with nothing to show (no ideas yet, or not set up on this database): one calm card, never an error */
+.rv-app .rv-empty-state { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 20px; margin: 12px 0; border: 1px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; text-align: center; }
+.rv-app .rv-empty-state__icon { font-size: 26px; line-height: 1; color: #94a3b8; }
+.rv-app .rv-empty-state__title { margin: 4px 0 0; font-size: 1.05rem; color: #0f172a; }
+.rv-app .rv-empty-state .rv-empty { margin: 0; max-width: 46ch; font-style: normal; }
 /* status badges (the same colours as the demo) */
 .rv-app .rv-badge { display: inline-block; padding: 4px 9px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #e2e8f0; color: #334155; white-space: nowrap; }
 .rv-app .rv-s-submitted { background: #e0e7ff; color: #3730a3; } .rv-app .rv-s-review { background: #fef3c7; color: #92400e; }

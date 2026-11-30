@@ -5,6 +5,7 @@ import { pool } from "../../../../../lib/db";
 import { requireAdminPage } from "../../../../../lib/adminPage";
 import { viewAs } from "../../../../../lib/viewAs";
 import CwMount from "../../../../_cw/CwMount";
+import "../../../../_cw/cw-portal.css"; // the notices' styles (cw-notice), as on the other portal pages
 import "../../../../../../public/cw/portal.css";
 
 export const metadata: Metadata = { title: "View as | RoboValley admin", robots: { index: false, follow: false } };

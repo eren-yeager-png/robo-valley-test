@@ -19,7 +19,7 @@ export default async function CommunityIdeasPage() {
           <p className="rv-pp-desc">What the public sees on the Community Ideas page right now. Publish, update or unpublish a card in Publish Requests.</p></div>
         <div className="rv-pp-actions"><a className="btn primary" href="/admin/approvals">Open Publish Requests</a></div>
       </header>
-      <CwMount screen="site" />
+      <CwMount screen="site" options={{ admin: true }} />
     </div>
   );
 }

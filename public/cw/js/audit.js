@@ -1,11 +1,16 @@
 // Contribution Portal: the Audit Log (Admins only; /admin/audit-log and the demo). Who approved, edited, published, rejected or changed
 // a role, in which role, on which item and when; filter by kind and search; 50 lines a page, newest first.
 import { esc } from "./utils.js";
+import { notSetUpYet } from "./lists.js";
 import { noticeHtml, pageHeader, panelHtml, sentHtml, tableHtml } from "./portal-ui.js";
 import { PortalRest } from "./portal-api.js";
 
 export const TITLE = "Audit Log";
 export const DESC = "Every approval, edit, publish, rejection and role change, with who did it and when.";
+// the app's `setup`: "missing" (none of the log's sources is on this database yet) or "partial" (some are): said in plain words, so
+// a log that is not set up never looks like a log where nothing happened
+export const NOT_SET_UP = notSetUpYet("The audit log is");
+export const PARTLY = "Part of the audit log is not set up yet. Contact your developer.";
 
 export async function mount(el, opts = {}) {
   const adapter = opts.adapter || new PortalRest(opts.base || "");
@@ -21,7 +26,8 @@ export async function mount(el, opts = {}) {
   }
   const listHtml = () => {
     const d = st.data;
-    return `${tableHtml({ caption: "Audit log", empty: st.q || st.action ? "Nothing matches these filters." : "Nothing has been recorded yet.",
+    const setup = d.setup === "missing" ? noticeHtml("info", esc(NOT_SET_UP)) : d.setup === "partial" ? noticeHtml("info", esc(PARTLY)) : "";
+    return `${setup}${tableHtml({ caption: "Audit log", empty: st.q || st.action ? "Nothing matches these filters." : d.setup === "missing" ? "Nothing to show until it is set up." : "Nothing has been recorded yet.",
       head: [["When", "rv-pp-col-sent"], ["Who"], ["Role"], ["Action"], ["Item", "rv-pp-col-title"], ["Details"]],
       rows: d.rows.map((r) => `<tr><td class="rv-pp-col-sent">${sentHtml(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.role)}</td><td><span class="rv-pp-tag">${esc(r.actionLabel)}</span></td>
         <td class="rv-pp-col-title">${esc(r.target)}</td><td>${esc(r.details)}</td></tr>`) })}

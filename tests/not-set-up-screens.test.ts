@@ -10,13 +10,13 @@ import { mount as sectorForms } from "../public/cw/js/sector-forms.js";
 import { mount as plugins } from "../public/cw/js/plugins-admin.js";
 import { mount as overview } from "../public/cw/js/overview.js";
 
-const SERVER = (subject: string) => `${subject} not set up on this database yet: migrations 011 to 031 are not applied (Settings > Database setup lists them and how to apply them). Nothing was changed.`;
+const SERVER = (subject: string) => `${subject} not set up yet. Contact your developer.`; // the app's plain answer (src/lib/schemaGap.ts)
 const fail = (e: unknown) => async () => { throw e; };
 const SCREENS = [
   { name: "Publish Requests", mount: requests, adapter: (e: unknown) => ({ formConfig: async () => ({ sectors: [] }), portal: fail(e) }), subject: "Reviewing is", own: "The contribution workflow is not set up yet." },
   { name: "Moderation", mount: moderation, adapter: (e: unknown) => ({ formConfig: async () => ({ sectors: [] }), portal: fail(e) }), subject: "Reviewing is", own: "Reviewing is not set up on this database yet." },
   { name: "Sector Forms", mount: sectorForms, adapter: (e: unknown) => ({ sectorForms: fail(e) }), subject: "Sectors are", own: "Sectors are not set up on this database yet." },
-  { name: "Plugins", mount: plugins, adapter: (e: unknown) => ({ plugins: fail(e) }), subject: "Plugins are", own: "Plugins are not set up on this database yet (migrations 030 and 031 are needed)." },
+  { name: "Plugins", mount: plugins, adapter: (e: unknown) => ({ plugins: fail(e) }), subject: "Plugins are", own: "Plugins are not set up yet. Contact your developer." },
   { name: "Overview", mount: overview, adapter: (e: unknown) => ({ portal: fail(e) }), subject: "Contributions are", own: "Contributions are not set up on this database yet." },
 ];
 let el: HTMLElement;

@@ -32,7 +32,7 @@ export default async function SectorFormPage({ params }: { params?: Promise<{ sl
         <p><Link href="/admin/sector-forms">← Sector Forms</Link></p>
         <PageHeader title="Sector form" />
         {why === "not_set_up"
-          ? <Notice kind="setup" title="Sectors are not set up on this database yet">The sector tables are missing (migration 012). Settings shows which migrations this database has. Nothing was changed.</Notice>
+          ? <Notice kind="setup" title="Sectors are not set up yet">Contact your developer. Nothing was changed.</Notice>
           : <Notice kind="error" title="This form could not be loaded">{why === "unreachable" ? "The database did not answer." : "Something went wrong."} Nothing was changed. Please try again.</Notice>}
       </>
     );
@@ -52,7 +52,7 @@ export default async function SectorFormPage({ params }: { params?: Promise<{ sl
       <section aria-labelledby="questions-h" style={{ marginTop: 8 }}>
         <h2 id="questions-h" style={{ fontSize: "1.15rem", margin: "0 0 6px" }}>Questions</h2>
         {questions === null ? (
-          <Notice kind="setup" title="Questions are not set up on this database yet">Migration 026 is needed before questions can be added. Settings shows which migrations this database has.</Notice>
+          <Notice kind="setup" title="Questions are not set up yet">Contact your developer before adding questions.</Notice>
         ) : (
           <>
             <p className="muted" style={{ margin: "0 0 12px" }}>Up to {QUESTIONS_ON_MAX} questions on, each optional unless you make it required (at most {REQUIRED_MAX}). Questions are never deleted: switch one off to stop asking it; answers already given keep it. The kind of answer cannot change once a question exists.</p>

@@ -17,8 +17,10 @@
  * field", a plugin, a re-render) get one without any code for that field.
  * A field: an element with data-rv-field="<id>" (the contract for plugins), a top-level section of the page content (Elementor
  * sections and containers, Gutenberg groups, <section>), or any selector added with the rv_contrib_field_selectors filter.
- * Shown to every visitor and every role. The buttons open the contribute flow that is live (the current form; "Share Your Idea" once
- * switched over) with ?sector=<sector> (and ?field=<field id>) and the page to come back to. The ONLY way to hide a field's button:
+ * Shown to every visitor and every role. The buttons go through the app's /contribute address (1.8.0, rv_contrib_route_url), which
+ * routes by role on the server: administrators to Admin > Sector Forms, moderators to Moderation, members to the contribute flow that
+ * is live (the current form; "Share Your Idea" once switched over) with ?sector=<sector> (and ?field=<field id>) and the page to come
+ * back to, exactly as before. The ONLY way to hide a field's button:
  * Settings > Contribution workflow > "Fields without the button". The header button is never hidden.
  */
 
@@ -78,7 +80,7 @@ function rv_contrib_fields_config() {
 	return array(
 		'sector'     => rv_contrib_fields_page_slug(),
 		'sectorName' => wp_strip_all_tags( (string) get_the_title( get_queried_object_id() ) ),
-		'form'       => esc_url_raw( rv_contrib_fields_form_url() ),
+		'form'       => esc_url_raw( rv_contrib_route_url( rv_contrib_fields_form_url() ) ), // the app routes by role (1.8.0)
 		'off'        => rv_contrib_fields_off(),
 		'selectors'  => array_values( array_filter( array_map( 'strval', is_array( $selectors ) ? $selectors : array() ) ) ),
 	);

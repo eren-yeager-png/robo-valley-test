@@ -44,7 +44,7 @@ describe("Moderation: ONE page (the Moderator Workspace merged in), drawn by the
     const el = (await Overview({ searchParams: Promise.resolve({ sector: "education", tab: "pending" }) })) as any;
     expect(el.props.screen).toBe("moderation");
     expect(el.props.options).toMatchObject({ sector: "education", tab: "pending", basePath: "/admin/moderation" });
-    expect(el.props.options.form).toMatch(/\/contribute-now\/$/);
+    expect(el.props.options.form).toBe("/contribute"); // every contribute button goes through /contribute, which routes by role
     const bad = (await Overview({ searchParams: Promise.resolve({ sector: "../x", tab: "everything" }) })) as any;
     expect([bad.props.options.sector, bad.props.options.tab]).toEqual(["", ""]);
     expect(await overview()).toContain('class="rv-cw-root"');

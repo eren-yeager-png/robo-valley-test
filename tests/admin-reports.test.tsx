@@ -98,7 +98,8 @@ describe("reports page", () => {
     try { h = await page(); } finally { await q("alter table login_events_hidden rename to login_events"); }
     expect(h).toContain("Login reports is not set up yet");
     expect(h).toContain("One-time code reports is not set up yet");
-    expect(h).toContain("Needs migration 008");
+    expect(h).toContain("Contact your developer."); // plain words; the migration is only a data attribute for the developer
+    expect(h).not.toContain("Needs migration");
     expect(total(chart(h, "New registrations per day"), "registrations")).toBe(0);
   });
 
@@ -112,7 +113,7 @@ describe("reports page", () => {
 });
 
 describe("settings page", () => {
-  it("shows the account, the feature status and a password form, with no secrets", async () => {
+  it("shows the account and a password form; no developer migration block (the plain banner comes from the layout); no secrets", async () => {
     const h = await html(SettingsPage());
     expect(h).toContain("The Boss");
     expect(h).toContain("boss@robovalley.com");
@@ -120,32 +121,27 @@ describe("settings page", () => {
     expect(h).toContain("Change your password");
     expect(h.toLowerCase()).toContain('autocomplete="current-password"');
     expect(h).toContain('id="profile"');
-    expect(h).toContain('id="database-setup"');
-    expect((h.match(/>Applied</g) ?? []).length).toBe(31); // 001 to 031
-    expect(h).toContain("Everything is applied");
-    expect(h).not.toContain("For the developer");
+    expect(h).not.toContain('id="database-setup"');
+    expect(h).not.toMatch(/>Applied<|>Missing<|For the developer|db:migrate|--status/);
     expect(h).not.toMatch(/password_hash|SESSION_SECRET|DATABASE_URL/);
   });
 
-  it("lists the migrations that are not applied, what they affect, and the developer steps, without any SQL or database error", async () => {
+  it("even with a migration missing, Settings shows no migration list and no commands: those are in docs/migrations.md", async () => {
     await q("alter table upload_attachments rename to upload_attachments_hidden"); // shared harness: put it back below
     let h: string;
     try { h = await html(SettingsPage()); } finally { await q("alter table upload_attachments_hidden rename to upload_attachments"); }
-    expect(h).toContain("Partly applied");
-    expect(h).toContain("Stored files, downloads and richer upload history");
-    expect(h).toContain("For the developer: applying 009");
-    expect(h).toContain("--only 009 --apply");
-    expect(h).toContain("--status");
+    expect(h).not.toMatch(/Partly applied|For the developer|--only|--apply|--status|db:migrate/);
     expect(h).not.toMatch(/relation|syntax error|SELECT |pg_/i);
-    expect(h).not.toContain("--only 008"); // only what is actually pending
+    const docs = (await import("node:fs")).readFileSync("docs/migrations.md", "utf8");
+    for (const c of ["--status", "--only", "--apply", "--expect-db", "--expect-host"]) expect(docs).toContain(c); // the developer's steps moved there
   });
 
-  it("says plainly when the database structure cannot be checked", async () => {
+  it("never reads the database structure any more: a failing schema read changes nothing on the page", async () => {
     const { makeFakePool, pgError } = await import("./helpers");
     makeFakePool((sql) => (sql.includes("information_schema") ? pgError("57P01") : undefined));
     const h = await html(SettingsPage());
-    expect(h).toContain("could not be checked");
-    expect(h).not.toContain("57P01");
+    expect(h).toContain("My profile");
+    expect(h).not.toMatch(/57P01|could not be checked/);
   });
 
   it("is closed to visitors and regular users", async () => {

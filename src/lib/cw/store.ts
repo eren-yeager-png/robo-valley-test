@@ -387,8 +387,15 @@ export async function applyAction(pool: Pool, input: { id: number; actor: Actor;
 }
 
 /** The public website's records (Community Ideas), newest first. The ONLY reader of public data: it never reads cw_contributions. */
-export async function listPublic(db: Q) {
-  return guarded(async () => (await db.query(`SELECT * FROM cw_public_contributions ORDER BY published_at DESC, contribution_id DESC`)).rows.map(publicRow));
+/**
+ * Demo ideas (cw_contributions.is_demo, migration 029, added only by scripts/seed-contribution-demo.mjs on a local or preview copy)
+ * never reach the public of the LIVE site: hidden while VERCEL_ENV is "production", unless DEMO_MODE=1. Local and preview copies
+ * show them like real ideas. The flag is read with to_jsonb, so a database before 029 (no column) works the same.
+ */
+export const hideDemoIdeas = (env: NodeJS.ProcessEnv = process.env) => env.VERCEL_ENV === "production" && !/^(1|true|yes)$/i.test(String(env.DEMO_MODE ?? ""));
+export async function listPublic(db: Q, env: NodeJS.ProcessEnv = process.env) {
+  const live = hideDemoIdeas(env) ? " WHERE NOT EXISTS (SELECT 1 FROM cw_contributions c WHERE c.id = p.contribution_id AND to_jsonb(c)->>'is_demo' = 'true')" : "";
+  return guarded(async () => (await db.query(`SELECT p.* FROM cw_public_contributions p${live} ORDER BY p.published_at DESC, p.contribution_id DESC`)).rows.map(publicRow));
 }
 /** One public record by contribution id, read exactly as the public list reads it (used to verify a publish). */
 export async function readPublic(db: Q, id: number) {

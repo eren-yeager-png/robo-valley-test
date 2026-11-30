@@ -16,7 +16,7 @@ export type Fail = { ok: false; status: number; error: string; message: string }
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
 const code = (e: unknown) => (e as { code?: string } | null)?.code ?? "";
 const missing = (e: unknown) => ["42P01", "42703"].includes(code(e));
-const NOT_SET_UP_030 = (): Fail => fail(503, "NOT_SET_UP", "Sector icons, colours and archiving are not set up on this database yet (migration 030 is needed).");
+const NOT_SET_UP_030 = (): Fail => fail(503, "NOT_SET_UP", "Sector icons, colours and archiving are not set up yet. Contact your developer.");
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const SECTOR_NAME_MAX = 100;
 export type SectorChange = { name: string } | { move: "up" | "down" } | { archived: boolean } | { style: { icon?: string; color?: string } };

@@ -223,12 +223,12 @@ describe("the page (Sectors) and the answers its screen shows", () => {
     await q("UPDATE users SET is_moderator = true WHERE id = $1", [mod]);
     signInAs(mod, "TC"); await expect(html()).rejects.toThrow("REDIRECT:/dashboard");
   });
-  it("a missing table: 503 saying the migrations are needed (not 'the database did not answer'), and the log names the table", async () => {
+  it("a missing table: 503 saying plainly it is not set up (not 'the database did not answer'), and the log names the table", async () => {
     admin = Number((await seedUser({ email: `boss${++seq}@example.com`, role: "admin", fullName: "Boss" })).id); signInAs(admin, "admin");
     testDb().failOn((sql) => (/FROM sectors/.test(sql) ? Object.assign(new Error('relation "contribution_scopes" does not exist'), { code: "42P01" }) : undefined));
     const { r, b } = await call();
     expect([r.status, b.error]).toEqual([503, "NOT_SET_UP"]);
-    expect(b.message).toContain("Contributions are not set up on this database yet"); expect(b.message).toContain("migrations 012 to 019");
+    expect(b.message).toBe("Contributions are not set up yet. Contact your developer."); expect(b.message).not.toMatch(/migration/);
     expect(b.message).not.toContain("did not answer"); expect(JSON.stringify(b)).not.toContain("contribution_scopes"); // plain; the cause is in the log
     expect((console.error as any).mock.calls.map((c: unknown[]) => c[0])).toContain('admin sector counts: database error 42P01 (relation "contribution_scopes" does not exist)');
     testDb().failOn((sql) => (/FROM sectors/.test(sql) ? Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:5432"), { code: "ECONNREFUSED" }) : undefined));

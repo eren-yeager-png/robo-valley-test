@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const auth = await requireAdmin(req);
   if (auth.response) return auth.response;
   try {
-    if (!(await tableExists(pool, "api_rate_limits"))) return json({ success: false, error: "NOT_SET_UP", message: "The rate-limit table is not set up in this database yet (migration 011)." }, 503);
+    if (!(await tableExists(pool, "api_rate_limits"))) return json({ success: false, error: "NOT_SET_UP", message: "The rate-limit table is not set up yet. Contact your developer." }, 503);
     return json({ success: true, ...(await rateLimitSummary(pool)) }, 200);
   } catch {
     console.error("rate-limit-check failed: server error");

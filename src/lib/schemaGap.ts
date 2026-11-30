@@ -1,9 +1,11 @@
-// "Not set up" answers that name the real cause: the migrations THIS database lacks, read from its real schema with the same check
-// as Admin > Settings > Database setup and `npm run db:migrate -- --status` (scripts/migration-status.mjs; read only). Used only on the
-// failure path of the pages that need newer migrations, by the Admin pages' warning (cached for a minute) and by one check when the
-// server starts (src/instrumentation.ts), so a database that is behind the code is said loudly, not discovered page by page.
+// The migrations THIS database lacks, read from its real schema with the same check as `npm run db:migrate -- --status`
+// (scripts/migration-status.mjs; read only). The cause goes to the SERVER LOG, where the developer looks (one line when the server
+// starts, src/instrumentation.ts, and one line on each "not set up" answer); an administrator sees plain words only: the Admin
+// pages' banner ("Some features aren't set up yet, contact your developer.", cached for a minute) and "<feature> not set up yet.
+// Contact your developer." on the page that needs it. How to apply migrations: docs/migrations.md.
 // Nothing here changes a database, and it never throws: when the schema cannot be read, callers keep their own plain message.
 import { migrationStatus, pending } from "../../scripts/migration-status.mjs";
+import { notSetUpYet } from "../../public/cw/js/lists.js";
 
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 
@@ -35,13 +37,16 @@ export function migrationsPhrase(ids: string[]): string {
 }
 
 /**
- * The text of a NOT_SET_UP answer. `subject` is what is missing with its verb ("Plugins are"). When this database lacks migrations, the
- * text names them; when it lacks none (or its schema cannot be read), the caller's own message is kept unchanged.
+ * The text of a NOT_SET_UP answer, in plain words for the administrator: "<subject> not set up yet. Contact your developer."
+ * (`subject` is what is missing with its verb, "Plugins are"). The migrations this database lacks go to the server log, one line.
  */
-export async function notSetUpMessage(db: Db, subject: string, fallback: string): Promise<string> {
+export async function notSetUpMessage(db: Db, subject: string, log: (m: string) => void = console.error): Promise<string> {
   const ids = await missingMigrations(db);
-  if (!ids || !ids.length) return fallback;
-  return `${subject} not set up on this database yet: ${migrationsPhrase(ids)} ${ids.length === 1 ? "is" : "are"} not applied (Settings > Database setup lists them and how to apply them). Nothing was changed.`;
+  const what = subject.replace(/ (is|are)$/, "");
+  log(ids === null ? `not set up: ${what}; the database structure could not be read`
+    : ids.length ? `not set up: ${what}; this database lacks ${migrationsPhrase(ids)} (docs/migrations.md)`
+      : `not set up: ${what}; every migration is applied, so a table this page reads is missing or was changed by hand (docs/migrations.md)`);
+  return notSetUpYet(subject);
 }
 
 // The Admin pages' warning reads this on every page view: one schema read a minute per server instance is plenty.
@@ -57,17 +62,52 @@ export async function missingMigrationsCached(db: Db, now: number = Date.now()):
 /** For tests: forget the remembered answer. */
 export const __resetSchemaGapCache = () => { cache = null; };
 
+/** "ep-cool-darkness-123456" from a Neon host ("ep-cool-darkness-123456-pooler.c-2.us-east-2.aws.neon.tech"); "" for any other host. */
+export function neonEndpoint(host: string): string {
+  const m = /^(ep-[a-z0-9]+(?:-[a-z0-9]+)*?)(?:-pooler)?\.(?:[a-z0-9-]+\.)*neon\.tech$/i.exec(host);
+  return m ? m[1].toLowerCase() : "";
+}
+
 /**
- * The check when the server starts: one line in the server log, loud when migrations are missing. Never throws and never holds up
- * the start for long (a database that does not answer within `timeoutMs` is reported as such).
+ * Which database this server talks to, for the server log: the database name and host from DATABASE_URL (never the password), with
+ * the Neon endpoint id when it is a Neon host (Neon Console > Branches: each branch's compute shows its endpoint id, so this names the
+ * branch), the schema when it is not "public", and the deployment (VERCEL_ENV, the git branch and commit Vercel built).
  */
-export async function startupSchemaCheck(db: Db, log: { error: (m: string) => void; info: (m: string) => void } = { error: console.error, info: console.log }, timeoutMs = 8000): Promise<string[] | null> {
+export function databaseIdentity(env: NodeJS.ProcessEnv = process.env, schema = ""): string {
+  let name = "", host = "", port = "";
+  try {
+    const u = new URL(String(env.DATABASE_URL ?? ""));
+    name = decodeURIComponent(u.pathname.replace(/^\//, "")); host = u.hostname; port = u.port;
+  } catch { /* no address: said below */ }
+  const ep = neonEndpoint(host);
+  const where = ep ? `Neon endpoint ${ep}` : host ? `host ${host}${port ? `:${port}` : ""}` : "an address that could not be read";
+  const deploy = [env.VERCEL_ENV ? `Vercel ${env.VERCEL_ENV}` : "", env.VERCEL_GIT_COMMIT_REF ? `git branch ${env.VERCEL_GIT_COMMIT_REF}` : "",
+    env.VERCEL_GIT_COMMIT_SHA ? `commit ${env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)}` : ""].filter(Boolean).join(", ");
+  return `database "${name || "?"}"${schema && schema !== "public" ? ` (schema "${schema}")` : ""} on ${where}${deploy ? ` (${deploy})` : ""}`;
+}
+
+/**
+ * The check when the server starts: ONE line in the server log that names the database (databaseIdentity) and either says every
+ * migration is applied or lists each missing one with its title, loudly ("DATABASE BEHIND THE CODE"). Never throws and never holds up
+ * the start for long (a database that does not answer within `timeoutMs` is reported as such). Search the log for "schema check".
+ */
+export async function startupSchemaCheck(db: Db, log: { error: (m: string) => void; info: (m: string) => void } = { error: console.error, info: console.log }, timeoutMs = 8000, env: NodeJS.ProcessEnv = process.env): Promise<string[] | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const ids = await Promise.race([missingMigrations(db), new Promise<"timeout">((r) => { timer = setTimeout(() => r("timeout"), timeoutMs); })]);
+  const read = async () => {
+    const rows = (pending(await migrationStatus((sql: string) => db.query(sql))) as { id: string; title: string }[]);
+    let schema = "";
+    try { schema = String((await db.query("SELECT current_schema() AS s")).rows[0]?.s ?? ""); } catch { /* the name alone */ }
+    return { rows, schema };
+  };
+  const got = await Promise.race([read().catch(() => null), new Promise<"timeout">((r) => { timer = setTimeout(() => r("timeout"), timeoutMs); })]);
   if (timer) clearTimeout(timer);
-  if (ids === "timeout") { log.error(`schema check: the database did not answer within ${timeoutMs / 1000} seconds; its migrations could not be checked.`); return null; }
-  if (ids === null) { log.error("schema check: the database structure could not be read; its migrations could not be checked."); return null; }
-  if (ids.length) log.error(`schema check: DATABASE BEHIND THE CODE: ${migrationsPhrase(ids)} ${ids.length === 1 ? "is" : "are"} not applied on this database. The features that need them answer "not set up" until they are applied (Admin > Settings > Database setup).`);
-  else log.info("schema check: every migration is applied on this database.");
+  const who = databaseIdentity(env, got && got !== "timeout" ? got.schema : "");
+  if (got === "timeout") { log.error(`schema check: ${who}: the database did not answer within ${timeoutMs / 1000} seconds; its migrations could not be checked.`); return null; }
+  if (got === null) { log.error(`schema check: ${who}: the database structure could not be read; its migrations could not be checked.`); return null; }
+  const ids = got.rows.map((m) => m.id);
+  if (ids.length) {
+    log.error(`schema check: DATABASE BEHIND THE CODE: ${who} lacks ${ids.length === 1 ? "1 migration" : `${ids.length} migrations`} (${migrationsPhrase(ids)}): `
+      + `${got.rows.map((m) => `${m.id} ${m.title}`).join(", ")}. The features that need them answer "not set up" until they are applied (docs/migrations.md).`);
+  } else log.info(`schema check: every migration is applied on ${who}.`);
   return ids;
 }

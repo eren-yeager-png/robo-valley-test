@@ -3,11 +3,20 @@
 // Grouped by sector in Sector Forms' order, only sectors that have ideas; "Not sure" is listed last as "Other ideas".
 // Above them, the portal's sector grid (sector-grid.js, plugin 1.6.0): "All sectors" and one card per sector with ideas; a card shows
 // that sector's ideas only. Published ideas only, as always.
+// No ideas yet, or the ideas are not set up on this database (the app answers 503 NOT_SET_UP: its tables, migration 027, are
+// missing; that is the real cause behind the old "not available right now, try again later", which was not a passing outage):
+// visitors see the same clean empty state; on the admin page (opts.admin) the administrator also reads "Community Ideas is not
+// set up yet. Contact your developer." Any other failure says the page could not be loaded.
 import { $, esc } from "./utils.js";
-import { MESSAGES, NOT_SURE, OTHER_IDEAS } from "./lists.js";
+import { MESSAGES, NOT_SURE, OTHER_IDEAS, notSetUpYet } from "./lists.js";
 import { renderListedCard } from "./card.js";
 import { RestAdapter } from "./api.js";
 import { bindSectorGrid, plural, sectorGridHtml } from "./sector-grid.js";
+
+export const EMPTY_TITLE = "No community ideas yet";
+export const ADMIN_NOT_SET_UP = notSetUpYet("Community Ideas is");
+export const LOAD_FAILED = "Community Ideas could not be loaded. Please reload the page.";
+const emptyHtml = () => `<div class="rv-empty-state" data-empty=""><span class="rv-empty-state__icon" aria-hidden="true">✦</span><h3 class="rv-empty-state__title">${esc(EMPTY_TITLE)}</h3><p class="rv-empty">${esc(MESSAGES.publicEmpty)}</p></div>`;
 
 export async function mount(el, opts = {}) {
   const adapter = opts.adapter || new RestAdapter(el.getAttribute("data-api-base") || "");
@@ -18,10 +27,14 @@ export async function mount(el, opts = {}) {
   try {
     [{ items }, { sectors }] = await Promise.all([adapter.publicList(), adapter.formConfig().catch(() => ({ sectors: [] }))]);
   } catch (e) {
-    body.innerHTML = `<div class="rv-notice rv-n-err" role="alert">${esc(e && e.status === 503 ? "Community Ideas is not available right now. Please try again later." : MESSAGES.failed)}</div>`;
+    if (e && e.status === 503 && e.error === "NOT_SET_UP") {
+      body.innerHTML = `${opts.admin ? `<div class="rv-notice rv-n-info" role="status" data-not-set-up="">${esc(ADMIN_NOT_SET_UP)}</div>` : ""}${emptyHtml()}`;
+      return;
+    }
+    body.innerHTML = `<div class="rv-notice rv-n-err" role="alert">${esc(LOAD_FAILED)}</div>`;
     return;
   }
-  if (!items.length) { body.innerHTML = `<p class="rv-empty">${esc(MESSAGES.publicEmpty)}</p>`; return; }
+  if (!items.length) { body.innerHTML = emptyHtml(); return; }
   const order = (sectors || []).map((s) => s.slug);
   const groups = new Map();
   for (const r of items) { const k = r.sector || NOT_SURE; if (!groups.has(k)) groups.set(k, { name: k === NOT_SURE ? OTHER_IDEAS : r.sectorName, items: [] }); groups.get(k).items.push(r); }

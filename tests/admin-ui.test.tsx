@@ -171,7 +171,8 @@ describe("overview", () => {
     let h: string;
     try { h = await html(AdminDashboard()); } finally { await q("alter table login_events_hidden rename to login_events"); }
     expect(h).toContain("Sign-in activity is not set up yet");
-    expect(h).toContain("migration 008");
+    expect(h).toContain("Contact your developer."); // plain words; the migration stays a data attribute for the developer
+    expect(h).toContain('data-migration="008"');
     expect(h).toMatch(/Registered users/);
   });
 

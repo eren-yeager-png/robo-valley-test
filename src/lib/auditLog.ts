@@ -133,10 +133,15 @@ async function storedLog(db: Db, o: { page?: number; action?: string; q?: string
     actions: STORED_GROUPS.map(([k, l]) => [k, l] as [string, string]), action: group ? group[0] : "", q, stored: true };
 }
 
-/** One page of the log, newest first. `action` filters by kind, `q` searches who, what and the item. */
+/**
+ * One page of the log, newest first. `action` filters by kind, `q` searches who, what and the item. `setup` says whether the
+ * sources could be read: "ok", "partial" (a source's table is missing) or "missing" (none is there yet, e.g. a database before
+ * 015): the page then says "not set up yet" instead of pretending nothing was ever recorded.
+ */
 export async function auditLog(db: Db, o: { page?: number; action?: string; q?: string } = {}) {
-  if (await portalReady(db)) return storedLog(db, o);
+  if (await portalReady(db)) return { ...(await storedLog(db, o)), setup: "ok" as const };
   const rows: AuditRow[] = [];
+  const gaps: string[] = []; // the sources whose tables this database does not have yet (logged, never shown in detail)
   try {
     const { rows: h } = await db.query(
       "SELECT h.created_at, h.actor, h.text, h.contribution_id, c.proposed->>'title' AS title, u.role AS actor_role, (h.actor_user_id IS NOT NULL AND h.actor_user_id = c.user_id) AS own " +
@@ -146,7 +151,7 @@ export async function auditLog(db: Db, o: { page?: number; action?: string; q?: 
       rows.push({ at: iso(r.created_at), actor: String(r.actor).replace(/\s*\([^)]*\)\s*$/, ""), role: r.own ? "Contributor" : r.actor_role === "admin" ? "Admin" : "Moderator",
         action, actionLabel: LABEL.get(action) ?? "Other", target: `RV-${r.contribution_id} · ${r.title ?? ""}`, details: String(r.text) });
     }
-  } catch (e) { if (!missing(e)) throw e; }
+  } catch (e) { if (!missing(e)) throw e; gaps.push("idea history (027)"); }
   try {
     const { rows: d } = await db.query(
       "SELECT r.created_at, r.action, r.note, r.contribution_id, c.title, u.full_name, u.role FROM contribution_reviews r JOIN contributions c ON c.id = r.contribution_id " +
@@ -156,17 +161,21 @@ export async function auditLog(db: Db, o: { page?: number; action?: string; q?: 
       rows.push({ at: iso(r.created_at), actor: String(r.full_name ?? "A former reviewer").split(/\s+/)[0] ?? "", role: r.role === "admin" ? "Admin" : "Moderator",
         action, actionLabel: LABEL.get(action) ?? "Other", target: `C-${r.contribution_id} · ${r.title ?? ""}`, details: `${DECISION_WORDS[r.action] ?? r.action}${r.note ? `. Note: ${r.note}` : ""}` });
     }
-  } catch (e) { if (!missing(e)) throw e; }
+  } catch (e) { if (!missing(e)) throw e; gaps.push("review decisions (017-019)"); }
   try {
-    for (const c of await recentModeratorChanges(db as never, CAP)) {
+    // recentModeratorChanges answers [] when its table is missing, so the table is looked up first (a log not set up is not an empty log)
+    if ((await db.query("SELECT to_regclass('moderator_audit') IS NOT NULL AS ok")).rows[0]?.ok !== true) gaps.push("moderator changes (015)");
+    else for (const c of await recentModeratorChanges(db as never, CAP)) {
       rows.push({ at: iso(c.when), actor: c.by, role: "Admin", action: "roles", actionLabel: LABEL.get("roles")!, target: c.person, details: c.granted ? "Made a moderator" : "Moderator flag removed" });
     }
-  } catch (e) { if (!missing(e)) throw e; }
+  } catch (e) { if (!missing(e)) throw e; gaps.push("moderator changes (015)"); }
+  if (gaps.length) console.error(`audit log: not set up on this database: ${gaps.join(", ")} (docs/migrations.md)`);
   const q = String(o.q ?? "").trim().toLowerCase().slice(0, 100);
   const action = LABEL.has(String(o.action ?? "")) ? String(o.action) : "";
   const shown = rows.filter((r) => (!action || r.action === action) && (!q || `${r.actor} ${r.role} ${r.target} ${r.details}`.toLowerCase().includes(q)))
     .sort((a, b) => b.at.localeCompare(a.at));
   const pages = Math.max(1, Math.ceil(shown.length / AUDIT_PAGE));
   const page = Math.min(Math.max(1, Number(o.page) || 1), pages);
-  return { rows: shown.slice((page - 1) * AUDIT_PAGE, page * AUDIT_PAGE), total: shown.length, page, pages, actions: AUDIT_ACTIONS, action, q, stored: false };
+  const setup: "ok" | "partial" | "missing" = gaps.length === 3 ? "missing" : gaps.length ? "partial" : "ok";
+  return { rows: shown.slice((page - 1) * AUDIT_PAGE, page * AUDIT_PAGE), total: shown.length, page, pages, actions: AUDIT_ACTIONS, action, q, stored: false, setup };
 }

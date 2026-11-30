@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     if (e instanceof PortalNotSetUp) {
       // the cause in the server log (which parts are missing; never data), and an answer that names the migrations this database lacks
       console.error(`review portal: not set up (missing: ${e.absent.join(", ") || "unknown"})`);
-      return withCors(req, json({ success: false, error: "NOT_SET_UP", message: await notSetUpMessage(pool as never, "Reviewing is", e.message) }, 503), METHODS);
+      return withCors(req, json({ success: false, error: "NOT_SET_UP", message: await notSetUpMessage(pool as never, "Reviewing is") }, 503), METHODS);
     }
     console.error("review portal failed: server error");
     return withCors(req, json({ success: false, error: "SERVER_ERROR", message: "The contributions could not be loaded. Please try again." }, 500), METHODS);

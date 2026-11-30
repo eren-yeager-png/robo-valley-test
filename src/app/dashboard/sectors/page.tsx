@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardContext } from "../../../lib/dashboardContext";
-import { contributeReturnPath, siteUrl } from "../../../lib/session";
 import { memberVariant, portalQuickForm } from "../../../lib/memberVariant";
 import CwMount from "../../_cw/CwMount";
 import "../../../../public/cw/sector.css";
@@ -19,5 +18,5 @@ export default async function SectorsPage({ searchParams }: { searchParams?: Pro
   if (ctx.status === "anonymous") redirect("/login");
   const raw = (await searchParams)?.sector ?? "";
   const variant = ctx.status === "ok" ? memberVariant(ctx.user.role) : "student";
-  return <CwMount screen="sectors" options={{ form: siteUrl().replace(/\/+$/, "") + contributeReturnPath(), basePath: "/dashboard/sectors", sector: raw.length <= 60 && SLUG.test(raw) ? raw : "", variant, quickForm: variant === "contributor" && portalQuickForm() }} />;
+  return <CwMount screen="sectors" options={{ form: "/contribute", basePath: "/dashboard/sectors", sector: raw.length <= 60 && SLUG.test(raw) ? raw : "", variant, quickForm: variant === "contributor" && portalQuickForm() }} />;
 }

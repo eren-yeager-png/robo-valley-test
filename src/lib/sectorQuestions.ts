@@ -31,7 +31,7 @@ export type QuestionKind = (typeof QUESTION_KINDS)[number];
 export type Fail = { ok: false; status: number; error: string; message: string };
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
-export const QUESTIONS_NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Questions are not set up on this database yet (migration 026 is needed).");
+export const QUESTIONS_NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Questions are not set up yet. Contact your developer.");
 const NO_SECTOR = (): Fail => fail(404, "NOT_FOUND", "We could not find that sector.");
 const NO_QUESTION = (): Fail => fail(404, "NOT_FOUND", "We could not find that question in this sector.");
 const TOO_MANY_ON = (): Fail => fail(409, "LIMIT", `A sector can have up to ${QUESTIONS_ON_MAX} questions on. Switch one off first.`);

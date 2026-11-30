@@ -6,9 +6,12 @@
 //   npm run seed:sample -- --expect-db robovalley_dev --apply --with-admin   # also give the sample admin a known local password
 //   npm run seed:sample -- --expect-db robovalley_dev --reset --apply        # remove ONLY sample records
 //
+//   DEMO_MODE=1 npm run seed:sample -- --expect-db <name> --preview-host <host> --apply   # a PREVIEW copy of the site (see below)
+//
 // SAFETY (all checked before any connection is made, and again after):
-//   * DATABASE_URL must point at this computer (localhost / 127.0.0.1 / ::1). A remote database is refused, always.
-//   * NODE_ENV must not be "production".
+//   * DATABASE_URL must point at this computer (localhost / 127.0.0.1 / ::1). A remote database is refused, except a PREVIEW copy:
+//     DEMO_MODE=1 in this window and its exact host named with --preview-host (the same rule as seed-contribution-demo.mjs).
+//   * neither NODE_ENV nor VERCEL_ENV may be "production".
 //   * --expect-db must equal the database name, like the migration runner.
 //   * Every migration must already be applied (checked with the read-only status probes); nothing here changes the schema.
 //   * Dry run is the default; --apply is needed to write.
@@ -36,13 +39,15 @@ const LOOPBACK = /^(localhost|127\.0\.0\.1|\[?::1\]?)$/;
 
 // ---- safety -------------------------------------------------------------------------------------------------------
 /** Throws a plain-English Error unless the target is a local, non-production database the operator named. */
-export function assertSafeTarget({ url, expectDb, env = process.env }) {
+export function assertSafeTarget({ url, expectDb, previewHost = "", env = process.env }) {
   if (env.NODE_ENV === "production") throw new Error("Refusing: NODE_ENV is production. Sample data is for local development only.");
+  if (env.VERCEL_ENV === "production") throw new Error("Refusing: VERCEL_ENV is production. Sample data never goes to the live site.");
   if (!expectDb) throw new Error('Missing --expect-db <database name>. Type the name of the local database you mean, e.g. --expect-db robovalley_dev');
   if (!url) throw new Error("DATABASE_URL is not set in this window.");
   let host;
   try { host = new URL(url).hostname; } catch { throw new Error("DATABASE_URL could not be read."); }
-  if (!LOOPBACK.test(host)) throw new Error("Refusing: the database is not on this computer. Sample data is only ever added to a local development database.");
+  const preview = Boolean(previewHost) && host === previewHost && /^(1|true|yes)$/i.test(String(env.DEMO_MODE ?? ""));
+  if (!LOOPBACK.test(host) && !preview) throw new Error("Refusing: the database is not on this computer. Sample data is only ever added to a local development database, or to a PREVIEW copy with DEMO_MODE=1 and --preview-host <its exact host>.");
   const name = dbNameFromUrl(url);
   if (!name) throw new Error("Could not read a database name from DATABASE_URL.");
   if (name !== expectDb) throw new Error(`DATABASE_URL points to database "${name}" but you confirmed "${expectDb}".`);
@@ -296,13 +301,14 @@ export async function reset(db) {
 
 // ---- command line -------------------------------------------------------------------------------------------------
 function parseArgs(argv) {
-  const a = { apply: false, reset: false, withAdmin: false, expectDb: undefined };
+  const a = { apply: false, reset: false, withAdmin: false, expectDb: undefined, previewHost: "" };
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === "--apply") a.apply = true;
     else if (t === "--reset") a.reset = true;
     else if (t === "--with-admin") a.withAdmin = true;
     else if (t === "--expect-db") a.expectDb = argv[++i];
+    else if (t === "--preview-host") a.previewHost = argv[++i] || "";
     else throw new Error(`Unknown option: ${t}`);
   }
   return a;
@@ -310,7 +316,9 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const name = assertSafeTarget({ url: process.env.DATABASE_URL, expectDb: args.expectDb });
+  const name = assertSafeTarget({ url: process.env.DATABASE_URL, expectDb: args.expectDb, previewHost: args.previewHost });
+  // a known password on a site others can open is never made: --with-admin is for this computer only
+  if (args.withAdmin && args.previewHost) throw new Error("Refusing: --with-admin (a known sample password) is for a database on this computer only, never a preview copy.");
   console.log("Target database name :", name, "(this computer)");
   console.log("Action               :", args.reset ? "REMOVE sample records only" : "add sample records");
   if (!args.apply) {

@@ -253,7 +253,8 @@ describe("upload history page", () => {
     try { h = await page(); } finally { await q("alter table upload_attachments_hidden rename to upload_attachments"); }
     expect(h).toContain("schools.xlsx");
     expect(h).toContain("not set up yet");
-    expect(h).toContain("migration 009");
+    expect(h).toContain("Contact your developer."); // plain words; the migration stays a data attribute for the developer
+    expect(h).toContain('data-migration="009"');
   });
 
   it("shows an empty state, and refuses visitors and regular users", async () => {

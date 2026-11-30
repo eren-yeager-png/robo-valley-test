@@ -5,7 +5,8 @@
 //   * signing in and the session work as before;
 //   * the new routes never fail: the form settings, "who am I" and My Contributions answer (My Contributions lists the current form's
 //     items); the workflow's own routes answer "not set up yet" (503); no email is sent;
-//   * the admin navigation shows the new pages, and Settings lists 027, 028 and 029 as not applied with the developer's steps;
+//   * the admin navigation shows the new pages; an administrator reads the plain banner ("Some features aren't set up yet, contact
+//     your developer."), the developer finds 027, 028 and 029 in the schema check (server log, --status), and Settings has no commands;
 //   * the Member portals' navigation shows Sectors and My Contributions;
 //   * the rate limits of the existing routes are unchanged; the new public routes count in their own scope.
 // In-process database (PGlite) only.
@@ -102,15 +103,20 @@ describe("merged before migrations 027-029 and before the new plugin: what live 
     const rev = await json(await cwReview.GET(req("/api/cw/review?view=approvals")));
     expect([rev.status, rev.b.error]).toEqual([503, "NOT_SET_UP"]);
   });
-  it("the admin navigation shows the new pages; Settings lists 027, 028 and 029 as not applied with the developer's steps", async () => {
+  it("the admin navigation shows the new pages; the plain banner for the administrator, 027-029 in the schema check, no commands in Settings", async () => {
     expect(ADMIN_NAV.map((x) => x.href)).toEqual(expect.arrayContaining(["/admin/approvals", "/admin/moderation", "/admin/community-ideas", "/admin/audit-log"]));
     expect(ADMIN_NAV.map((x) => x.href)).not.toContain("/admin/workspace"); // merged into Moderation
     expect(MODERATOR_NAV.map((x) => x.href)).toEqual(["/admin/moderation", "/my-contributions"]);
     await signIn("boss@example.com", "correct horse");
     st.path = "/admin/settings";
     const h = renderToStaticMarkup(<>{await SettingsPage()}</>);
-    expect(h).toContain("For the developer: applying 027, 028, 029");
-    for (const id of ["027", "028", "029"]) expect(h).toContain(`--only ${id} --apply`);
+    expect(h).not.toMatch(/For the developer|--only|--apply|db:migrate/);
+    const { missingMigrations } = await import("../src/lib/schemaGap");
+    const { default: SchemaBanner } = await import("../src/app/admin/_components/SchemaBanner");
+    const { getPool } = await import("./helpers/currentPool");
+    const ids = await missingMigrations(getPool() as never);
+    expect(ids).toEqual(expect.arrayContaining(["027", "028", "029"]));
+    expect(renderToStaticMarkup(<>{SchemaBanner({ ids })}</>)).toContain("Some features aren&#x27;t set up yet, contact your developer.");
   });
   it("the Member portals' navigation shows Sectors and My Contributions", async () => {
     await signIn("member@example.com", "correct horse");

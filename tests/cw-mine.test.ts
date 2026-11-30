@@ -65,7 +65,7 @@ describe("the list (GET /api/cw/mine)", () => {
       ["My older idea from the form", "form", "Pending", "Healthcare", "Describe a problem"],
     ]);
     expect(r.b.items[0].code).toBe(`RV-${wf}`);
-    expect(r.b.contributeUrl).toMatch(/\/contribute-now\/$/);
+    expect(r.b.contributeUrl).toMatch(/^https?:\/\/[^/]+\/contribute$/); // the app's /contribute: it routes by role (members to the form)
   });
   it("Edit only for pending (and draft) items of the current form; never for a new idea", async () => {
     await idea(member, "A new idea");

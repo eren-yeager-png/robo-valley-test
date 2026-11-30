@@ -1,21 +1,18 @@
-import Link from "next/link";
-import { migrationsPhrase } from "../../../lib/schemaGap";
+import { SETUP_BANNER } from "../../../../public/cw/js/lists.js";
 
 /**
- * At the top of every admin page while this database lacks migrations the code needs: one slim notice (the same design as SetupNotice)
- * that names them and links to the setup steps, so a database that is behind is seen at once instead of page by page. The layouts
- * read the list from the database's real schema (missingMigrationsCached in src/lib/schemaGap.ts, at most once a minute) and pass it
- * here. Nothing when every migration is applied, or when the schema could not be read (null: Settings > Database setup says that).
+ * At the top of every admin page while this database lacks migrations the code needs: one short, plain line for the administrator
+ * ("Some features aren't set up yet, contact your developer."). No migration numbers and no commands: the developer finds those in
+ * the server log (the start-up line names the database and lists what is missing, src/lib/schemaGap.ts) and in docs/migrations.md.
+ * The layouts read the list from the database's real schema (missingMigrationsCached, at most once a minute) only to decide whether
+ * to show it. Nothing when every migration is applied, or when the schema could not be read (null).
  */
 export default function SchemaBanner({ ids }: { ids: string[] | null }) {
   if (!ids || !ids.length) return null;
-  const one = ids.length === 1;
   return (
     <div className="adm-note setup" role="status" data-schema-banner="">
       <span className="ico" aria-hidden="true">!</span>
-      <strong>This database is behind the code: {migrationsPhrase(ids)} {one ? "is" : "are"} not applied</strong>
-      <span>The pages that need {one ? "it" : "them"} say &ldquo;not set up&rdquo; until {one ? "it is" : "they are"} applied.</span>
-      <Link href="/admin/settings#database-setup">Setup steps</Link>
+      <strong>{SETUP_BANNER}</strong>
     </div>
   );
 }

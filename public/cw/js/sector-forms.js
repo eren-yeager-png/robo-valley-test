@@ -23,14 +23,15 @@ export const DESC = "Manage the fields (robot types) members pick from, and revi
 export const PANEL_SUB = "The fields (robot types) members pick from, and the fields members suggested.";
 export const NO_FIELDS = "No fields yet. Add the first field for this sector.";
 export const NO_SUGGESTIONS = "No suggestions waiting for this sector. Approved fields appear on the sector page at once, with their Contribute button.";
-export const LATER = "This comes with the data update (migration 030).";
+export const LATER = "This comes with a database update.";
 const slugOf = (s) => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
 
 export async function mount(el, opts = {}) {
   const adapter = opts.adapter || new PortalRest(opts.base || "");
   const form = opts.form || "/contribute-now/";
   const here = () => opts.returnTo || (typeof location !== "undefined" ? location.href : "");
-  const st = { sector: opts.sector || "", tab: opts.tab === "suggested" ? "suggested" : "fields", data: null, drag: null };
+  // field: the field a "contribute" button came from (/contribute sends administrators here with ?field=): highlighted and scrolled to
+  const st = { sector: opts.sector || "", field: slugOf(opts.field || ""), tab: opts.tab === "suggested" ? "suggested" : "fields", data: null, drag: null };
   el.classList.add("rv-cw-root", "rv-pp");
 
   async function load() {
@@ -56,7 +57,9 @@ export async function mount(el, opts = {}) {
     const archiveBtn = !full() ? `<button type="button" class="btn small" disabled title="${esc(`Archiving keeps every contribution. ${LATER}`)}">Archive</button>`
       : archived ? `<button type="button" class="btn small" data-restore="${f.id}" aria-label="${esc(`Restore ${f.name}`)}">Restore</button>`
         : `<button type="button" class="btn small" data-archive="${f.id}" aria-label="${esc(`Archive ${f.name} (its contributions stay)`)}">Archive</button>`;
-    return `<tr data-field="${f.id}" draggable="true"${archived ? ' class="is-archived"' : ""}>
+    const target = Boolean(st.field) && f.slug === st.field;
+    const cls = [archived ? "is-archived" : "", target ? "is-target" : ""].filter(Boolean).join(" ");
+    return `<tr data-field="${f.id}" draggable="true"${cls ? ` class="${cls}"` : ""}${target ? ' aria-current="true" data-target-field=""' : ""}>
       <td class="rv-sf-handle"><span class="rv-sf-grip" aria-hidden="true" title="Drag to reorder">⠿</span><span class="rv-sf-move">
         <button type="button" class="btn small" data-move="up" data-id="${f.id}" aria-label="${esc(`Move ${f.name} up`)}"${i === 0 ? " disabled" : ""}>↑</button>
         <button type="button" class="btn small" data-move="down" data-id="${f.id}" aria-label="${esc(`Move ${f.name} down`)}"${i === n - 1 ? " disabled" : ""}>↓</button></span></td>
@@ -73,7 +76,7 @@ export async function mount(el, opts = {}) {
   }
   function fieldsHtml() {
     const list = fields();
-    if (st.data && st.data.robotsReady === false) return noticeHtml("info", "Fields are not set up on this database yet (migration 024). The sectors are read-only until then.");
+    if (st.data && st.data.robotsReady === false) return noticeHtml("info", "Fields are not set up yet. Contact your developer. The sectors are read-only until then.");
     return tableHtml({ caption: `Fields of ${st.data.sector.name}`, cls: "rv-pp-table--fields", empty: NO_FIELDS,
       head: [["", "rv-sf-handle"], ["Field", "rv-pp-col-title"], ["Source"], ["Contributions", "rv-pp-col-num"], ["Status"], ["", "rv-pp-col-actions"]],
       rows: list.map((f, i) => fieldRow(f, i, list.length)) });
@@ -113,6 +116,7 @@ export async function mount(el, opts = {}) {
   async function pick(slug) {
     if (!slug || slug === st.sector) return;
     st.sector = slug;
+    st.field = ""; // another sector: the highlighted field belonged to the previous one
     if (opts.onSector) opts.onSector(slug);
     else if (typeof history !== "undefined" && opts.basePath) history.replaceState(null, "", `${opts.basePath}?sector=${encodeURIComponent(slug)}`);
     if (await load()) { render(); const c = el.querySelector(`.rv-sg [data-sector="${slug}"]`); if (c) c.focus(); }
@@ -196,7 +200,7 @@ export async function mount(el, opts = {}) {
       <fieldset class="rv-sf-status"><legend>Status</legend>
         <label class="rv-sf-radio"><input type="radio" name="active" value="1"${!f || f.active ? " checked" : ""}> Active (members can pick it)</label>
         <label class="rv-sf-radio"><input type="radio" name="active" value="0"${f && !f.active && f.status !== "archived" ? " checked" : ""}> Hidden</label></fieldset>
-      ${on ? "" : `<p class="rv-pp-hint" id="rv-sf-later">Descriptions and icons are stored from the data update (migration 030).</p>`}
+      ${on ? "" : `<p class="rv-pp-hint" id="rv-sf-later">Descriptions and icons are stored after a database update.</p>`}
       <div data-formmsg aria-live="polite"></div></form>`;
   }
   function addField() {
@@ -326,6 +330,10 @@ export async function mount(el, opts = {}) {
     } catch (e) { failed(e); }
   }
 
-  if (await load()) render();
+  if (await load()) {
+    render();
+    const row = st.field ? el.querySelector("tr[data-target-field]") : null;
+    if (row && typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
+  }
   return { refresh };
 }

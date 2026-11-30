@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -29,6 +29,13 @@
  * the contribute flow that is live (the current form, or "Share Your Idea" once switched over) with the sector (and the field) filled
  * in. A per-field off switch on the settings page is the only way to hide a field's button.
  *
+ * EVERY "CONTRIBUTE" BUTTON GOES THROUGH THE APP (1.8.0): the sector header button, the field buttons, the current form's own
+ * "Contribute to this sector" button and the "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin,
+ * through its rv_contribute_button_url filter; that file is not changed) link to the app's /contribute address with the form they
+ * open (?form=) and their sector and field. The app reads the visitor's sign-in on the server: administrators land on Admin >
+ * Sector Forms (that sector and field), moderators on Moderation (that sector), members on the same form as before, and signed-out
+ * visitors sign in first and are then routed the same way. Without the app address the buttons keep pointing at the form.
+ *
  * FIELDS ADDED BY OTHER PLUGINS (1.6.0, plugin-fields.php): another plugin registers its fields per sector with
  * rv_contribution_register_fields() (or the rv_contribution_plugin_fields filter); this plugin sends the list to the RoboValley app,
  * signed with RV_CONTRIBUTION_SYNC_SECRET (wp-config.php), and the portal's Plugins page shows them. Deactivating that plugin hides its
@@ -44,7 +51,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.7.0';
+const RV_CONTRIB_VERSION = '1.8.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: 1.6.0, plugin fields)
@@ -150,6 +157,31 @@ function rv_contrib_app_url() {
 	$u = rtrim( trim( $u ), '/' );
 	return preg_match( '#^https?://[A-Za-z0-9.\-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~\-/]*)?$#', $u ) ? $u : '';
 }
+
+/**
+ * A "contribute" button's address (1.8.0): the app's /contribute with the form the button opens (?form=) and the button's context
+ * (?sector=, ...), so the app routes by role on the server: administrators to Sector Forms, moderators to Moderation, members to
+ * $form exactly as before. Without the app address: $form itself, with the same context. Values are encoded here.
+ */
+function rv_contrib_route_url( $form, $args = array() ) {
+	$args = array_map( 'rawurlencode', array_filter( array_map( 'strval', (array) $args ), 'strlen' ) );
+	$app  = rv_contrib_app_url();
+	if ( '' === $app ) {
+		return add_query_arg( $args, (string) $form );
+	}
+	return add_query_arg( array_merge( array( 'form' => rawurlencode( (string) $form ) ), $args ), $app . '/contribute' );
+}
+
+/* The "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin) goes through the app too (1.8.0): its own
+   address stays the form members open, and on a Robots by Sector page the button carries that sector. */
+add_filter(
+	'rv_contribute_button_url',
+	function ( $url ) {
+		$sector = function_exists( 'rv_contrib_fields_page_slug' ) ? rv_contrib_fields_page_slug() : '';
+		return rv_contrib_route_url( (string) $url, '' !== $sector ? array( 'sector' => $sector ) : array() );
+	},
+	20
+);
 
 /** The ONE switch-over setting. Off unless an administrator turned it on. */
 function rv_contrib_switched() {
@@ -372,25 +404,24 @@ add_action(
 	1
 );
 
-/* Switched over: the "Contribute to this sector" button (printed by the current Contribute plugin into the page content at priority
-   1000) points straight at the new form, keeping its sector. Only that button's address changes. */
+/* The "Contribute to this sector" button the current Contribute form prints into the page content (priority 1000; seen where the
+   page has no header button, e.g. without JavaScript) goes through the app like every other button (1.8.0): with the contribute
+   flow that is live ("Share Your Idea" once switched over, otherwise the current form) and its sector. Only that button's address
+   changes. */
 add_filter(
 	'the_content',
 	function ( $content ) {
-		if ( ! rv_contrib_switched() || false === strpos( (string) $content, 'rv-c2-sector-btn' ) ) {
+		if ( false === strpos( (string) $content, 'rv-c2-sector-btn' ) || ! function_exists( 'rv_contrib_fields_form_url' ) ) {
 			return $content;
 		}
-		$form = rv_contrib_form_url();
-		if ( '' === $form ) {
-			return $content;
-		}
+		$form = rv_contrib_fields_form_url();
 		return preg_replace_callback(
 			'#(<a class="rv-c2-sector-btn" href=")([^"]*)(")#',
 			function ( $m ) use ( $form ) {
 				$query = (string) wp_parse_url( html_entity_decode( $m[2] ), PHP_URL_QUERY );
 				parse_str( $query, $args );
 				$sector = isset( $args['sector'] ) ? rv_contrib_sector_arg( $args['sector'] ) : '';
-				return $m[1] . esc_url( '' !== $sector ? add_query_arg( 'sector', $sector, $form ) : $form ) . $m[3];
+				return $m[1] . esc_url( rv_contrib_route_url( $form, '' !== $sector ? array( 'sector' => $sector ) : array() ) ) . $m[3];
 			},
 			$content
 		);

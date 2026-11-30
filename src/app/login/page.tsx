@@ -31,6 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Searc
   const returnTo = resolveReturnTo(typeof rawReturnTo === "string" ? rawReturnTo : undefined);
   const user = await getCurrentUser();
   if (user) {
+    if (returnTo && /^\/contribute(\?|$)/.test(returnTo)) redirect(returnTo); // a contribute button: /contribute routes by role
     const landing = await reviewerLanding(pool as never, Number(user.id), user.role); // a signed-in reviewer (not an administrator): the Admin Portal
     if (landing) redirect(landing);
     const to = returnTo ?? destinationFor(user.role);
