@@ -131,6 +131,24 @@
 	}
 
 	/* ---------- sectors (from the app) ---------- */
+	/* 0.1.15: a list that could not be loaded says WHY, so the message alone shows the cause (before, every failure gave the same
+	   sentence). The app answers 503 NOT_SET_UP when its database lacks the sector tables (the database updates must be applied;
+	   reloading cannot help) and 429 when too many requests came from this network (it says for how long); anything else is shown
+	   with its error code and HTTP status. No answer at all (status 0) means the connection failed or the browser blocked the answer. */
+	function sectorsProblem( r ) {
+		var code = r.body && /^[A-Z][A-Z_]{1,39}$/.test( String( r.body.error ) ) ? String( r.body.error ) : '', wait;
+		if ( r.status === 0 ) {
+			return 'Sectors could not be loaded: RoboValley did not answer (the connection failed or the answer was blocked). Please check your connection and reload the page.';
+		}
+		if ( r.status === 429 ) {
+			wait = Math.max( 1, Math.min( 3600, Math.round( Number( r.body.retryAfter ) ) || 60 ) );
+			return 'Sectors could not be loaded: too many requests from your network right now. Please reload the page in ' + wait + ( 1 === wait ? ' second.' : ' seconds.' );
+		}
+		if ( r.status === 503 && 'NOT_SET_UP' === code ) {
+			return 'Sectors could not be loaded: RoboValley\'s database is missing an update (NOT_SET_UP). Reloading will not help; please tell the RoboValley team.';
+		}
+		return 'Sectors could not be loaded: RoboValley answered with an error (' + ( code ? code + ', ' : '' ) + 'HTTP ' + r.status + '). Please reload the page; if it keeps happening, please tell the RoboValley team.';
+	}
 	function loadSectors() {
 		if ( sectorBox.getAttribute( 'data-loaded' ) ) {
 			return;
@@ -138,8 +156,8 @@
 		call( 'GET', '/api/contributions/sectors' ).then( function ( r ) {
 			var list = r.ok && Array.isArray( r.body.sectors ) ? r.body.sectors : [];
 			sectorBox.textContent = '';
-			if ( ! list.length ) { // an answer with no sectors is not the same as no answer
-				sectorStatus.textContent = r.ok ? 'No sectors are set up yet. Please try again later.' : 'Sectors could not be loaded. Please reload the page.';
+			if ( ! list.length ) { // an answer with no sectors is not the same as no answer; a failed answer says why (0.1.15)
+				sectorStatus.textContent = r.ok ? 'No sectors are set up yet. Please try again later.' : sectorsProblem( r );
 				sectorStatus.hidden = false;
 				sectorToggle.disabled = true;
 				return;
