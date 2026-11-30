@@ -15,6 +15,9 @@
 // overflow: clip.
 
 export const LABEL = "Contribute to this sector";
+/** The two sections of the website that have sector pages (opts.group), as the contribution's "where on the site" names them. */
+export const SECTION_NAME = { robots: "Robots by Sector", directory: "RoboValley Directory" };
+export const sectionName = (group) => SECTION_NAME[group] || SECTION_NAME.robots;
 export const WRAP = "rv-contribute-field";
 export const BTN = "rv-contribute-btn--field"; // the link has the classes "rv-contribute-btn rv-contribute-btn--field"
 export const AUTO_SELECTORS = [".rv-rt", ".elementor-top-section", ".e-con.e-parent", ".wp-block-group", ".wp-block-cover", "section"];
@@ -76,7 +79,8 @@ export function hrefFor(opts, id, label, el, loc = (typeof location !== "undefin
   const sector = sectorOf(el, opts);
   if (sector) u.searchParams.set("sector", sector);
   u.searchParams.set("field", id);
-  u.searchParams.set("resource_path", ["Robots by Sector", (sector === opts.sector && opts.sectorName) || sector, label].filter(Boolean).join(" › "));
+  if (opts.source === "directory") u.searchParams.set("source", "directory"); // a RoboValley Directory page
+  u.searchParams.set("resource_path", [sectionName(opts.group), (sector === opts.sector && opts.sectorName) || sector, label].filter(Boolean).join(" › "));
   if (loc && /^https?:/.test(loc.href)) u.searchParams.set("resource_url", loc.origin + loc.pathname + (el.id ? `#${el.id}` : ""));
   const back = opts.returnTo || (loc && /^https?:/.test(loc.href) ? loc.href : "");
   if (back) u.searchParams.set("return_to", back); // the contribute flow offers the way back to this page

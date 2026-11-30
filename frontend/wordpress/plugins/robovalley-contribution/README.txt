@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.8.0
+RoboValley Contribution - WordPress plugin, version 1.9.0
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -12,8 +12,7 @@ the same wp-config.php settings (RV_CONTRIBUTION_V2, RV_CONTRIBUTION_APP_URL, RV
 RV_CONTRIBUTION_SECTOR_PARENT), until the switch-over below is turned on. It stores nothing in the database, so nothing is migrated.
 
 NEEDS
-  * The RoboValley app with database migrations 027 and 028 applied (before 027 the pages say they are not available yet). For the
-    fields other plugins add (1.6.0): migrations 030 and 031, and the same shared secret in both places (see below).
+  * The RoboValley app with database migrations 027 and 028 applied (before 027 the pages say they are not available yet).
   * The app address the current Contribute form already uses: RV_CONTRIBUTION_APP_URL in wp-config.php (or the
     robovalley_api_base option of the RoboValley Landing plugin). Nothing new to set.
   * WordPress 6.4 or newer, PHP 7.4 or newer.
@@ -27,18 +26,34 @@ WHAT IT DOES ON ACTIVATION (and whenever its version changes)
   * Its stylesheet and script load only on pages that hold its shortcodes, with ?ver=<plugin version>.
   * Its pages are never cached (DONOTCACHEPAGE and no-cache headers), so LiteSpeed and other caches always serve them fresh.
 
-"CONTRIBUTE TO THIS SECTOR" ON EVERY SECTOR PAGE AND EVERY FIELD (on as soon as the plugin is active)
-  Every Robots by Sector page (every child page of the "Robots by Sector" page, also ones published later) shows
-  "+ Contribute to this sector" next to its title, sticky in the top-right while the page scrolls (below the title at full width on
-  phones), and every field (section) of the page shows a sticky "Contribute to this sector" button (full width at the bottom of the
-  field on phones). For every visitor and every role. They open the contribute flow that is live (the current form; "Share Your Idea"
-  once switched over) with the sector (and the field) filled in, and the visitor can come back to the page afterwards.
+"CONTRIBUTE TO THIS SECTOR" ON EVERY SECTOR HEADING AND EVERY FIELD (on as soon as the plugin is active)
+  Every sector heading shows "+ Contribute to this sector" (1.9.0), in BOTH sections: Robots by Sector and the RoboValley Directory.
+    * Sector pages: a page the RV Sector Bar links a sector to (its tab decides the section), or any child page of a section's page
+      (RV_CONTRIBUTION_SECTOR_PARENT, default robots-by-sector; RV_CONTRIBUTION_DIRECTORY_PARENT, default robovalley-directory). The
+      page title gets the button.
+    * Pages that list sectors: a section's page itself. Every sector's heading on it gets its own button: a heading that reads the
+      sector's name, links to the sector's page, or is marked with the class rv-sector-heading or data-rv-sector-heading="<slug>"
+      (more selectors: the rv_contrib_heading_selectors filter).
+    * Sectors published later are covered at once (decided on the server for each page; nothing to configure).
+  THE heading row (one component, .rv-contribute-btn): the heading and its grey description on the left, the outlined button (white,
+  green border, green bold text, a "+" icon, 8px corners, light green on hover) on the right, vertically centred; long names wrap;
+  on phones the button goes below the description at full width. Every field (section) of a sector page also shows a sticky
+  "Contribute to this sector" button (full width at the bottom of the field on phones). For every visitor and every role. The
+  buttons go through the app's /contribute address, which routes by role: administrators to Admin > Moderation (that sector and
+  field), moderators to Moderation (their sectors), members to the contribute flow that is live (the current form; "Share Your
+  Idea" once switched over) with the sector (and the field, and source=directory from the Directory) filled in, signed-out visitors
+  to sign in first; the visitor can come back to the page afterwards.
   WHERE IT LIVES (do not remove): sector-buttons.php (the_content at PHP_INT_MAX - 10, the script and stylesheet, a fallback that
   prints them if another plugin dequeued them) and assets/js/rv-sector.js + assets/css/rv-sector.css (generated from public/cw in the
-  app's repository). The script puts the buttons back after any change to the page, so new fields get theirs automatically.
+  app's repository). The script puts the buttons back after any change to the page (a MutationObserver), so new sectors and fields
+  get theirs automatically.
   A FIELD is: an element with data-rv-field="<id>" (the way for other plugins), a top-level section of the page content (Elementor
   sections and containers, Gutenberg groups, <section>, .rv-rt blocks), or a selector added with the rv_contrib_field_selectors filter.
-  Other pages can be made sector pages with the rv_contrib_sector_slug filter.
+  Other pages can be made sector pages with the rv_contrib_sector_slug filter (rv_contrib_sector_group: their section), and the
+  sectors a list page shows can be changed with rv_contrib_sector_list.
+  THE SECTOR BAR (RV Sector Bar plugin): its "+ Contribution" button (the rv-contribute-button must-use plugin) and, since 1.9.0, its
+  "+ Suggest a field" in each tab go through the app's /contribute too (a Suggestion, with the page's sector, and source=directory in
+  the RoboValley Directory tab). "+ Add new field" (the bar's own editor, for WordPress administrators) is not changed.
   The ONLY way to hide a field's button: Settings > Contribution workflow > "Fields without the button" (one field id per line,
   optionally <sector>/<field id>). The header button cannot be turned off. The current form's own header button (when it is on) is
   replaced by this one on these pages.
@@ -54,29 +69,11 @@ THE SWITCH-OVER (one setting, OFF by default)
   Deactivating this plugin is a full undo as well (its pages go back to private).
   Purge the site cache after changing the setting.
 
-FIELDS ADDED BY OTHER PLUGINS (1.6.0, plugin-fields.php)
-  Another plugin adds fields to a sector like this (the whole API):
-    add_action( 'rv_contribution_register_plugins', function () {
-        if ( ! function_exists( 'rv_contribution_register_fields' ) ) { return; }
-        rv_contribution_register_fields( 'classroom-kit', array(
-            'name' => 'Classroom Kit', 'version' => '1.0.0', 'description' => 'Adds robot kit fields.', 'file' => __FILE__,
-            'fields' => array( array( 'sector' => 'education', 'slug' => 'kit-finder', 'name' => 'Kit finder', 'description' => '...' ) ),
-        ) );
-    } );
-  (or the filter rv_contribution_plugin_fields: key => the same array). The key: lower-case letters, digits, - and _, never changed.
-  This plugin sends the whole list to the RoboValley app whenever it changes (checked on admin page loads, one request of 5 seconds
-  at most), signed with RV_CONTRIBUTION_SYNC_SECRET in wp-config.php (at least 32 characters; the app has the same value as
-  RV_PLUGIN_SYNC_SECRET). The secret is never stored in the database or shown. Settings > Contribution workflow lists the registered
-  plugins, the last sync, and "Sync now".
-  In the portal (Admin > Plugins and Sector Forms, "Added by plugin"):
-    active plugin    its missing fields are created; a link code or name an admin's field already has is skipped and logged
-    deactivated      its fields are hidden from members; contributions keep their fields (Moderators and Admins still see them)
-    activated again  they come back
-    deleted          its fields are archived (never deleted); installed again, they come back
-    a new version    may add fields; existing fields are never deleted or overwritten
-  An administrator can also switch a plugin off (or uninstall it) on the Plugins page. That choice is the administrator's: nothing the
-  website sends switches it back on (an activated or reinstalled plugin then keeps its fields off until an administrator switches it
-  on). A plugin can never publish, approve, reject or edit a contribution, change a role or skip moderation.
+FIELDS ADDED BY OTHER PLUGINS
+  A section another plugin adds to a sector page is a field like any other: it gets its button (data-rv-field="<id>" makes sure).
+  1.6.0-1.8.0 also sent other plugins' fields and their state to the app's admin Plugins page; 1.9.0 removed that page and that
+  reporting (the app turned those fields into normal fields). rv_contribution_register_fields() still exists and does nothing, so a
+  plugin that calls it keeps working.
 
 SETTINGS VERSION
   The settings this plugin keeps are versioned (option rvd_db_version, 2 since 1.6.0). They are brought up to date on activation and,
@@ -93,11 +90,21 @@ INSTALL OR UPDATE
   both plugins ("Replace current with uploaded") and activate RoboValley Contribution (v2) again.
 
 UNINSTALL
-  Keeps everything by default: the ideas, the fields (also the ones other plugins registered) and every contribution live in the app
-  and are never touched from WordPress. Only when RV_CONTRIB_UNINSTALL_DELETE is defined as true in wp-config.php are this plugin's own
+  Keeps everything by default: the ideas, the fields and every contribution live in the app and are never touched from WordPress. Only when RV_CONTRIB_UNINSTALL_DELETE is defined as true in wp-config.php are this plugin's own
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.9.0  "+ Contribute to this sector" on EVERY sector heading, in Robots by Sector AND the RoboValley Directory: each sector page's
+         title and each sector's heading on the pages that list sectors (current and future sectors), as one heading row (heading
+         and grey description left, the outlined button right, vertically centred; full width below on phones). Directory pages
+         send source=directory. The sector bar's "+ Suggest a field" goes through the app like every contribute button. Every
+         button goes to the app's /contribute, which now sends administrators to Admin > Moderation (that sector and field, or every
+         sector) and moderators to Moderation (their sectors). Administrators and moderators never see the member's Contribute
+         form: the page heading and the form stay hidden until the form knows who is signed in, and a reviewer is sent on to
+         Moderation (the whole page, also when the form is embedded); after 3 seconds a short note with "Go to Moderation" is the
+         fallback. The built-in Contribute form is 0.1.17. Removed: the plugin field reporting (plugin-fields.php, the settings
+         section, the signed sync) together with the app's admin Plugins page; rv_contribution_register_fields() stays as a no-op.
+         The stored settings stay version 2 (nothing is added or removed). Purge the site cache after updating.
   1.8.0  Every "contribute" button goes through the app: the sector header button, the field buttons, the current form's own
          "Contribute to this sector" button and the sector bar's "+ Contribution" button (rv-contribute-button must-use plugin,
          through its rv_contribute_button_url filter; that file is unchanged) link to the app's /contribute address with the form
@@ -115,10 +122,9 @@ CHANGELOG
   1.6.1  (Built for review only, never released.) Share Your Idea: a link that names a sector which is not open any more (archived or switched off in Admin > Sectors) or was
          never a sector says so under the Sector question ("...is not open for contributions right now, so it is not chosen"),
          instead of an unexplained "Not sure". Nothing else changed; the stored settings stay version 2 (no upgrade step).
-  1.6.0  Fields added by other plugins: rv_contribution_register_fields() and the rv_contribution_plugin_fields filter; the list is sent
-         to the RoboValley app (signed with RV_CONTRIBUTION_SYNC_SECRET) whenever it changes, and deleted plugins are reported, so the
-         portal's Plugins page shows them and their fields are hidden while a plugin is deactivated and archived when it is deleted
-         (an administrator's own switch on the Plugins page always wins). Settings: the registered plugins, the last sync, "Sync now". The stored settings are versioned (rvd_db_version) and upgraded
+  1.6.0  Fields added by other plugins: a registration function and filter; the list was sent to the RoboValley app (signed with a
+         shared secret) whenever it changed, for the portal's plugins page, which hid a deactivated plugin's fields and archived a
+         deleted one's (removed again in 1.9.0). Settings: the registered plugins, the last sync, "Sync now". The stored settings are versioned (rvd_db_version) and upgraded
          on activation and on plugins_loaded. Community Ideas: the sectors as cards (the portal's sector grid) to filter the ideas.
          Needs app migrations 030 and 031 for the plugin fields; everything else works as in 1.5.0.
   1.5.0  "+ Contribute to this sector" in the header of every Robots by Sector page and a sticky button on every field (existing ones,

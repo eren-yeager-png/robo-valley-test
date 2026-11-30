@@ -4,7 +4,7 @@ import { preflight, withCors } from "../../../../lib/cors";
 import { json } from "../../../../lib/http";
 import { pool } from "../../../../lib/db";
 import { stageDataset, writeAudit } from "../../../../lib/serviceDatasets";
-import { categoryName, parseCategory } from "../../../../lib/serviceCategories";
+import { findCategory } from "../../../../lib/serviceCategories";
 import { MAX_FILE_BYTES, parseUpload, safeFilename, UPLOAD_MULTIPART_OVERHEAD, uploadTooLargeMessage, UploadError } from "../../../../lib/spreadsheet/parse";
 import { readBodyLimited } from "../../../../lib/uploadBody";
 
@@ -43,9 +43,11 @@ export async function POST(req: Request) {
     const file = form.get("file");
     if (!(file instanceof File)) return reply({ success: false, error: "BAD_REQUEST", message: "Choose a file to upload." }, 400);
     filename = file.name;
-    // The category comes from the fixed list only; a missing or unknown one is refused before the file is even parsed.
-    const category = parseCategory(form.get("category"));
-    if (!category) return reply({ success: false, error: "VALIDATION_FAILED", message: "Choose which category this file belongs to." }, 400);
+    // The category must be one of the active categories (service_categories, so one an administrator just added works too), given by
+    // its exact slug; a missing or unknown one is refused before the file is even parsed.
+    const cat = await findCategory(pool, form.get("category"));
+    if (!cat) return reply({ success: false, error: "VALIDATION_FAILED", message: "Choose which category this file belongs to." }, 400);
+    const category = cat.slug;
 
     const bytes = Buffer.from(await file.arrayBuffer());
     // The very same file as the data that is already live for this category (and that already went through duplicate handling):
@@ -58,13 +60,13 @@ export async function POST(req: Request) {
     if (same.rows[0]) {
       await writeAudit(pool, { userId: admin.id, action: "upload", result: "success", datasetId: String(same.rows[0].id), filename: safeFilename(file.name), detail: `${category}: identical to the live data, no changes` });
       return reply({
-        success: true, unchanged: true, datasetId: String(same.rows[0].id), category: { slug: category, name: categoryName(category) }, filename: safeFilename(file.name),
+        success: true, unchanged: true, datasetId: String(same.rows[0].id), category: { slug: category, name: cat.name }, filename: safeFilename(file.name),
         message: "This file is identical to the data that is already live for this category. No changes were made.",
       }, 200);
     }
 
     const parsed = await parseUpload({ filename: file.name, mime: file.type, buffer: bytes });
-    const staged = await stageDataset(pool, admin.id, parsed, category);
+    const staged = await stageDataset(pool, admin.id, parsed, cat);
     const d = parsed.dedupe;
     await writeAudit(pool, {
       userId: admin.id, action: "upload", result: "success", datasetId: staged.id, filename: parsed.filename,
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
       success: true,
       unchanged: false,
       datasetId: staged.id,
-      category: { slug: category, name: categoryName(category) },
+      category: { slug: category, name: cat.name },
       filename: parsed.filename,
       rowCount: staged.rowCount,
       invalidRowCount: staged.invalidRowCount,

@@ -69,6 +69,6 @@ describe("the dialogs' styles on every page that can open one", () => {
         expect(loadsDialogStyles(page), `${page} mounts ${SRC[m[1]]}, which shows notices, but does not load src/app/_cw/cw-portal.css`).toBe(true);
       }
     }
-    expect(checked).toEqual(expect.arrayContaining(["src/app/admin/dashboard/page.tsx", "src/app/admin/audit-log/page.tsx", "src/app/admin/plugins/page.tsx"]));
+    expect(checked).toEqual(expect.arrayContaining(["src/app/admin/dashboard/page.tsx", "src/app/admin/audit-log/page.tsx"]));
   });
 });

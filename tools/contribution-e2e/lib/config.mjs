@@ -44,13 +44,12 @@ export function secrets() {
     const missing = Object.keys(USERS).filter((k) => !s.users[k]); // a person added to USERS after the secrets were made
     let changed = missing.length > 0;
     for (const k of missing) s.users[k] = randomBytes(18).toString("hex");
-    if (!s.pluginSync) { s.pluginSync = randomBytes(32).toString("hex"); changed = true; } // the plugin sync's shared secret (Phase C)
     if (changed) writeFileSync(file(), JSON.stringify(s), { mode: 0o600 });
     return s;
   }
   mkdirSync(STATE, { recursive: true });
   const r = (n = 18) => randomBytes(n).toString("hex");
-  const s = { db: r(), session: r(32), wpdb: r(12), wpadmin: r(12), pluginSync: r(32), users: Object.fromEntries(Object.keys(USERS).map((k) => [k, r()])) };
+  const s = { db: r(), session: r(32), wpdb: r(12), wpadmin: r(12), users: Object.fromEntries(Object.keys(USERS).map((k) => [k, r()])) };
   writeFileSync(file(), JSON.stringify(s), { mode: 0o600 });
   return s;
 }
@@ -67,7 +66,6 @@ export const appEnv = () => ({
   ...baseEnv(), DATABASE_URL: databaseUrl(), SESSION_SECRET: secrets().session, SITE_URL: `${WP}/`, ALLOWED_ORIGINS: WP,
   OTP_PROVIDER: "mock", NEXT_TELEMETRY_DISABLED: "1",
   CW_PORTAL_FORM: "on", // the contributor's short form in the Member portal (portal.mjs); off by default in the real app
-  RV_PLUGIN_SYNC_SECRET: secrets().pluginSync, // the WordPress plugin's signed sync (Phase C); the throw-away site has the same value
 });
 /** Refuses anything that is not this computer (the tools never talk to another host). */
 export function assertLocal(url) {

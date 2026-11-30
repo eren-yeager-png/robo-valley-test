@@ -52,7 +52,6 @@ export const DEMO_SUGGESTIONS = [
   { sector: "manufacturing", id: "inspection-cameras", title: "Inspection cameras", by: "Imran K.", html: "<p>Cameras with simple AI that spot faulty parts on a production line.</p>", at: -3 },
   { sector: "healthcare", id: "rehabilitation-robots", title: "Rehabilitation robots", by: "Asha M.", html: "<p>Robots that guide patients through physiotherapy exercises.</p>", at: -5 },
 ];
-export const DEMO_PLUGINS = { "local-dealers": "Acme Dealer Directory" };
 
 const nav = (items, active) => `<ul>${items.map(([k, label]) => `<li><a href="#${esc(k)}" data-page="${esc(k)}" class="${k === active ? "active" : ""}"${k === active ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`).join("")}</ul>`;
 /** One sidebar item per page, no duplicates within a role. */
@@ -60,7 +59,7 @@ export const NAV = {
   website: [["sector", "Robots by Sector"], ["ideas", "Community Ideas"], ["form", "Share Your Idea"], ["mine", "My Contributions"]],
   contributor: [["home", "Dashboard"], ["sectors", "Sectors"], ["mine", "My Contributions"]],
   moderator: [["moderation", "Moderation"], ["mine", "My Contributions"]],
-  admin: [["overview", "Overview"], ["requests", "Publish Requests"], ["sector-forms", "Sector Forms"], ["sectors-admin", "Sectors"], ["plugins", "Plugins"], ["users", "Users & Roles"], ["ideas", "Community Ideas"], ["audit", "Audit Log"]],
+  admin: [["overview", "Overview"], ["requests", "Publish Requests"], ["sector-forms", "Sector Forms"], ["sectors-admin", "Sectors"], ["users", "Users & Roles"], ["ideas", "Community Ideas"], ["audit", "Audit Log"]],
 };
 export const memberNav = (role) => [["home", "Home"], ...role.sections, ["sectors", "Sectors"], ["mine", "My Contributions"], ["form", "Share Your Idea"], ["notifications", "Notifications"], ["profile", "Profile & settings"]];
 
@@ -86,7 +85,7 @@ export function mountPortals(el, ctx) {
     const st = portalMineStatus("workflow", it.status);
     return { ...x, status: st.key, statusLabel: st.label };
   }) }));
-  const data = createDemoPortal(ctx.mock, { formItems: DEMO_FORM_ITEMS, suggestions: DEMO_SUGGESTIONS, plugins: DEMO_PLUGINS, users: DEMO_USERS });
+  const data = createDemoPortal(ctx.mock, { formItems: DEMO_FORM_ITEMS, suggestions: DEMO_SUGGESTIONS, users: DEMO_USERS });
   ctx.mock.formItems = data.forms; // "My Contributions" reads the same current-form items the reviewers change
   const formUrl = "#form";
   el.innerHTML = `<div class="rvd-roles" role="tablist" aria-label="Role">${ROLES.map((r) => `<button type="button" class="rvd-role" role="tab" data-role="${r.key}" aria-selected="false">${esc(r.label)}</button>`).join("")}</div><div class="rvd-portal-host" data-host></div>`;
@@ -212,7 +211,6 @@ export function mountPortals(el, ctx) {
     if (page === "sectors-admin") return adm((m) => S.sectorsAdmin.mount(m, { adapter: as, sector: st.sector.sectorsAdmin || "", onSector: remember("sectorsAdmin"), moderationPath: "#moderation", sectorFormsPath: "#sector-forms" }));
     if (page === "overview") return adm((m) => S.overview.mount(m, { adapter: as, onSector: (slug) => { st.sector.requests = slug; show("admin", "requests"); } }));
     if (page === "audit") return adm((m) => S.audit.mount(m, { adapter: as }));
-    if (page === "plugins") return adm((m) => S.plugins.mount(m, { adapter: as, sectorFormsPath: "#sector-forms" }));
     if (page === "users") {
       return adm((m) => {
         m.classList.add("rv-pp");

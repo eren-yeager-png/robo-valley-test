@@ -8,7 +8,7 @@
 
 import { MAX_REPORT_ENTRIES } from "./spreadsheet/dedupe";
 import type { ParsedFile } from "./spreadsheet/parse";
-import { CATEGORIES, categoryName, DEFAULT_CATEGORY, parseCategory, type CategorySlug } from "./serviceCategories";
+import { isCategorySlug, loadCategories, type ServiceCategory } from "./serviceCategories";
 
 // pg row objects are untyped; they are only read by column name below.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,8 +62,12 @@ export function buildReport(file: ParsedFile, databaseSkipped: number) {
   };
 }
 
-/** Writes the parsed file as a new 'staged' version. Nothing becomes searchable here. */
-export async function stageDataset(pool: Pool, adminId: string, file: ParsedFile, category: CategorySlug = DEFAULT_CATEGORY): Promise<StagedDataset> {
+/**
+ * Writes the parsed file as a new 'staged' version of `category` (found with findCategory). Nothing becomes searchable here.
+ * The dataset stores the category's slug and, when the category is a row of service_categories (migration 032), its id as well
+ * (category_id; 032's trigger keeps the two equal). On a database without 032 (id null) only the slug is written, as before.
+ */
+export async function stageDataset(pool: Pool, adminId: string, file: ParsedFile, category: Pick<ServiceCategory, "slug" | "id">): Promise<StagedDataset> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -71,12 +75,13 @@ export async function stageDataset(pool: Pool, adminId: string, file: ParsedFile
     const old = await client.query("UPDATE service_datasets SET status = 'discarded' WHERE status = 'staged' AND uploaded_by = $1 RETURNING id", [adminId]);
     if (old.rows.length) await client.query("DELETE FROM service_dataset_rows WHERE dataset_id = ANY($1::bigint[])", [old.rows.map((r) => r.id)]);
 
+    const withId = category.id !== null;
     const ds = await client.query(
       `INSERT INTO service_datasets (uploaded_by, original_filename, file_sha256, row_count, invalid_row_count, columns, status, category,
-                                     dedupe_version, rows_read, duplicate_row_count, filled_row_count, possible_duplicate_count)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'staged', $7, $8, $9, $10, $11, $12) RETURNING id`,
-      [adminId, file.filename, file.sha256, file.rows.length, file.invalidRowCount, JSON.stringify(file.headers), category,
-       DEDUPE_VERSION, file.rowsRead, file.dedupe.duplicatesSkipped, file.dedupe.rowsFilled, file.dedupe.possibleDuplicates]
+                                     dedupe_version, rows_read, duplicate_row_count, filled_row_count, possible_duplicate_count${withId ? ", category_id" : ""})
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'staged', $7, $8, $9, $10, $11, $12${withId ? ", $13" : ""}) RETURNING id`,
+      [adminId, file.filename, file.sha256, file.rows.length, file.invalidRowCount, JSON.stringify(file.headers), category.slug,
+       DEDUPE_VERSION, file.rowsRead, file.dedupe.duplicatesSkipped, file.dedupe.rowsFilled, file.dedupe.possibleDuplicates, ...(withId ? [category.id] : [])]
     );
     const datasetId = String(ds.rows[0].id);
     let inserted = 0;
@@ -113,7 +118,7 @@ export async function stageDataset(pool: Pool, adminId: string, file: ParsedFile
   }
 }
 
-export type ActivatedDataset = { id: string; rowCount: number; filename: string; category: CategorySlug };
+export type ActivatedDataset = { id: string; rowCount: number; filename: string; category: string };
 
 /** Atomic switch of the live dataset. Throws DatasetError (404/409) for anything that is not a fresh, complete staged version. */
 export async function confirmDataset(pool: Pool, datasetId: string): Promise<ActivatedDataset> {
@@ -161,7 +166,9 @@ const INDIA = { latMin: 6, latMax: 38, lngMin: 67, lngMax: 98 };
 
 /** "Schools near a pin code": `pincode` and/or an explicit centre (`lat`/`lng`, used when the pin code has no stored position). */
 export type NearParams = { pincode: string | null; lat: number | null; lng: number | null; radiusKm: number };
-export type SearchParams = { terms: string[]; locationTerms: string[]; page: number; pageSize: number; category: CategorySlug | null; near?: NearParams };
+/** `category` is a well-formed slug; whether it is one of the categories is decided by searchServices (from service_categories). */
+export type SearchParams = { terms: string[]; locationTerms: string[]; page: number; pageSize: number; category: string | null; near?: NearParams };
+export const UNKNOWN_CATEGORY_MESSAGE = "category is not one of the available categories.";
 
 function termsOf(raw: string | null): { terms: string[] } | { error: string } {
   const s = (raw ?? "").normalize("NFC").replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim();
@@ -186,9 +193,10 @@ export function parseSearchParams(sp: URLSearchParams): { value: SearchParams } 
   const pageSize = intOf("pageSize", DEFAULT_PAGE_SIZE);
   if (!Number.isInteger(page) || page < 1 || page > 100000) return { error: "page must be a whole number of 1 or more." };
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) return { error: `pageSize must be between 1 and ${MAX_PAGE_SIZE}.` };
+  // Only the shape here (no database): a slug that is not a category is refused by searchServices with the same message.
   const catRaw = sp.get("category");
-  const category = catRaw === null || catRaw === "" ? null : parseCategory(catRaw);
-  if (catRaw !== null && catRaw !== "" && !category) return { error: "category is not one of the available categories." };
+  const category = catRaw === null || catRaw === "" ? null : isCategorySlug(catRaw) ? catRaw : undefined;
+  if (category === undefined) return { error: UNKNOWN_CATEGORY_MESSAGE };
   const near = parseNear(sp);
   if (near && "error" in near) return { error: near.error };
   const nearValue = near && "value" in near ? near.value : undefined;
@@ -235,21 +243,30 @@ export type SearchResult = {
   near?: { center: { lat: number; lng: number } | null; pincodeKnown: boolean; radiusKm: number; limit: number };
 };
 
-export type CategoryInfo = { slug: string; name: string; aliases: readonly string[]; active: boolean; count: number; uploadedAt: string | null; isDemo: boolean };
+export type CategoryInfo = { slug: string; name: string; aliases: string[]; active: boolean; count: number; uploadedAt: string | null; isDemo: boolean };
 
-/** All six categories in their fixed order, each with whether it has live data, how many UNIQUE schools it has and whether it is demo data. */
+/**
+ * Every active category (service_categories) in the public order (sort_order, then name: the six built-in ones in their old order,
+ * then the ones an administrator added), each with whether it has live data, how many UNIQUE schools it has and whether it is demo data.
+ */
 export async function listCategories(db: Queryable): Promise<CategoryInfo[]> {
+  const cats = await loadCategories(db, { activeOnly: true });
   const r = await db.query("SELECT category, row_count, uploaded_at, is_demo FROM service_datasets WHERE status = 'active'");
   const live = new Map<string, { n: number; at: string; isDemo: boolean }>(r.rows.map((x) => [x.category, { n: x.row_count, at: new Date(x.uploaded_at).toISOString(), isDemo: x.is_demo === true }]));
-  return CATEGORIES.map((c) => ({ slug: c.slug, name: c.name, aliases: c.aliases, active: live.has(c.slug), count: live.get(c.slug)?.n ?? 0, uploadedAt: live.get(c.slug)?.at ?? null, isDemo: live.get(c.slug)?.isDemo ?? false }));
+  return cats.map((c) => ({ slug: c.slug, name: c.name, aliases: c.aliases, active: live.has(c.slug), count: live.get(c.slug)?.n ?? 0, uploadedAt: live.get(c.slug)?.at ?? null, isDemo: live.get(c.slug)?.isDemo ?? false }));
 }
 
+/** Throws DatasetError 400 (UNKNOWN_CATEGORY) when p.category is not an active category. */
 export async function searchServices(db: Queryable, p: SearchParams): Promise<SearchResult> {
+  const cats = await loadCategories(db, { activeOnly: true });
+  if (p.category && !cats.some((c) => c.slug === p.category)) throw new DatasetError("UNKNOWN_CATEGORY", UNKNOWN_CATEGORY_MESSAGE, 400);
   const active = await db.query("SELECT id, uploaded_at, row_count, category FROM service_datasets WHERE status = 'active'");
-  const rank = (slug: string) => CATEGORIES.findIndex((c) => c.slug === slug);
-  const a = p.category ? active.rows.find((x) => x.category === p.category) : [...active.rows].sort((x, y) => rank(x.category) - rank(y.category))[0];
-  const slug = p.category ?? a?.category ?? null;
-  const category = slug ? { slug: slug as string, name: categoryName(slug) ?? slug, active: !!a } : null;
+  // no category asked: the first category, in the public order, that has live data
+  const rank = (slug: string) => cats.findIndex((c) => c.slug === slug);
+  const a = p.category ? active.rows.find((x) => x.category === p.category)
+    : active.rows.filter((x) => rank(x.category) >= 0).sort((x, y) => rank(x.category) - rank(y.category))[0];
+  const slug: string | null = p.category ?? a?.category ?? null;
+  const category = slug ? { slug, name: cats.find((c) => c.slug === slug)?.name ?? slug, active: !!a } : null;
   if (!a) return { dataset: null, category, total: 0, page: p.page, pageSize: p.pageSize, results: [] };
 
   if (p.near) return { ...(await searchNear(db, a, p.near)), category };

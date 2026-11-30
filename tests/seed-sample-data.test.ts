@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { seedUser, testDb } from "./helpers";
 import { TEST_DATABASE_URL } from "./setup";
-import { assertSafeTarget, buildSampleFiles, DATASET_PLAN, ID_BASE, ID_END, reset, SAMPLE_DOMAIN, seed } from "../scripts/seed-sample-data.mjs";
-import { CATEGORIES } from "../src/lib/serviceCategories";
+import { assertSafeTarget, buildSampleFiles, ID_BASE, ID_END, reset, SAMPLE_DOMAIN, seed, VERSION_PLAN } from "../scripts/seed-sample-data.mjs";
+import { loadCategories } from "../src/lib/serviceCategories";
 import { detectAttachment, getAttachment } from "../src/lib/attachments";
 import { datasetsByCategory, loginsByDay, registrationsByDay, uploadsByDay } from "../src/lib/adminStats";
 import { listHistory } from "../src/lib/uploadHistory";
@@ -45,7 +45,7 @@ describe("loading the sample data", () => {
 
   it("adds users, datasets, files, history and login activity, and a second run adds nothing", async () => {
     const first = await load();
-    expect(first).toMatchObject({ users: 25, datasets: DATASET_PLAN.reduce((n, c) => n + c.versions.length, 0), attachments: 7, realLiveKept: [] });
+    expect(first).toMatchObject({ users: 25, datasets: VERSION_PLAN.reduce((n, v) => n + v.length, 0), attachments: 7, realLiveKept: [] });
     expect(first.events).toBeGreaterThan(400);
     const after = await snapshot();
     const second = await load();
@@ -75,10 +75,20 @@ describe("loading the sample data", () => {
   it("keeps the rule: exactly one live dataset in every category, with history and staged versions", async () => {
     await load();
     const rows = await q("select category, status, count(*)::int n from service_datasets group by 1, 2 order by 1, 2");
-    for (const c of CATEGORIES) expect(rows.find((r) => r.category === c.slug && r.status === "active")?.n, c.slug).toBe(1);
+    const cats = await loadCategories(db());
+    expect(cats).toHaveLength(6);
+    for (const c of cats) expect(rows.find((r) => r.category === c.slug && r.status === "active")?.n, c.slug).toBe(1);
     expect(rows.filter((r) => r.status === "superseded").length).toBeGreaterThanOrEqual(3);
     expect(rows.filter((r) => r.status === "staged").length).toBeGreaterThanOrEqual(1);
     for (const d of await q("select id, row_count, (select count(*)::int from service_dataset_rows r where r.dataset_id = d.id) n from service_datasets d")) expect(d.n).toBe(d.row_count);
+  });
+
+  it("reads the categories from the database: one an administrator added gets sample data too (after the six, the last history)", async () => {
+    await q("insert into service_categories (slug, name, sort_order) values ('business-tools', 'Business Tools', 70)");
+    const r = await load();
+    expect(r.datasets).toBe(VERSION_PLAN.reduce((n, v) => n + v.length, 0) + VERSION_PLAN.at(-1)!.length);
+    expect(await q(`select d.status, d.original_filename, d.category_id = c.id as linked from service_datasets d join service_categories c on c.slug = d.category
+                     where d.category = 'business-tools'`)).toEqual([{ status: "active", original_filename: "sample-business-tools-v1.xlsx", linked: true }]);
   });
 
   it("uses only allowed event types, reasons and purposes, covers all seven types and never records the future", async () => {

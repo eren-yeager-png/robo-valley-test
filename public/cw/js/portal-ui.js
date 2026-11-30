@@ -27,12 +27,11 @@ export function statusBadge(key, note = "") {
   return `<span class="rv-pp-badge rv-pp-badge--${s.tone}" data-status="${esc(key)}">${esc(s.label)}</span>${note ? `<span class="rv-pp-note">${esc(note)}</span>` : ""}`;
 }
 
-/** Where a field (robot type) comes from: Admin (grey), Suggested by member (indigo), Added by plugin (amber, plugin name in the tooltip). */
-export const FIELD_SOURCE = { admin: "Admin", member: "Suggested by member", plugin: "Added by plugin" };
-export function sourceBadge(source, pluginName = "") {
-  const k = FIELD_SOURCE[source] ? source : "admin";
-  const tip = k === "plugin" && pluginName ? ` title="${esc(`Added by the plugin ${pluginName}`)}"` : "";
-  return `<span class="rv-pp-src rv-pp-src--${k}"${tip}>${esc(FIELD_SOURCE[k])}</span>`;
+/** Where a field (robot type) comes from: Admin (grey) or Suggested by member (indigo). Anything else reads as Admin. */
+export const FIELD_SOURCE = { admin: "Admin", member: "Suggested by member" };
+export function sourceBadge(source) {
+  const k = Object.prototype.hasOwnProperty.call(FIELD_SOURCE, source) ? source : "admin";
+  return `<span class="rv-pp-src rv-pp-src--${k}">${esc(FIELD_SOURCE[k])}</span>`;
 }
 
 /** A slug: 12px monospace, muted, one line with an ellipsis; the whole value in the tooltip. */

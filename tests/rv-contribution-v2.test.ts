@@ -13,6 +13,10 @@ const SCRIPT = readFileSync(join(DIR, "assets", "rv-contribution-v2.js"), "utf8"
 const PHP = readFileSync(join(DIR, "rv-contribution-v2.php"), "utf8");
 const CSS = readFileSync(join(DIR, "assets", "rv-contribution-v2.css"), "utf8");
 const BASE = "https://app.example.test";
+// 0.1.17: a reviewer is sent on through the TOP window to the app's /contribute (which opens Moderation) before anything shows; jsdom
+// cannot navigate, so these copies of the script record the address and wait 20 ms (or 400 ms) instead of 3 s for the fallback note
+const REVIEWER = SCRIPT.replace("window.top.location.replace( to );", "window.__rvNav = to;").replace("}, 3000 );", "}, 20 );");
+const REVIEWER_SLOW = REVIEWER.replace("}, 20 );", "}, 400 );");
 const flush = async (n = 20) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
 const reply = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body }) as Response;
 const q = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as unknown as T;
@@ -239,8 +243,8 @@ describe("?sector= preselects sectors (the Contribute to this sector link)", () 
     const create = calls.find((c) => c.method === "POST" && c.path === "/api/contributions");
     expect(create?.body.sectors).toEqual(["education"]);
   });
-  it("the plugin version moved to 0.1.16 so browsers fetch the new script", () => {
-    expect(PHP).toMatch(/Version: 0\.1\.16/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.16'/);
+  it("the plugin version moved to 0.1.17 so browsers fetch the new script", () => {
+    expect(PHP).toMatch(/Version: 0\.1\.17/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.17'/);
   });
 });
 
@@ -322,10 +326,12 @@ describe("Contribute to this sector (0.1.2, static; run on a local WordPress too
 
 describe("members contribute, administrators review (0.1.4)", () => {
   const sha = (t: string) => createHash("sha256").update(t).digest("hex");
-  it("the member form's markup and styles are pinned (0.1.12: the robot answers are one .rv-rt block; nothing else changed)", () => {
-    expect(sha(MARKUP.replace(/\r\n/g, "\n"))).toBe("6d548a6e2dd23343c748b52923b2020b3beeaa2498f8414e357141317f2d99e8");
-    expect(sha(MARKUP.replace(/\r\n/g, "\n").replace('<div id="robot-choices" class="rv-rt"></div>', '<div id="robot-choices"></div>'))).toBe("27a473f40d24e3a1fe3474a028095286233ef3af99b0d8bf317f974e3c6c33c4");
-    expect(sha(CSS.replace(/\r\n/g, "\n"))).toBe("5bcc55b0c9d4529341824d0ec1797e9c95d3ffb6f1c4a79521805030745d0571");
+  it("the member form's markup and styles are pinned (0.1.12: the robot answers are one .rv-rt block; 0.1.17: hidden while checking)", () => {
+    const m = MARKUP.replace(/\r\n/g, "\n");
+    expect(sha(m)).toBe("e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149");
+    expect(sha(m.replace('<div id="robot-choices" class="rv-rt"></div>', '<div id="robot-choices"></div>'))).toBe("687da231ecf8349eee7ba218b00b4e013c46925a55ff0576b6752f7f5bd49891");
+    expect(sha(m.replace('<div class="rv-c2 rv-c2-checking" id="rv-c2">', '<div class="rv-c2" id="rv-c2">').replace('<div id="robot-choices" class="rv-rt"></div>', '<div id="robot-choices"></div>'))).toBe("27a473f40d24e3a1fe3474a028095286233ef3af99b0d8bf317f974e3c6c33c4"); // 0.1.17 changed only that class
+    expect(sha(CSS.replace(/\r\n/g, "\n"))).toBe("06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985");
   });
   it("WordPress administrators get a note with a Moderation link instead of the form, and no form script (static; also run in PHP)", () => {
     expect(PHP).toContain("function rv_c2_is_wp_admin() {\n\treturn function_exists( 'current_user_can' ) && current_user_can( 'manage_options' );");
@@ -335,13 +341,50 @@ describe("members contribute, administrators review (0.1.4)", () => {
     expect(PHP).toContain("esc_url( $app . '/moderation' )");
     expect(PHP).toContain("esc_html( 'You are signed in to WordPress as an administrator, so the Contribute form is hidden here");
   });
-  it("signed in to the app as a reviewer: a note with a Moderation link and Sign Out instead of the form; nothing else is asked", async () => {
-    await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }));
+  it("0.1.17 signed in to the app as a reviewer: NOTHING of the form shows; the whole page is sent on to the app's /contribute (Moderation) with the link's context", async () => {
+    window.history.replaceState(null, "", "/contribute-now/?sector=agriculture-dairy&field=milking-robots&return_to=" + encodeURIComponent("http://localhost:3000/robots-by-sector/agriculture-dairy/"));
+    (window as any).__rvNav = undefined;
+    try {
+      await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }), BASE, REVIEWER_SLOW);
+      const to = new URL((window as any).__rvNav);
+      expect(to.origin + to.pathname).toBe(BASE + "/contribute");
+      expect([to.searchParams.get("sector"), to.searchParams.get("field"), to.searchParams.get("return_to")]).toEqual(["agriculture-dairy", "milking-robots", "http://localhost:3000/robots-by-sector/agriculture-dairy/"]);
+      expect(to.searchParams.get("form")).toBe("http://localhost:3000/contribute-now/");
+      expect(q("#rv-c2").classList.contains("rv-c2-checking")).toBe(true); // still hidden: the browser is leaving
+      expect(q("#member-area").hidden).toBe(true);
+      expect(document.querySelector("#rv-c2-reviewer")).toBeNull();
+      expect(calls.map((c) => c.path)).toEqual(["/api/auth/me"]); // no sectors, no My Contributions, no drafts
+    } finally {
+      window.history.replaceState(null, "", "/");
+      await new Promise((r) => setTimeout(r, 450)); // let this test's fallback timer finish here
+    }
+  });
+  it("0.1.17: while the browser is already leaving for Moderation (a slow answer), the fallback note never shows and the panel stays hidden", async () => {
+    const LEAVING = REVIEWER.replace("window.__rvNav = to;", "window.__rvNav = to; window.dispatchEvent( new Event( 'beforeunload' ) );");
+    await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }), BASE, LEAVING);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.querySelector("#rv-c2-reviewer")).toBeNull();
+    expect(q("#rv-c2").classList.contains("rv-c2-checking")).toBe(true);
+    // marked as leaving: the stylesheet's 5-second safety reveal never comes (a slow answer from the app is not a failure)
+    expect(q("#rv-c2").classList.contains("rv-c2-leaving")).toBe(true);
+    expect(document.body.classList.contains("rv-c2-leaving")).toBe(true);
+  });
+  it("0.1.17: the rule that hides the page heading and the panel is in the page's <head> too (the theme paints its heading before the content)", () => {
+    expect(PHP).toMatch(/add_action\(\s*'wp_head',\s*function \(\) \{\s*if \( rv_c2_is_target_page\(\) && ! rv_c2_is_wp_admin\(\) \) \{\s*echo RV_C2_CHECKING_CSS/);
+    expect(PHP).toContain("const RV_C2_CHECKING_CSS = '<style id=\"rv-c2-checking-css\">body.rv-c2-checking .entry-header,body.rv-c2-checking .entry-title,.rv-c2.rv-c2-checking{visibility:hidden;");
+    expect(PHP).toContain("body.rv-c2-leaving .entry-header,body.rv-c2-leaving .entry-title,.rv-c2.rv-c2-leaving{visibility:hidden!important;animation:none!important}");
+  });
+  it("signed in to the app as a reviewer, and the browser stays (last resort): the note with Go to Moderation and Sign Out; nothing else is asked", async () => {
+    await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }), BASE, REVIEWER);
+    await new Promise((r) => setTimeout(r, 60));
     expect(q("#member-area").hidden).toBe(true);
     expect(q("#guest").hidden).toBe(true);
+    expect(q("#rv-c2").classList.contains("rv-c2-checking")).toBe(false);
     const note = q("#rv-c2-reviewer");
     expect(note.textContent).toContain("You are signed in to RoboValley as an administrator or moderator. Reviewers do not send contributions");
-    expect(note.querySelector("a")!.getAttribute("href")).toBe(BASE + "/moderation");
+    expect(note.querySelector("a")!.getAttribute("href")).toBe(BASE + "/admin/moderation");
+    expect(q("#rv-c2-go-moderation").getAttribute("href")).toBe(BASE + "/admin/moderation");
+    expect(q("#rv-c2-go-moderation").textContent).toBe("Go to Moderation");
     expect(calls.map((c) => c.path)).toEqual(["/api/auth/me"]); // no sectors, no My Contributions, no drafts
     (note.querySelector("button") as HTMLButtonElement).click();
     await flush();
@@ -350,8 +393,10 @@ describe("members contribute, administrators review (0.1.4)", () => {
     expect(q("#guest").hidden).toBe(false);
   });
   it("a flagged moderator with a member profile is a reviewer too (the app says reviewer: true)", async () => {
-    await run(routes(undefined, { role: "user", firstName: "Mo", stakeholder: "Teacher / lab in-charge", reviewer: true }));
+    await run(routes(undefined, { role: "user", firstName: "Mo", stakeholder: "Teacher / lab in-charge", reviewer: true }), BASE, REVIEWER);
     expect(q("#member-area").hidden).toBe(true);
+    expect((window as any).__rvNav).toMatch(/\/contribute\?/);
+    await new Promise((r) => setTimeout(r, 60));
     expect(q("#rv-c2-reviewer")).not.toBeNull();
   });
   it("a member (reviewer: false) sees exactly the 0.1.3 form", async () => {
@@ -639,13 +684,13 @@ describe("pick a type (0.1.10, P1)", () => {
 describe("no Sign Out on the Contribute page (0.1.6)", () => {
   const BUTTON = /const RV_C2_SIGN_OUT_BUTTON = '([^']+)';/.exec(PHP)![1];
   // What the Contribute page serves: the same two replacements rv_c2_markup( false ) makes in PHP (also run in real PHP, see the PR)
-  const CONTRIBUTE_PAGE = MARKUP.replace(BUTTON, "").replace('<div class="rv-c2" id="rv-c2">', '<div class="rv-c2" id="rv-c2" data-sign-out="no">');
+  const CONTRIBUTE_PAGE = MARKUP.replace(BUTTON, "").replace('<div class="rv-c2 rv-c2-checking" id="rv-c2">', '<div class="rv-c2 rv-c2-checking" id="rv-c2" data-sign-out="no">');
   const ACCOUNT_JS = readFileSync(join(__dirname, "..", "frontend", "wordpress", "plugins", "robovalley-landing", "assets", "robovalley-account.js"), "utf8");
 
   it("the PHP removes exactly the banner's button from the markup (it is in the file once), on the server, not with CSS", () => {
     expect(BUTTON).toBe(' <button type="button" id="sign-out">Sign Out</button>');
     expect(MARKUP.split(BUTTON).length).toBe(2); // exactly once, so a change to the HTML cannot silently leave it in
-    expect(MARKUP).toContain('<div class="rv-c2" id="rv-c2">');
+    expect(MARKUP).toContain('<div class="rv-c2 rv-c2-checking" id="rv-c2">'); // 0.1.17: hidden until the form knows who is signed in
     expect(CONTRIBUTE_PAGE).not.toContain('id="sign-out"'); expect(CONTRIBUTE_PAGE).not.toContain("Sign Out");
     expect(CONTRIBUTE_PAGE).toContain('<strong id="member-name"></strong> · Registered member</p>'); // the banner text stays
     expect(PHP).toContain("$html = str_replace( RV_C2_SIGN_OUT_BUTTON, '', $html );");
@@ -667,10 +712,12 @@ describe("no Sign Out on the Contribute page (0.1.6)", () => {
     expect(q("#sector-choices").querySelectorAll("input").length).toBe(2); // sectors still load
     expect(q("#history").textContent).toContain("Waiting one");
   });
-  it("a reviewer on the Contribute page gets the note and the Moderation link, without a Sign Out button", async () => {
-    await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }), BASE, SCRIPT, CONTRIBUTE_PAGE);
+  it("a reviewer on the Contribute page is sent on to Moderation; if the browser stays, the note and the Moderation link, without a Sign Out button", async () => {
+    await run(routes(undefined, { role: "admin", firstName: "Ola", stakeholder: null, reviewer: true }), BASE, REVIEWER, CONTRIBUTE_PAGE);
+    expect((window as any).__rvNav).toMatch(/^https:\/\/app\.example\.test\/contribute\?/);
+    await new Promise((r) => setTimeout(r, 60));
     const note = q("#rv-c2-reviewer");
-    expect(note.querySelector("a")!.getAttribute("href")).toBe(BASE + "/moderation");
+    expect(note.querySelector("a")!.getAttribute("href")).toBe(BASE + "/admin/moderation");
     expect(note.querySelector("button")).toBeNull();
     expect(document.body.textContent).not.toContain("Sign Out");
   });

@@ -165,31 +165,29 @@ describe("fields (Sector Forms, Admins only): status, archive, delete only when 
     expect((await call(formConfigRoute, "GET", "/api/cw/form-config")).b.sectors.find((s: any) => s.slug === "education").robots.map((r: any) => r.slug)).toEqual(["tutors"]);
     expect((await auditRows("field")).map((r) => r.action)).toEqual(["field_add", "field_add", "field_edit", "field_archive", "field_restore"]);
   });
-  it("delete: refused while a contribution of any status uses it (Archive instead), never for a plugin's field; allowed when unused", async () => {
+  it("delete: refused while a contribution of any status uses it (Archive instead); allowed when unused (also for a field a plugin once added: a normal field since migration 033)", async () => {
     as(admin);
     const used = (await add({ name: "Tutor robots" })).b.robot;
     const draftUse = (await add({ name: "Lab helpers" })).b.robot;
-    const plugin = (await add({ name: "Kit finder" })).b.robot;
+    const former = (await add({ name: "Kit finder" })).b.robot; // stands for a field a WordPress plugin once added (migration 033: source admin)
     const free = (await add({ name: "Spare field" })).b.robot;
     await idea(student, { robotType: used.slug });
     const draft = Number((await q("INSERT INTO contributions (user_id, type, title, body, status) VALUES ($1, 'improve', 'A draft about lab helpers', 'Only a draft, but it chose the field.', 'draft') RETURNING id", [student.id])).rows[0].id);
     await q("INSERT INTO contribution_scopes (contribution_id, sector_id, robot_type_id) SELECT $1, id, $2 FROM sectors WHERE slug = 'education'", [draft, draftUse.id]);
-    await q("INSERT INTO plugins (plugin_key, name) VALUES ('classroom-kit', 'Classroom Kit')");
-    await q("UPDATE sector_robot_types SET source = 'plugin', plugin_key = 'classroom-kit' WHERE id = $1", [plugin.id]);
     as(admin);
     const r1 = await del(used.id);
     expect(r1).toMatchObject({ status: 409, b: { error: "IN_USE" } });
     expect(r1.b.message).toMatch(/1 contribution uses this field\. Archive it instead\./);
     expect((await del(draftUse.id)).b.error).toBe("IN_USE");
-    expect((await del(plugin.id)).b.error).toBe("PLUGIN_MANAGED");
     const forms = await call(formsRoute, "GET", "/api/admin/portal/sector-forms?sector=education");
-    expect(forms.b.fields.map((f: any) => [f.name, f.deletable])).toEqual([["Tutor robots", false], ["Lab helpers", false], ["Kit finder", false], ["Spare field", true]]);
-    expect(forms.b.fields.find((f: any) => f.name === "Kit finder")).toMatchObject({ source: "plugin", pluginName: "Classroom Kit", deleteBlock: "Managed by Classroom Kit: it cannot be deleted. Hide or archive it instead." });
+    expect(forms.b.fields.map((f: any) => [f.name, f.deletable])).toEqual([["Tutor robots", false], ["Lab helpers", false], ["Kit finder", true], ["Spare field", true]]);
+    expect(forms.b.fields.find((f: any) => f.name === "Kit finder")).toMatchObject({ source: "admin", deleteBlock: "" });
+    expect(forms.b.fields.every((f: any) => !("pluginName" in f))).toBe(true); // the Plugins module is gone
     expect((await del(free.id)).status).toBe(200);
     expect((await q("SELECT count(*)::int n FROM sector_robot_types WHERE id = $1", [free.id])).rows[0].n).toBe(0);
     expect((await auditRows("field")).filter((r) => r.action === "field_delete").map((r) => r.meta.name)).toEqual(["Spare field"]);
-    // the plugin's field can be archived (never deleted)
-    expect((await change(plugin.id, { status: "archived" })).status).toBe(200);
+    // and it archives like any other field
+    expect((await change(former.id, { status: "archived" })).status).toBe(200);
   });
   it("only Admins: moderators and members get 403 on adding, changing and deleting a field", async () => {
     as(admin);

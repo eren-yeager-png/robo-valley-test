@@ -1,10 +1,10 @@
 // Contribution Portal: Admin > Sector Forms (/admin/sector-forms and the demo). Single column: the header, the sector grid ("5 fields ·
 // 1 suggestion", an amber dot while suggestions wait), and the selected sector's panel "Sector form: <Sector>" with "+ Add field" and
 // two tabs with count badges: Fields and Suggested fields (amber while any wait). Questions (up to five per sector) keep their own page.
-//   Fields (a table, 64px rows): drag handle | name + slug | where it came from (Admin grey, Suggested by member indigo, Added by plugin
-//   amber with the plugin's name) | contributions | Active/Hidden switch | Edit, Rename, Archive, Delete; Move up / Move down by keyboard;
-//   every field keeps its Contribute button. Delete is never possible while a contribution uses a field (Archive instead), and a
-//   plugin's field is never deleted by anyone (the server and the database refuse too).
+//   Fields (a table, 64px rows): drag handle | name + slug | where it came from (Admin grey, Suggested by member indigo) |
+//   contributions | Active/Hidden switch | Edit, Rename, Archive, Delete; Move up / Move down by keyboard; every field keeps its
+//   Contribute button. Delete is never possible while a contribution uses a field (Archive instead; the server and the database refuse
+//   too).
 //   With the data update (migration 030, data.features.fieldsData): "+ Add field" takes the link code (made from the name, editable),
 //   a description, an icon and the status; Edit (a side drawer) changes the name, description and icon; Archive keeps every
 //   contribution and takes the field out of every list members see (Restore brings it back); Delete asks first. Before 030 those
@@ -50,7 +50,7 @@ export async function mount(el, opts = {}) {
   function fieldRow(f, i, n) {
     const archived = f.status === "archived";
     const usedBy = f.contributions > 0 ? `Can't delete: ${plural(f.contributions, "contribution")} use${f.contributions === 1 ? "s" : ""} this field. Archive it instead.` : "";
-    const delTip = full() ? f.deleteBlock || "" : f.source === "plugin" ? `Managed by ${f.pluginName || "a plugin"}: it can only be hidden or archived.` : usedBy || LATER;
+    const delTip = full() ? f.deleteBlock || "" : usedBy || LATER;
     const canDelete = full() && f.deletable === true;
     const status = archived ? '<span class="rv-pp-tag">Archived</span>'
       : `<button type="button" class="rv-sf-switch${f.active ? " is-on" : ""}" role="switch" aria-checked="${f.active}" data-toggle="${f.id}" aria-label="${esc(`${f.name}: ${f.active ? "Active" : "Hidden"}`)}"><span class="rv-sf-knob" aria-hidden="true"></span>${f.active ? "Active" : "Hidden"}</button>`;
@@ -64,7 +64,7 @@ export async function mount(el, opts = {}) {
         <button type="button" class="btn small" data-move="up" data-id="${f.id}" aria-label="${esc(`Move ${f.name} up`)}"${i === 0 ? " disabled" : ""}>↑</button>
         <button type="button" class="btn small" data-move="down" data-id="${f.id}" aria-label="${esc(`Move ${f.name} down`)}"${i === n - 1 ? " disabled" : ""}>↓</button></span></td>
       <td class="rv-pp-col-title"><b>${f.icon ? `<span aria-hidden="true">${esc(f.icon)}</span> ` : ""}${esc(f.name)}</b>${slugHtml(f.slug)}${f.description ? `<span class="rv-pp-sub">${esc(f.description)}</span>` : ""}</td>
-      <td>${sourceBadge(f.source, f.pluginName)}</td>
+      <td>${sourceBadge(f.source)}</td>
       <td class="rv-pp-col-num">${f.contributions.toLocaleString("en-IN")}</td>
       <td>${status}</td>
       <td class="rv-pp-col-actions"><div class="rv-pp-rowact">
@@ -237,7 +237,7 @@ export async function mount(el, opts = {}) {
     f.addEventListener("submit", (e) => { e.preventDefault(); save(); });
   }
   function editField(fld) {
-    const dr = openDrawer({ title: `Edit ${fld.name}`, doc: el.ownerDocument, host: el, body: `${fieldFormHtml(fld)}<p class="rv-pp-desc">${sourceBadge(fld.source, fld.pluginName)} · used by ${plural(fld.contributions, "contribution")}${fld.status === "archived" ? " · Archived" : ""}</p>`,
+    const dr = openDrawer({ title: `Edit ${fld.name}`, doc: el.ownerDocument, host: el, body: `${fieldFormHtml(fld)}<p class="rv-pp-desc">${sourceBadge(fld.source)} · used by ${plural(fld.contributions, "contribution")}${fld.status === "archived" ? " · Archived" : ""}</p>`,
       foot: '<button type="button" class="btn" data-x="cancel">Cancel</button><button type="button" class="btn primary" data-x="save">Save</button>' });
     const f = dr.body.querySelector("[data-fieldform]");
     dr.foot.querySelector('[data-x="cancel"]').addEventListener("click", dr.close);

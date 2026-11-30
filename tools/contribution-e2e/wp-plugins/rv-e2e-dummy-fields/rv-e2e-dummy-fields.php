@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RV e2e dummy fields (TEST ONLY)
  * Description: For the contribution workflow's end-to-end check on a THROW-AWAY WordPress only. Adds fields to the Robots by Sector pages the way other plugins might, so the check can prove every one of them gets its "Contribute to this sector" button without any code for that field: one field through the_content (server side), one added by JavaScript after the page has loaded, and the "suggested" fields an administrator approved (option rv_e2e_suggested_fields: a list of {id, label, status}; only status "approved" is shown). With the option rv_e2e_hostile_css set, it also prints CSS that tries to hide the buttons. Never install it on a real site.
- * Version: 0.2.0
+ * Version: 0.3.0
  * License: GPLv2 or later
  */
 
@@ -62,36 +62,12 @@ add_action(
 	}
 );
 
-/*
- * Fields registered with RoboValley Contribution 1.6.0 (the Contribution Portal's Phase C), only while the option rv_e2e_register_fields
- * is "1", so the earlier checks see no registered plugin. The option rv_e2e_plugin_version picks what this "plugin" registers:
- *   1.0.0  Weather station (agriculture-dairy) and a field whose link code an admin's field already has (drone-sprayers: skipped)
- *   1.1.0  the same plus Feed planner (a new version adds a field; the old ones stay); any later version (1.2.0): the same fields, so a
- *          version change only makes the website send its list again
- */
+/* The RV Sector Bar (installed only when the rig is given its ZIP) at the top of every page, as the live site's header shows it. */
 add_action(
-	'rv_contribution_register_plugins',
+	'wp_body_open',
 	function () {
-		if ( '1' !== (string) get_option( 'rv_e2e_register_fields', '0' ) || ! function_exists( 'rv_contribution_register_fields' ) ) {
-			return;
+		if ( shortcode_exists( 'rv_sector_bar' ) ) {
+			echo do_shortcode( '[rv_sector_bar]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the bar's own markup
 		}
-		$version = (string) get_option( 'rv_e2e_plugin_version', '1.0.0' );
-		$fields  = array(
-			array( 'sector' => 'agriculture-dairy', 'slug' => 'plugin-weather-station', 'name' => 'Weather station', 'description' => 'Rainfall and temperature near the farm.' ),
-			array( 'sector' => 'agriculture-dairy', 'slug' => 'drone-sprayers', 'name' => 'Drone sprayers (from the plugin)' ),
-		);
-		if ( version_compare( $version, '1.1.0', '>=' ) ) {
-			$fields[] = array( 'sector' => 'agriculture-dairy', 'slug' => 'js-feed-planner', 'name' => 'Feed planner' );
-		}
-		rv_contribution_register_fields(
-			'rv-e2e-dummy-fields',
-			array(
-				'name'        => 'RV e2e dummy fields',
-				'version'     => $version,
-				'description' => 'Test only: fields for the end-to-end checks.',
-				'file'        => __FILE__,
-				'fields'      => $fields,
-			)
-		);
 	}
 );

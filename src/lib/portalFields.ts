@@ -1,9 +1,8 @@
 // Contribution Portal: Sector Forms' data.
 //   * a sector's fields = its robot types (sectorForms.ts), with how many contributions chose each one and whether it may be deleted
-//     (no contribution of any status uses it and no plugin manages it; otherwise the reason, and Archive is offered);
-//   * from migration 030 on: each field's stored source ("admin", "member" = Suggested by member, "plugin" = Added by plugin, with the
-//     plugin's name), status (active, hidden, archived), description and icon, and the suggested fields as their own records
-//     (field_suggestions: the pending ones);
+//     (no contribution of any status uses it; otherwise the reason, and Archive is offered);
+//   * from migration 030 on: each field's stored source ("admin", "member" = Suggested by member), status (active, hidden, archived),
+//     description and icon, and the suggested fields as their own records (field_suggestions: the pending ones);
 //   * before 030 (Phase A): the source is worked out ("member" when a member's "Suggest a field" has the same name) and the suggested
 //     fields are those suggestions, not rejected, whose name is not a field of the sector yet. A "Suggest a field" is a Share Your Idea
 //     item of kind "Suggestion" about the page "Robots by Sector › <Sector>".
@@ -18,7 +17,7 @@ export const SUGGEST_PREFIX = "Robots by Sector › ";
 /** record: true = a stored suggestion (030; decided with /api/admin/portal/field-suggestions/<id>); false = worked out from an idea (Phase A). */
 export type Suggestion = { id: number; code: string; name: string; by: string; reason: string; sentAt: string | null; status: string; display: string; record: boolean };
 export type PortalField = {
-  id: number; slug: string; name: string; active: boolean; order: number; source: "admin" | "member" | "plugin"; pluginName: string; contributions: number;
+  id: number; slug: string; name: string; active: boolean; order: number; source: "admin" | "member"; contributions: number;
   status: FieldStatus; description: string; icon: string; deletable: boolean; deleteBlock: string;
 };
 
@@ -52,11 +51,6 @@ export async function fieldSources(db: Db, sector: { name: string }, names: stri
   const sugg = (await allSuggestions(db)).get(norm(sector.name)) ?? [];
   const suggested = new Set(sugg.filter((s) => s.status !== "rejected").map((s) => norm(s.name)));
   return new Map(names.map((n) => [norm(n), suggested.has(norm(n)) ? "member" : "admin"]));
-}
-
-/** plugin key -> its name (030). */
-async function pluginNames(db: Db): Promise<Map<string, string>> {
-  try { return new Map((await db.query("SELECT plugin_key, name FROM plugins")).rows.map((r) => [String(r.plugin_key), String(r.name)])); } catch (e) { if (missing(e)) return new Map(); throw e; }
 }
 
 export type SectorFormsPortal = {
@@ -100,16 +94,13 @@ export async function sectorFormsPortal(db: Db, slug: string): Promise<SectorFor
   const row = await sectorBySlug(db as never, pick.slug);
   const counts = await fieldUseCounts(db as never, pick.slug);
   const uses = row ? await fieldAnyUses(db as never, { id: row.id, slug: row.slug }) : new Map<number, number>();
-  const plugins = ready ? await pluginNames(db) : new Map<string, string>();
   const member = new Set((sugg.get(norm(pick.name)) ?? []).filter((x) => x.status !== "rejected").map((x) => norm(x.name)));
   out.fields = f.robots.map((r) => {
     const source = ready ? r.source : member.has(norm(r.name)) ? "member" : "admin";
-    const pluginName = source === "plugin" ? plugins.get(r.pluginKey ?? "") ?? r.pluginKey ?? "a plugin" : "";
     const n = counts.get(r.id) ?? 0, any = uses.get(r.id) ?? 0;
-    const deleteBlock = source === "plugin" ? `Managed by ${pluginName}: it cannot be deleted. Hide or archive it instead.`
-      : n > 0 ? `Can't delete: ${n} contribution${n === 1 ? " uses" : "s use"} this field. Archive it instead.`
+    const deleteBlock = n > 0 ? `Can't delete: ${n} contribution${n === 1 ? " uses" : "s use"} this field. Archive it instead.`
       : any > 0 ? "Can't delete: a draft or removed contribution still uses this field. Archive it instead." : "";
-    return { id: r.id, slug: r.slug, name: r.name, active: r.active, order: r.order, source, pluginName, contributions: n,
+    return { id: r.id, slug: r.slug, name: r.name, active: r.active, order: r.order, source, contributions: n,
       status: r.status, description: r.description, icon: r.icon, deletable: !deleteBlock, deleteBlock };
   });
   if (ready && row) {

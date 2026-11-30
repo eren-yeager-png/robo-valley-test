@@ -1,6 +1,6 @@
 // Contribution Portal: the Audit Log (administrators).
 // From migration 030 on it reads the audit_log table (storedLog below): every approval, edit, publishing request, publication,
-// rejection, field change, suggestion decision, sector change, moderator sector change and plugin event, written in the same
+// rejection, field change, suggestion decision, sector change and moderator sector change, written in the same
 // transaction as the change, plus 030's backfill (one row per earlier approval and publication) and the moderator flag changes
 // (moderator_audit, migration 015). Before 030 it is worked out from what the database already records:
 //   * every line of every Share Your Idea idea's history (cw_contribution_history, migration 027): submitted, opened, draft, approved
@@ -8,7 +8,8 @@
 //   * every decision on an item sent with the current form (contribution_reviews, migrations 017-019): verified, approved and published,
 //     changes asked, rejected, removed, unpublished, published again;
 //   * the moderator flag changes (Users & Roles, migration 015).
-// Who did it and in which role (Admin, Moderator, Contributor). Field changes and plugin events are written from the data update on.
+// Who did it and in which role (Admin, Moderator, Contributor). Field changes are written from the data update on. Lines the removed
+// Plugins module wrote (plugin_*, role Plugin) stay as they are (the log is append-only): they still read in plain words, under Other.
 import { recentModeratorChanges } from "./moderators";
 import { portalReady } from "./portalAudit";
 
@@ -55,7 +56,6 @@ export const STORED_GROUPS: [string, string, string[]][] = [
   ["suggestions", "Suggested fields", ["suggestion_approve", "suggestion_reject"]],
   ["sectors", "Sector changes", ["sector_add", "sector_rename", "sector_reorder", "sector_style", "sector_archive", "sector_restore"]],
   ["roles", "Roles and sectors", ["moderator_sectors"]],
-  ["plugins", "Plugin events", ["plugin_install", "plugin_update", "plugin_enable", "plugin_disable", "plugin_uninstall", "plugin_field_add", "plugin_field_skip"]],
   ["migrated", "Data update", ["migrated"]],
 ];
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", moderator: "Moderator", contributor: "Contributor", plugin: "Plugin", system: "System" };

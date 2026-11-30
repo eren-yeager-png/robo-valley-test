@@ -63,7 +63,7 @@ describe("one removal script for all demo and sample data (scripts/remove-demo-d
     expect(await count(pg, "select count(*)::int n from users where email like '%@demo.robovalley.test' or email like '%@sample.robovalley.test'")).toBe(0);
     expect(await count(pg, "select count(*)::int n from cw_contributions where is_demo")).toBe(0);
     expect(await count(pg, "select count(*)::int n from login_events where id >= 9000000000000")).toBe(0);
-    expect(await count(pg, "select count(*)::int n from plugins where plugin_key like 'rv-demo-%'")).toBe(0);
+    expect(((await pg.query("select to_regclass('plugins') is null as gone")).rows[0] as any).gone).toBe(true); // no demo plugins: migration 033 removed the plugin tables
     expect(await count(pg, "select count(*)::int n from users where email = 'real@example.com'")).toBe(1);
     await pg.close();
   });

@@ -16,13 +16,11 @@ export const sql = (query, db = C.pg.db) => run("docker", ["exec", "-i", C.pg.co
 /** A file of SQL (piped in) on a throw-away database. */
 export const sqlFile = (text, db = C.pg.db) => run("docker", ["exec", "-i", C.pg.container, "psql", "-U", C.pg.db, "-d", db, "-v", "ON_ERROR_STOP=1", "-q"], { input: text });
 
-/** wp-config.php additions of the throw-away site: the app address, the current form's switches, the plugin sync (Phase C: its secret,
- *  and the app address as the WordPress SERVER reaches it from the container, host.docker.internal), no outgoing requests except
- *  wordpress.org (to install the theme) and that app address. */
+/** wp-config.php additions of the throw-away site: the app address and the current form's switches; no outgoing requests except
+ *  wordpress.org (to install the theme). */
 export const wpExtra = (appUrl = APP) => [
   "define('RV_CONTRIBUTION_V2', true);", "define('RV_CONTRIBUTE_PUBLIC', true);", `define('RV_CONTRIBUTION_APP_URL', '${appUrl}');`,
-  `define('RV_CONTRIBUTION_SYNC_URL', 'http://host.docker.internal:${new URL(appUrl).port || 80}');`, `define('RV_CONTRIBUTION_SYNC_SECRET', '${secrets().pluginSync}');`,
-  "define('WP_HTTP_BLOCK_EXTERNAL', true);", "define('WP_ACCESSIBLE_HOSTS', 'api.wordpress.org,downloads.wordpress.org,host.docker.internal');", "define('AUTOMATIC_UPDATER_DISABLED', true);",
+  "define('WP_HTTP_BLOCK_EXTERNAL', true);", "define('WP_ACCESSIBLE_HOSTS', 'api.wordpress.org,downloads.wordpress.org');", "define('AUTOMATIC_UPDATER_DISABLED', true);",
 ].join(" ");
 
 /** WP-CLI against the throw-away site (a one-off container sharing its files and network). */

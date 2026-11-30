@@ -70,6 +70,16 @@ describe("the button", () => {
     expect(a.textContent).toBe(F.LABEL);
     expect(a.getAttribute("aria-label")).toBe("Contribute to this sector: Drone sprayers");
     expect(a.className).toBe("rv-contribute-btn rv-contribute-btn--field");
+    expect(u.searchParams.has("source")).toBe(false); // a Robots by Sector page
+  });
+  it("on a RoboValley Directory page: source=directory, and the Directory is the place on the site", () => {
+    page(`<section id="drone-sprayers"><h2>Drone sprayers</h2><p>x</p></section>`);
+    F.apply(document, { ...OPTS, group: "directory", source: "directory" });
+    const u = new URL((buttons(document.querySelector(".rv-fields-root section")!)[0] as HTMLAnchorElement).getAttribute("href")!);
+    expect(u.searchParams.get("source")).toBe("directory");
+    expect(u.searchParams.get("resource_path")).toBe("RoboValley Directory › Agriculture & Dairy › Drone sprayers");
+    expect(F.sectionName("directory")).toBe("RoboValley Directory");
+    expect(F.sectionName("anything else")).toBe("Robots by Sector");
   });
   it("is sticky INSIDE its field (not fixed to the page), namespaced, protected against theme rules, and full width on phones", () => {
     const css = readFileSync("public/cw/sector.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

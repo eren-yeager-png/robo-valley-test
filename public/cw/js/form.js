@@ -20,28 +20,70 @@ export const SAMPLE = {
 
 const notice = (kind, html, role = "status") => `<div class="rv-notice rv-n-${kind}" role="${role}">${html}</div>`;
 
+const panelHtml = () => `<section class="rv-panel" aria-labelledby="rv-form-h"><h2 id="rv-form-h">Share Your Idea</h2><p class="rv-muted">${esc(INTRO)}</p><div class="rv-body" aria-live="polite"><p class="rv-muted">Loading…</p></div></section>`;
+/** The page around the form (the website page's own heading) is hidden until the form knows who is signed in (rv-contrib-checking). */
+const revealPage = () => { if (typeof document !== "undefined" && document.body) document.body.classList.remove("rv-contrib-checking", "rv-contrib-leaving"); };
+
+/** Where an administrator or moderator is sent from the form: the app's /contribute with the link's context (it opens Moderation on
+ *  the same sector and field). */
+export function reviewerRoute(base, loc, query) {
+  const out = new URLSearchParams();
+  for (const k of ["sector", "field", "kind", "source", "resource_path", "resource_url", "return_to"]) { const v = query.get(k); if (v) out.set(k, v); }
+  if (loc && /^https?:/.test(loc.protocol || "")) out.set("form", `${loc.origin}${loc.pathname}`);
+  return `${String(base).replace(/\/+$/, "")}/contribute?${out.toString()}`;
+}
+
+/** A reviewer never sees the member form: sent on through the TOP window (a frame asks the page around it); the note, with "Go to
+ *  Moderation", only if the browser stays on the page (or there is no app, as in the standalone demo). */
+function sendReviewerOn(el, adapter, loc, query, opts) {
+  const base = String(adapter.base || "").replace(/\/+$/, "");
+  const fallback = () => {
+    el.innerHTML = panelHtml();
+    $(el, ".rv-body").innerHTML = notice("info", esc(MESSAGES.reviewerCannot)) + (base ? `<p><a class="rv-btn rv-btn-primary" href="${esc(`${base}/admin/moderation`)}">Go to Moderation</a></p>` : "");
+    revealPage();
+  };
+  if (!/^https?:\/\//i.test(base)) { fallback(); return; }
+  const go = opts.navigate || ((u) => {
+    try { window.top.location.replace(u); } catch {
+      try { window.parent.postMessage({ type: "rv-contribute-redirect", url: u }, "*"); } catch { /* nothing more to try */ }
+      window.location.replace(u);
+    }
+  });
+  // the note only when the browser stays: not while it is leaving for Moderation (beforeunload fires when a navigation starts; a slow
+  // answer from the app is not a failure)
+  let leaving = false;
+  if (typeof window !== "undefined") window.addEventListener("beforeunload", () => { leaving = true; }, { once: true });
+  // on the way out: the page's heading stays hidden even after the stylesheet's 5-second safety reveal (rv-contrib-leaving)
+  if (typeof document !== "undefined" && document.body) document.body.classList.add("rv-contrib-leaving");
+  go(reviewerRoute(base, loc, query));
+  setTimeout(() => { if (!leaving) fallback(); }, opts.fallbackMs ?? 3000);
+}
+
 export async function mount(el, opts = {}) {
   const adapter = opts.adapter || new RestAdapter(el.getAttribute("data-api-base") || "");
   const loc = opts.location || (typeof location !== "undefined" ? location : null);
   const storage = opts.storage !== undefined ? opts.storage : sessionStore();
   let query = opts.query || new URLSearchParams(loc ? loc.search : "");
   el.classList.add("rv-app");
-  el.innerHTML = `<section class="rv-panel" aria-labelledby="rv-form-h"><h2 id="rv-form-h">Share Your Idea</h2><p class="rv-muted">${esc(INTRO)}</p><div class="rv-body" aria-live="polite"><p class="rv-muted">Loading…</p></div></section>`;
-  const body = $(el, ".rv-body");
+  // 1.9.0: nothing of the form shows until the app says who is signed in, so an administrator or moderator never sees it
+  el.innerHTML = `<div class="rv-body" aria-live="polite" aria-busy="true"></div>`;
   let me, cfg;
   try {
     [me, cfg] = await Promise.all([adapter.me(), adapter.formConfig()]);
   } catch (e) {
-    body.innerHTML = notice("err", esc(e && e.status === 503 ? "The contribution form is not available right now. Please try again later." : MESSAGES.failed), "alert");
+    el.innerHTML = panelHtml(); revealPage();
+    $(el, ".rv-body").innerHTML = notice("err", esc(e && e.status === 503 ? "The contribution form is not available right now. Please try again later." : MESSAGES.failed), "alert");
     return;
   }
+  if (me.reviewer) { sendReviewerOn(el, adapter, loc, query, opts); return; }
+  el.innerHTML = panelHtml(); revealPage();
+  const body = $(el, ".rv-body");
   if (!me.signedIn) {
     stashQuery(query, storage); // the field, the kind and the way back survive the trip to the sign-in page
     const back = loginBack(loc, query, cfg.sectors || []);
     body.innerHTML = notice("info", esc(MESSAGES.signIn)) + `<p><a class="rv-btn rv-btn-primary" href="${esc(adapter.loginUrl(back))}">Sign in</a></p>`;
     return;
   }
-  if (me.reviewer) { body.innerHTML = notice("info", esc(MESSAGES.reviewerCannot)); return; }
   query = restoreQuery(query, storage);
   const origins = [loc && /^https?:/.test(loc.protocol || "") ? loc.origin : "", originOf(adapter.base)].filter(Boolean);
   renderForm(body, { adapter, me, sectors: cfg.sectors || [], query, origins, sample: opts.sample === true });
@@ -69,7 +111,7 @@ export function loginBack(loc, query, sectors = []) {
 export function stashQuery(query, storage) {
   if (!storage) return;
   const keep = new URLSearchParams();
-  for (const k of ["sector", "field", "kind", "return_to", "resource_path", "resource_url"]) if (query.get(k)) keep.set(k, query.get(k).slice(0, 2048));
+  for (const k of ["sector", "field", "kind", "source", "return_to", "resource_path", "resource_url"]) if (query.get(k)) keep.set(k, query.get(k).slice(0, 2048));
   try {
     if ([...keep.keys()].some((k) => k !== "sector")) storage.setItem(STASH, JSON.stringify({ q: keep.toString(), at: Date.now() }));
     else storage.removeItem(STASH);
@@ -111,7 +153,7 @@ function renderForm(body, ctx) {
   <div class="rv-refbox" data-refbox>
     <div class="rv-ttl">RoboValley resource you are referring to</div>
     <div class="rv-grid2">
-      <div><label for="rv-f-feature">Feature</label><select id="rv-f-feature">${options(FEATURES, "Robots by Sector")}</select></div>
+      <div><label for="rv-f-feature">Feature</label><select id="rv-f-feature">${options(FEATURES, query.get("source") === "directory" ? "RoboValley Directory" : "Robots by Sector")}</select></div>
       <div><label for="rv-f-rtype">Resource type</label><select id="rv-f-rtype">${options(Object.keys(RESOURCE_TYPES), presetType)}</select></div>
     </div>
     <label for="rv-f-rpath">Resource path <span class="rv-opt">(filled from where you started; change it if needed)</span></label>

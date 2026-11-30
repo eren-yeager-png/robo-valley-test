@@ -11,7 +11,11 @@ export const dynamic = "force-dynamic";
 const METHODS = "GET, OPTIONS";
 export const OPTIONS = (req: Request) => preflight(req, METHODS);
 
-/** Public. The six categories in their fixed order, each with whether it has live data and how many rows. `defaultSlug` is the first live one. */
+/**
+ * Public. Every active category (the service_categories table, so one an administrator added appears here too) in the public order:
+ * sort_order, then name (the six built-in ones keep their order, new ones follow). Each with whether it has live data and how many
+ * rows. `defaultSlug` is the first live one. Like search, a shared cache may keep the answer for a minute (lib/serviceCache.ts).
+ */
 export async function GET(req: Request) {
   const reply = (body: unknown, status: number) => withCors(req, json(body, status), METHODS);
   const limited = await enforceRateLimit(req, "categories");

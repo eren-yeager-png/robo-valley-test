@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.16
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.17
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -157,3 +157,10 @@ NEW IN 0.1.16
     With several sectors in the link, the open ones are still chosen and the line says one was left out. Nothing from the link is
     repeated on the page.
   * Only the script and the version changed; the page markup and both stylesheets are still the same files as in 0.1.14.
+
+NEW IN 0.1.17 (shipped inside RoboValley Contribution 1.9.0; this folder is the source of the built-in copy)
+  * An administrator or moderator never sees the member panel: until the app says who is signed in, nothing of the form shows
+    (the panel and the page's own heading carry rv-c2-checking), and a reviewer is then sent on, through the TOP window, to the
+    app's /contribute, which opens Moderation on the same sector and field. Members and signed-out visitors see the page as before.
+  * The "Reviewers do not send contributions" note stays only as the last-resort fallback (the browser did not leave the page),
+    now with a "Go to Moderation" button. If the script never runs, the stylesheet shows the form after 5 seconds anyway.

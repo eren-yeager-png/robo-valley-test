@@ -26,7 +26,8 @@
 //           --force           with --apply: run a migration even though its objects already exist (normally skipped)
 //           --allow-gaps      with --only: run it even though an EARLIER migration is missing or partly applied (normally refused,
 //                             with the list of what is missing; apply those first, lowest number first)
-//           --expect-host <endpoint ID>   refuse unless DATABASE_URL points to this Neon endpoint (shown in the Neon console)
+//           --expect-host <endpoint ID>   refuse unless DATABASE_URL points to this Neon endpoint (shown in the Neon console). REQUIRED with
+//                             --apply on a database that is not on this computer (take it from the app's "schema check" log line)
 // Every option that takes a value refuses to start without one (an empty value, or the option last on the line).
 // Fails closed on the migration files too: a .sql file in db/migrations that is not named NNN_name.sql, two files with the same
 // number, or a migration file without an entry in scripts/migration-status.mjs stop the run instead of being skipped or run blind.
@@ -320,6 +321,13 @@ async function main() {
 
   if (urlDb !== args.expectDb) fail(`DATABASE_URL points to database "${urlDb}" but you confirmed "${args.expectDb}".`);
   if (args.expectHost !== undefined && args.expectHost !== endpoint) fail(`DATABASE_URL points to Neon endpoint "${endpoint ?? "(not a Neon address)"}" but you confirmed "${args.expectHost}".`);
+  // The root cause of migrations that "went missing" (docs/migrations.md): applied to another branch with the same database name.
+  // Every Neon branch is called neondb, so the name alone cannot tell them apart: changing a database that is not on this computer
+  // needs the endpoint too, taken from the app's own "schema check" log line (or Vercel Production's DATABASE_URL). A dry run and
+  // --status change nothing and stay possible without it.
+  if (args.apply && !isLocal && args.expectHost === undefined) {
+    fail("--apply on a database that is not on this computer needs --expect-host <endpoint ID>: the endpoint the live app names in its \"schema check\" log line. Every Neon branch is called neondb, so the database name alone cannot tell them apart.");
+  }
   if (!args.apply && !args.status) {
     console.log("\nDRY RUN: nothing was connected or changed. Add --apply to run these files.");
     console.log("To see which of them the database already has, run the same command with --status (read-only).");

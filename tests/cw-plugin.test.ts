@@ -2,7 +2,7 @@
 // the pull request). A thin shell: its pages are created private, its files load only on its pages with its version, its pages are
 // never cached, it has no WordPress tables or roles, uninstall keeps everything. And the CURRENT form (rv-contribution-v2) is untouched.
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const DIR = "frontend/wordpress/plugins/robovalley-contribution/";
@@ -80,19 +80,20 @@ describe("uninstall keeps everything by default", () => {
   });
 });
 
-describe("the current Contribute form (rv-contribution-v2) is untouched", () => {
-  // the files exactly as they are on main (plugin 0.1.16, the live form): any change to them fails here. 0.1.15 and 0.1.16 changed only
-  // the script (0.1.15: a sector list that could not be loaded says why; 0.1.16: a link to a sector that is not open says so), the
-  // version and the README; the markup and both stylesheets are 0.1.14's.
+describe("the current Contribute form (rv-contribution-v2) changes only as pinned", () => {
+  // the files exactly as they are (plugin 0.1.17, built into robovalley-contribution 1.9.0): any other change to them fails here. 0.1.17
+  // keeps the page heading and the form hidden until the form knows who is signed in and sends an administrator or a moderator on to
+  // Moderation (the whole page; a "Go to Moderation" note as the fallback): its script, markup, stylesheet, PHP (a body class) and
+  // README changed. 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css is 0.1.14's.
   const PINNED: Record<string, string> = {
-    "README.txt": "085af2699a4ffaa74af4afedf4c05b4d7e3e76d94efe17c1d71bd0cb9444ceef",
-    "assets/rv-contribution-v2.css": "5bcc55b0c9d4529341824d0ec1797e9c95d3ffb6f1c4a79521805030745d0571",
-    "assets/rv-contribution-v2.html": "6d548a6e2dd23343c748b52923b2020b3beeaa2498f8414e357141317f2d99e8",
-    "assets/rv-contribution-v2.js": "9c38d44f70d17e78af9628cea01b4f103fdec03558ddf8f4b66be462568c3dd8",
+    "README.txt": "a4299380923122925a8c870cdb18f471f09dccc92e6f79fd5c445c16143c9d9b",
+    "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
+    "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
+    "assets/rv-contribution-v2.js": "0e7f1aef79c76eb18a64ec81da3853f98b997d0c7f985d80ab71b9cb752532b1",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "rv-contribution-v2.php": "8f1e3d850cbcee6e7c780ab9aadcc093fedd8d98d8a0c708939f8e22a503481d",
+    "rv-contribution-v2.php": "d958e99ff233b1e6f70e64db40cbcf832d904189cf938edf464d081516257dae",
   };
-  it("every file is byte-identical to main", () => {
+  it("every file is byte-identical to its pinned 0.1.17 state", () => {
     for (const [f, sha] of Object.entries(PINNED)) {
       const raw = readFileSync("frontend/wordpress/plugins/rv-contribution-v2/" + f);
       expect(createHash("sha256").update(raw).digest("hex"), f).toBe(sha);
@@ -167,20 +168,48 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
   it("is loaded by the plugin itself, so it is active whenever the plugin is", () => {
     expect(code).toContain("require_once __DIR__ . '/sector-buttons.php';");
   });
-  it("marks the content area at a LATE priority (after other plugins and page builders), on sector pages only", () => {
+  it("marks the content area at a LATE priority (after other plugins and page builders), on sector pages and the pages that list sectors", () => {
     const f = sb.slice(sb.indexOf("'the_content'"), sb.indexOf("'wp_enqueue_scripts'"));
-    expect(f).toMatch(/'' === rv_contrib_fields_page_slug\(\)/);
-    expect(f).toContain('<div class="rv-fields-root" data-rv-sector="');
+    expect(f).toContain("$c = rv_contrib_sector_context();");
+    expect(f).toMatch(/if \( ! \$c \|\| ! in_the_loop\(\) \|\| ! is_main_query\(\)/);
+    expect(f).toContain('<div class="rv-fields-root" data-rv-sector="\' . esc_attr( $c[\'slug\'] ) . \'" data-rv-sector-group="');
+    expect(f).toContain('<div class="rv-sector-list-root" data-rv-sector-group="');
     expect(f).toMatch(/\},\s*PHP_INT_MAX - 10\s*\);/);
   });
-  it("sector pages = every child page of the Robots by Sector page (new ones too), or one named by the rv_contrib_sector_slug filter", () => {
-    expect(sb).toContain("defined( 'RV_CONTRIBUTION_SECTOR_PARENT' ) ? sanitize_title( (string) RV_CONTRIBUTION_SECTOR_PARENT ) : 'robots-by-sector'");
-    expect(sb).toContain("apply_filters( 'rv_contrib_sector_slug', $slug )");
+  it("1.9.0: BOTH sections (Robots by Sector and RoboValley Directory), current and future sectors, sector pages and the pages that list them", () => {
+    const fn = sb.slice(sb.indexOf("function rv_contrib_sections()"), sb.indexOf("/** The fields an administrator turned the button off for:"));
+    expect(fn).toContain("defined( 'RV_CONTRIBUTION_SECTOR_PARENT' ) ? sanitize_title( (string) RV_CONTRIBUTION_SECTOR_PARENT ) : 'robots-by-sector'");
+    expect(fn).toContain("defined( 'RV_CONTRIBUTION_DIRECTORY_PARENT' ) ? sanitize_title( (string) RV_CONTRIBUTION_DIRECTORY_PARENT ) : 'robovalley-directory'");
+    // the RV Sector Bar's sectors (pills): the page a pill links to is a sector page, the pill's tab its section
+    expect(fn).toContain("$group = (string) get_post_meta( $p->ID, 'rv_pill_group', true );");
+    expect(fn).toContain("get_post( (int) get_post_meta( $p->ID, 'rv_linked_page', true ) )");
+    expect(fn).toMatch(/if \( 'tab' === \$group \) \{\s*continue;/);
+    // a section's page lists its sectors (its child pages and that tab's pills); a child page of a section's page is a sector page
+    expect(fn).toMatch(/if \( \$page->post_name === \$sec\['parent'\] \) \{\s*\$group = \$key;\s*\$kind  = 'list';/);
+    expect(fn).toMatch(/if \( \$parent instanceof WP_Post && \$parent->post_name === \$sec\['parent'\] \) \{\s*\$group = \$key;\s*\$kind  = 'page';/);
+    expect(fn).toContain("'parent'      => (int) $section_page_id,");
+    // a Directory page takes the app's slug of the Robots by Sector sector with one of the same names (page title or pill label)
+    expect(fn).toMatch(/if \( 'directory' !== \$group \) \{\s*return \$slug;/);
+    expect(fn).toContain("if ( array_intersect( $keys, array_map( 'rv_contrib_name_key', $s['names'] ) ) ) {");
+    // titles as plain text: "Agriculture &#038; Dairy" (what get_the_title() gives) must read "Agriculture & Dairy"
+    expect(sb).toContain("html_entity_decode( wp_strip_all_tags( (string) $title ), ENT_QUOTES, 'UTF-8' )");
+    expect(fn).not.toContain("get_the_title(");
+    // decided per page on the server: nothing to configure for a new sector; the filters stay open to other plugins
+    for (const f of ["apply_filters( 'rv_contrib_sector_slug', $slug )", "apply_filters( 'rv_contrib_sector_group',", "apply_filters( 'rv_contrib_sector_list', $list, $group )"]) expect(fn).toContain(f);
     expect(sb).toContain("apply_filters( 'rv_contrib_field_selectors', array() )");
+    expect(sb).toContain("apply_filters( 'rv_contrib_heading_selectors', array() )");
+    expect(fn).not.toMatch(/current_user_can|is_user_logged_in|wp_get_current_user/);
   });
-  it("loads its script and stylesheet late, on sector pages only, with the version; prints them anyway if another plugin dequeued them", () => {
+  it("tells the script the kind of page, the section, source=directory and (on a list page) every sector; body classes for the theme", () => {
+    const cfg = sb.slice(sb.indexOf("function rv_contrib_fields_config()"), sb.indexOf("/* 2. The content area"));
+    expect(cfg).toMatch(/'kind'\s+=> \$c \? \$c\['kind'\] : '',/);
+    expect(cfg).toMatch(/'source'\s+=> \( \$c && 'directory' === \$c\['group'\] \) \? 'directory' : '',/);
+    expect(cfg).toMatch(/'sectors'\s+=> \$sectors,/);
+    expect(sb).toContain("$classes[] = 'list' === $c['kind'] ? 'rv-sector-list' : 'rv-sector-page';");
+  });
+  it("loads its script and stylesheet late, on sector pages and list pages only, with the version; prints them anyway if another plugin dequeued them", () => {
     const e = sb.slice(sb.indexOf("'wp_enqueue_scripts'"), sb.indexOf("'wp_print_footer_scripts'"));
-    expect(e).toMatch(/if \( '' === rv_contrib_fields_page_slug\(\) \) \{\s*return;/);
+    expect(e).toMatch(/if \( ! rv_contrib_sector_context\(\) \) \{\s*return;/);
     expect(e).toContain("plugins_url( 'assets/js/rv-sector.js', __FILE__ ), array(), RV_CONTRIB_VERSION, true");
     expect(e).toMatch(/\},\s*PHP_INT_MAX - 10\s*\);/);
     const fb = sb.slice(sb.indexOf("'wp_print_footer_scripts'"), sb.indexOf("'admin_init'"));
@@ -189,7 +218,7 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
   });
   it("shows to every visitor and role: no role, sign-in or switch check hides it; only the per-field setting does", () => {
     expect(sb).not.toMatch(/current_user_can|is_user_logged_in|RV_CONTRIBUTE_PUBLIC|is_admin\(\)/);
-    expect(sb).toContain("'off'        => rv_contrib_fields_off(),");
+    expect(sb).toMatch(/'off'\s+=> rv_contrib_fields_off\(\),/);
     expect(sb).toContain("$parts = array_map( 'sanitize_title', explode( '/', trim( (string) $line ), 2 ) );"); // cleaned, at most "<sector>/<field>"
     expect(read(DIR + "uninstall.php")).toContain("'rv_contrib_fields_off'");
   });
@@ -197,7 +226,7 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
     expect(sb).toMatch(/\$new = rv_contrib_switched\(\) \? rv_contrib_form_url\(\) : '';/);
   });
   it("1.8.0: the buttons go through the app's /contribute (routes by role on the server), carrying that live flow as ?form=", () => {
-    expect(sb).toContain("'form'       => esc_url_raw( rv_contrib_route_url( rv_contrib_fields_form_url() ) ),");
+    expect(sb).toMatch(/'form'\s+=> esc_url_raw\( rv_contrib_route_url\( rv_contrib_fields_form_url\(\) \) \),/);
   });
   it("the switch-over redirect keeps a cleaned field, resource and way back (a page cached before the switch-over)", () => {
     const hook = code.slice(code.indexOf("'template_redirect'", code.indexOf("function rv_contrib_old_slugs")), code.indexOf("'the_content'", code.indexOf("function rv_contrib_old_slugs")));
@@ -207,36 +236,20 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
   });
 });
 
-// Plugin 1.6.0 (Contribution Portal, Phase C): fields that other plugins register, sent to the app; the versioned settings.
-describe("fields added by other plugins (plugin-fields.php, 1.6.0)", () => {
-  const PF = read(DIR + "plugin-fields.php"), pf = strip(PF);
-  it("the documented API: rv_contribution_register_fields(), the rv_contribution_plugin_fields filter, the rv_contribution_register_plugins action", () => {
-    expect(pf).toContain("function rv_contribution_register_fields( $plugin_key, $args )");
-    expect(pf).toContain("apply_filters( 'rv_contribution_plugin_fields', rv_contrib_plugin_registry() )");
-    expect(pf).toContain("do_action( 'rv_contribution_register_plugins' )");
-    expect(code).toContain("require_once __DIR__ . '/plugin-fields.php';");
-    expect(PF).toContain("rv_contribution_register_fields( 'classroom-kit', array("); // the example in the file's header
+// Plugin 1.9.0: the plugin field reporting of 1.6.0-1.8.0 (plugin-fields.php: other plugins' fields and states sent, signed, to the app's
+// admin Plugins page) is gone with that module. The plugin itself stays: the embed, the contribute buttons and the redirects.
+describe("1.9.0: no plugin field reporting (the app's admin Plugins module was removed)", () => {
+  const phpFiles = (readdirSync(DIR, { recursive: true }) as string[]).filter((f) => f.endsWith(".php")).map((f) => DIR + f.replace(/\\/g, "/"));
+  it("plugin-fields.php is gone and nothing loads it; nothing posts to the app's sync address or reads the sync secret", () => {
+    expect(existsSync(DIR + "plugin-fields.php")).toBe(false);
+    expect(phpFiles.length).toBeGreaterThan(3);
+    for (const f of phpFiles) expect(strip(read(f)), f).not.toMatch(/plugin-fields\.php|api\/plugins\/sync|RV_CONTRIBUTION_SYNC_SECRET|RV_CONTRIBUTION_SYNC_URL|rv_contrib_sync_now|X-RV-Signature|rv_contribution_register_plugins|rv_contribution_plugin_fields/);
+    expect(code).not.toContain("rv_contrib_plugin_fields_settings_html"); // the settings page has no plugin section
   });
-  it("sends the list signed with the wp-config secret (HMAC-SHA256 of time and body), never storing or printing the secret", () => {
-    expect(pf).toContain("hash_hmac( 'sha256', $t . '.' . $body, $secret )");
-    expect(pf).toContain("'X-RV-Signature' => 't=' . $t . ',v1='");
-    expect(pf).toContain("defined( 'RV_CONTRIBUTION_SYNC_SECRET' ) ? (string) RV_CONTRIBUTION_SYNC_SECRET : ''");
-    expect(pf).toContain("$app . '/api/plugins/sync'");
-    expect(pf).toContain("'timeout'     => 5");
-    expect(pf).not.toMatch(/update_option\([^;]*\$secret|echo[^;]*\$secret|add_option\([^;]*\$secret/);
-  });
-  it("checks only on admin page loads (never a visitor's page), and Sync now needs manage_options and a nonce", () => {
-    expect(pf).toMatch(/add_action\(\s*'admin_init',/);
-    expect(pf).not.toMatch(/add_action\(\s*'(wp|template_redirect|wp_head|wp_footer|the_content)'/);
-    const now = pf.slice(pf.indexOf("'admin_post_rv_contrib_sync_now'"));
-    expect(now).toContain("current_user_can( 'manage_options' )");
-    expect(now).toContain("check_admin_referer( 'rv_contrib_sync_now' )");
-  });
-  it("a deleted plugin is reported (its fields are archived), an (de)activated one is re-sent; no tables, roles or capabilities", () => {
-    expect(pf).toMatch(/add_action\(\s*'deleted_plugin',/);
-    expect(pf).toContain("add_action( 'activated_plugin', 'rv_contrib_plugin_sync_later' );");
-    expect(pf).toContain("add_action( 'deactivated_plugin', 'rv_contrib_plugin_sync_later' );");
-    expect(pf).not.toMatch(/dbDelta|CREATE TABLE|\$wpdb|add_role|add_cap|wp_delete_post|wp_update_post/i);
+  it("rv_contribution_register_fields() stays, doing nothing, so a plugin that still calls it keeps working (no fatal error)", () => {
+    expect(code).toContain("if ( ! function_exists( 'rv_contribution_register_fields' ) ) {");
+    const fn = code.slice(code.indexOf("function rv_contribution_register_fields("));
+    expect(fn.slice(0, fn.indexOf("}") + 1)).toMatch(/^function rv_contribution_register_fields\( \$plugin_key = '', \$args = array\(\) \) \{[^\n]*\n\s*return false;\s*\}$/);
   });
 });
 
@@ -246,9 +259,9 @@ describe("the versioned settings (rvd_db_version, 1.6.0)", () => {
     expect(code).toMatch(/function rv_contrib_setup\(\) \{[\s\S]*rv_contrib_upgrade\(\);[\s\S]*\}\s*register_activation_hook\( __FILE__, 'rv_contrib_setup' \);/);
     expect(code).toContain("if ( (int) get_option( RV_CONTRIB_DB_OPTION, '1' ) < (int) RV_CONTRIB_DB_VERSION ) {");
   });
-  it("it only adds what is missing (add_option never overwrites); uninstall can remove the new options only on request", () => {
+  it("it never removes or overwrites a setting (1.9.0 adds nothing: the plugin field reporting's options are no longer made); uninstall removes them only on request", () => {
     const up = code.slice(code.indexOf("function rv_contrib_upgrade()"), code.indexOf("/** The pages this plugin owns"));
-    expect(up).toContain("add_option( 'rv_contrib_plugin_sync', array(), '', false );");
+    expect(up).not.toMatch(/add_option\( 'rv_contrib_plugin/);
     expect(up).not.toMatch(/delete_option|update_option\( 'rv_contrib_(?!.*DB)/);
     const u = read(DIR + "uninstall.php");
     for (const o of ["rvd_db_version", "rv_contrib_plugin_sync", "rv_contrib_plugin_files", "rv_contrib_uninstalled"]) expect(u).toContain(`'${o}'`);
@@ -263,9 +276,43 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
     expect(fn).toContain("add_query_arg( array_merge( array( 'form' => rawurlencode( (string) $form ) ), $args ), $app . '/contribute' )");
     expect(fn).toContain("array_map( 'rawurlencode', array_filter( array_map( 'strval', (array) $args ), 'strlen' ) )");
   });
-  it("the sector bar's \"+ Contribution\" button (rv-contribute-button must-use plugin, unchanged) goes through it with its filter, with the page's sector", () => {
-    expect(fn).toMatch(/add_filter\(\s*'rv_contribute_button_url',\s*function \( \$url \) \{\s*\$sector = function_exists\( 'rv_contrib_fields_page_slug' \) \? rv_contrib_fields_page_slug\(\) : '';\s*return rv_contrib_route_url\( \(string\) \$url, '' !== \$sector \? array\( 'sector' => \$sector \) : array\(\) \);/);
+  it("the sector bar's \"+ Contribution\" button (rv-contribute-button must-use plugin, unchanged) goes through it with its filter, with the page's sector (and source=directory on a Directory page)", () => {
+    const f = code.slice(code.indexOf("'rv_contribute_button_url'"), code.indexOf("'do_shortcode_tag'"));
+    expect(f).toContain("$args['sector'] = $c['slug'];");
+    expect(f).toMatch(/if \( \$c && 'directory' === \$c\['group'\] \) \{\s*\$args\['source'\] = 'directory';/);
+    expect(f).toContain("return rv_contrib_route_url( (string) $url, $args );");
     expect(read("wp-content-mu-plugins/rv-contribute-button.php")).toContain("apply_filters( 'rv_contribute_button_url', $url )"); // the hook it relies on
+  });
+  it("1.9.0: the sector bar's \"+ Suggest a field\" (each tab's) goes through it too: kind=Suggestion, the page's sector, source=directory in the Directory tab", () => {
+    const f = code.slice(code.indexOf("'do_shortcode_tag'"), code.indexOf("/** The ONE switch-over setting."));
+    expect(f).toMatch(/if \( 'rv_sector_bar' !== \$tag \|\| '' === rv_contrib_app_url\(\)/); // without the app address the bar keeps its own behaviour
+    expect(f).toContain("'kind'      => 'Suggestion',");
+    expect(f).toContain("'source'    => 'directory' === $m[2] ? 'directory' : '',");
+    expect(f).toContain("esc_url( rv_contrib_route_url( rv_contrib_fields_form_url(), $args ) )");
+    // the visitor's sign-in link and the member's button become the link; "+ Add new field" (WordPress administrators) is left alone
+    expect(f).toContain('<a class="rv-pill rv-suggest" href="[^"]*">\\+ Suggest a field</a>|<button type="button" class="rv-pill rv-suggest"[^>]*>\\+ Suggest a field</button>');
+    expect(f).not.toContain("rv-add");
+    expect(f).toMatch(/\},\s*30,\s*2\s*\);/); // after the must-use plugin's "+ Contribution" (20)
+  });
+  it("1.9.0: the rewrite's two patterns match the RV Sector Bar's real markup (views.php 2.0.0): each tab's visitor link and member button", () => {
+    const f = code.slice(code.indexOf("'do_shortcode_tag'"), code.indexOf("/** The ONE switch-over setting."));
+    const outer = f.match(/'#(\(<div class="rv-group"[^']+)#s'/)![1];
+    const inner = f.match(/preg_replace\( '#([^']+)#'/)![1];
+    const bar = '<nav class="rv-sector-bar" id="rv-sector-bar" aria-label="Robots in Every Field / RoboValley Directory"><div class="rv-fixed" role="tablist"><button type="button" class="rv-tab is-active" role="tab" aria-selected="true" data-group="robots">Robots in Every Field</button></div>'
+      + '<div class="rv-group" role="tabpanel" data-group="robots"><a class="rv-pill is-active" href="https://site.example/robots-by-sector/agriculture-dairy/" title="" aria-current="page"><img class="rv-icon" src="https://site.example/i.png" alt="" width="18" height="18"><span>Agriculture &#038; Dairy</span></a><a class="rv-pill rv-suggest" href="https://site.example/wp-login.php?redirect_to=https%3A%2F%2Fsite.example%2F">+ Suggest a field</a></div>'
+      + '<div class="rv-group" role="tabpanel" data-group="directory" hidden><button type="button" class="rv-pill rv-suggest" data-group="directory" data-label="RoboValley Directory">+ Suggest a field</button></div>'
+      + '<div class="rv-group" role="tabpanel" data-group="extra" hidden><a class="rv-pill rv-add" href="https://site.example/wp-admin/post-new.php?post_type=rv_sector&#038;rv_group=extra">+ Add new field</a></div></nav>';
+    const groups = [...bar.matchAll(new RegExp(outer, "gs"))].map((m) => [m[2], new RegExp(inner).test(m[3])]);
+    expect(groups).toEqual([["robots", true], ["directory", true], ["extra", false]]); // "+ Add new field" (WordPress administrators) is never touched
+  });
+  it("1.9.0: no control characters in the plugin's PHP (a pattern with a stray backspace once matched nothing)", () => {
+    const files = (readdirSync(DIR, { recursive: true }) as string[]).filter((x) => x.endsWith(".php")).map((x) => DIR + x.replace(/\\/g, "/"));
+    for (const f of files) expect(/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(read(f)), f).toBe(false);
+  });
+  it("1.9.0: the switch-over redirect keeps the kind (exact values) and source=directory", () => {
+    const hook = code.slice(code.indexOf("'template_redirect'", code.indexOf("function rv_contrib_old_slugs")), code.indexOf("'the_content'", code.indexOf("function rv_contrib_old_slugs")));
+    expect(hook).toContain("in_array( $kind, array( 'New idea', 'Modification', 'Suggestion', 'Enhancement of existing feature' ), true )");
+    expect(hook).toContain("$to = add_query_arg( 'source', 'directory', $to );");
   });
   it("no role is decided on the website: the plugin never reads the visitor's app role for these buttons (the app does, on the server)", () => {
     expect(fn).not.toMatch(/current_user_can|is_user_logged_in|wp_get_current_user/);

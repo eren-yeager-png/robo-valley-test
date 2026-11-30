@@ -7,7 +7,8 @@ import { DataTable, Notice, PageHeader, when } from "../_components/ui";
 
 export const metadata: Metadata = { title: "Categories | RoboValley admin", robots: { index: false, follow: false } };
 
-// The six Find a Service categories are fixed in code and in the database; this page shows them, it cannot add or rename any.
+// Every Find a Service category (the service_categories table: the six built-in ones and every one an administrator added with
+// "+ Add Category" on Upload Files), in the public order, each with its live dataset. This page lists them; it cannot rename or remove any.
 export default async function CategoriesPage() {
   const admin = await requireAdminPage();
   if (admin.mustChangePassword) return null;

@@ -51,7 +51,7 @@ export const MIGRATIONS = [
   ] },
   { id: "007", title: "service categories", feature: "One live dataset per category", requires: ["005"], checks: [
     { kind: "column", table: "service_datasets", column: "category" },
-    { kind: "constraint", name: "service_datasets_category_check" },
+    { kind: "constraint", name: "service_datasets_category_check", droppedBy: "032" },
     { kind: "index", name: "service_datasets_one_active_per_category" },
     { kind: "old-index-removed", name: "service_datasets_one_active", table: "service_datasets" },
   ] },
@@ -196,19 +196,20 @@ export const MIGRATIONS = [
     { kind: "column", table: "cw_contributions", column: "is_demo" },
     { kind: "index", name: "cw_contributions_demo_idx" },
   ] },
-  { id: "030", title: "contribution portal data", feature: "The Contribution Portal: the Approved step before the publishing request, fields with their source and status (archive; delete only when unused), suggested fields, sector icons and archiving, moderators per sector, the plugin registry and the Audit Log", requires: ["024", "025", "028", "029"], checks: [
+  { id: "030", title: "contribution portal data", feature: "The Contribution Portal: the Approved step before the publishing request, fields with their source and status (archive; delete only when unused), suggested fields, sector icons and archiving, moderators per sector and the Audit Log (also a plugin registry, removed again by 033)", requires: ["024", "025", "028", "029"], checks: [
     ...["icon", "color", "archived_at"].map((column) => ({ kind: "column", table: "sectors", column })),
     { kind: "constraint", name: "sectors_style_ck" },
     { kind: "constraint", name: "sectors_archived_ck" },
-    ...["description", "icon", "source", "plugin_key", "status", "created_by"].map((column) => ({ kind: "column", table: "sector_robot_types", column })),
+    ...["description", "icon", "source", "status", "created_by"].map((column) => ({ kind: "column", table: "sector_robot_types", column })),
+    { kind: "column", table: "sector_robot_types", column: "plugin_key", droppedBy: "033" },
     { kind: "constraint", name: "sector_robot_types_status_ck" },
     { kind: "constraint", name: "sector_robot_types_source_ck" },
     { kind: "constraint", name: "sector_robot_types_icon_ck" },
-    { kind: "constraint", name: "sector_robot_types_plugin_fk" },
+    { kind: "constraint", name: "sector_robot_types_plugin_fk", droppedBy: "033" },
     fn("rv_field_status_sync"),
-    fn("rv_field_keep_plugin"),
+    { ...fn("rv_field_keep_plugin"), droppedBy: "033" },
     trigger("sector_robot_types", "sector_robot_types_status_sync", "rv_field_status_sync()"),
-    trigger("sector_robot_types", "sector_robot_types_keep_plugin", "rv_field_keep_plugin()"),
+    { ...trigger("sector_robot_types", "sector_robot_types_keep_plugin", "rv_field_keep_plugin()"), droppedBy: "033" },
     { kind: "table", table: "field_suggestions" },
     { kind: "index", name: "field_suggestions_contribution_uq" },
     ...["field_id", "reject_reason", "edited_by", "approved_by", "approved_at", "publish_requested_at", "published_by"].map((column) => ({ kind: "column", table: "cw_contributions", column })),
@@ -216,20 +217,39 @@ export const MIGRATIONS = [
     { kind: "constraint", name: "cw_contributions_approved_ck" },
     fn("cw_field_of"),
     trigger("cw_contributions", "cw_contributions_field", "cw_field_of()"),
-    { kind: "table", table: "plugins" },
-    { kind: "table", table: "plugin_fields" },
-    { kind: "constraint", name: "plugin_fields_uq" },
+    { kind: "table", table: "plugins", droppedBy: "033" },
+    { kind: "table", table: "plugin_fields", droppedBy: "033" },
+    { kind: "constraint", name: "plugin_fields_uq", droppedBy: "033" },
     { kind: "table", table: "moderator_sectors" },
     { kind: "table", table: "audit_log" },
     { kind: "index", name: "audit_log_target_idx" },
     { kind: "index", name: "audit_log_at_idx" },
     trigger("audit_log", "audit_log_append_only", "cw_append_only()"),
   ] },
-  { id: "031", title: "plugin states", feature: "The WordPress plugins' state (what the website reports, and the Admin's choice on the Plugins page) and their fields follow it: hidden while a plugin is disabled, archived when it is uninstalled", requires: ["030"], checks: [
-    { kind: "column", table: "plugins", column: "wp_state" },
-    { kind: "column", table: "plugins", column: "admin_state" },
-    { kind: "constraint", name: "plugins_effective_ck" },
-    { kind: "constraint-allows", name: "plugin_fields_state_ck", value: "'archived'" },
+  { id: "031", title: "plugin states", feature: "The WordPress plugins' state for the admin Plugins page (removed again by 033 with that module)", requires: ["030"], checks: [
+    { kind: "column", table: "plugins", column: "wp_state", droppedBy: "033" },
+    { kind: "column", table: "plugins", column: "admin_state", droppedBy: "033" },
+    { kind: "constraint", name: "plugins_effective_ck", droppedBy: "033" },
+    { kind: "constraint-allows", name: "plugin_fields_state_ck", value: "'archived'", droppedBy: "033" },
+  ] },
+  { id: "032", title: "service categories", feature: "Find a Service categories in one table: an administrator adds one (Upload Files, + Add Category) without a deploy; every dataset points at its category", requires: ["007"], checks: [
+    { kind: "table", table: "service_categories" },
+    { kind: "constraint", name: "service_categories_slug_uq" },
+    { kind: "index", name: "service_categories_name_uq" },
+    { kind: "column", table: "service_datasets", column: "category_id" },
+    { kind: "constraint", name: "service_datasets_category_fk" },
+    fn("rv_dataset_category_sync"),
+    trigger("service_datasets", "service_datasets_category_sync", "rv_dataset_category_sync()"),
+    { kind: "constraint-removed", name: "service_datasets_category_check" },
+  ] },
+  { id: "033", title: "plugins module removed", feature: "The admin Plugins module is gone: fields a plugin added are normal fields (source admin, content, status and buttons kept), and the plugin registry, its states and the keep-plugin rule are dropped", requires: ["030", "031"], checks: [
+    // the positive marker: the field source rule no longer knows 'plugin' (only then do the removals below count)
+    { kind: "constraint-forbids", name: "sector_robot_types_source_ck", value: "'plugin'" },
+    { kind: "table-removed", table: "plugins" },
+    { kind: "table-removed", table: "plugin_fields" },
+    { kind: "column-removed", table: "sector_robot_types", column: "plugin_key" },
+    { kind: "trigger-removed", table: "sector_robot_types", name: "sector_robot_types_keep_plugin" },
+    { kind: "function-removed", name: "rv_field_keep_plugin", args: [] },
   ] },
 ];
 
@@ -242,6 +262,12 @@ export function describeCheck(c) {
     case "constraint": return `constraint ${c.name}`;
     case "constraint-allows": return `constraint ${c.name} allows ${c.value}`;
     case "old-index-removed": return `old index ${c.name} replaced`;
+    case "constraint-forbids": return `constraint ${c.name} no longer allows ${c.value}`;
+    case "table-removed": return `table ${c.table} removed`;
+    case "column-removed": return `column ${c.table}.${c.column} removed`;
+    case "constraint-removed": return `constraint ${c.name} removed`;
+    case "trigger-removed": return `trigger ${c.name} on ${c.table} removed`;
+    case "function-removed": return `function ${c.name}(${c.args.join(", ")}) removed`;
     case "function": return `function ${c.name}(${c.args.join(", ")})`;
     case "trigger": return `trigger ${c.name} on ${c.table} calling ${c.calls}`;
     default: return "?";
@@ -295,6 +321,12 @@ function holds(snap, c) {
     case "constraint": return snap.constraints.has(c.name);
     case "constraint-allows": return (snap.constraintDefs?.get(c.name) ?? "").includes(c.value);
     case "old-index-removed": return !snap.indexes.has(c.name);
+    case "constraint-forbids": return snap.constraints.has(c.name) && !(snap.constraintDefs?.get(c.name) ?? "").includes(c.value);
+    case "table-removed": return !snap.tables.has(c.table);
+    case "column-removed": return !snap.columns.has(`${c.table}.${c.column}`);
+    case "constraint-removed": return !snap.constraints.has(c.name);
+    case "trigger-removed": return ![...snap.triggers, ...(snap.disabledTriggers ?? [])].some((t) => t.startsWith(`${c.table}.${c.name} -> `));
+    case "function-removed": return !snap.functions.has(`${c.name}(${c.args.join(", ")})`);
     case "function": return snap.functions.has(`${c.name}(${c.args.join(", ")})`);
     case "trigger": return snap.triggers.has(`${c.table}.${c.name} -> ${c.calls}`);
     default: return false;
@@ -306,16 +338,34 @@ const disabled = (snap, c) => c.kind === "trigger" && Boolean(snap.disabledTrigg
 /** Appended (after a space) to the description of a trigger that is there but disabled, in `absent`. The runner looks for it too. */
 export const DISABLED_NOTE = "(exists but is disabled; running the migration again does not enable it)";
 
+const REMOVED = new Set(["table-removed", "column-removed", "constraint-removed", "trigger-removed", "function-removed"]);
+/** The checks to evaluate: "removed" checks only count when the migration's positive checks are all there (see evaluate). Applied
+ *  lazily per snapshot through the closure in evaluate; here it only splits the list. */
+let removalSnap = null;
+function removalAware(checks) {
+  const positive = checks.filter((c) => !REMOVED.has(c.kind));
+  if (!removalSnap || positive.length === 0) return checks;
+  return positive.every((c) => holds(removalSnap, c)) ? checks : positive;
+}
+
 /**
  * @param {{ tables: Set<string>, columns: Set<string>, indexes: Set<string>, constraints: Set<string>, functions: Set<string>, triggers: Set<string>, disabledTriggers?: Set<string> }} snap
  * @returns {{ id: string, title: string, feature: string, status: 'applied'|'missing'|'partial', present: string[], absent: string[], blockedBy: string[] }[]}
  */
 export function evaluate(snap) {
+  removalSnap = snap;
+  // A check marked droppedBy: "0NN" is an object a LATER migration removes on purpose (033 the plugin registry, 032 the fixed category
+  // list): once that migration is applied the check counts as met, so the earlier migration still reads as applied. Whether the
+  // dropping migration is applied is decided by its own checks only (they never use droppedBy).
+  const own = new Map(MIGRATIONS.map((m) => [m.id, own_(m)]));
+  function own_(m) { return m.checks.length > 0 && m.checks.every((c) => !c.droppedBy) && removalAware(m.checks).every((c) => holds(snap, c)); }
+  const met = (c) => holds(snap, c) || (Boolean(c.droppedBy) && own.get(c.droppedBy) === true);
   const results = MIGRATIONS.map((m) => {
-    // "old index replaced" only means something once the table it belongs to exists
-    const checks = m.checks.filter((c) => c.kind !== "old-index-removed" || snap.tables.has(c.table));
-    const present = checks.filter((c) => holds(snap, c)).map(describeCheck);
-    const absent = checks.filter((c) => !holds(snap, c))
+    // "old index replaced" only means something once the table it belongs to exists; "removed" checks only once the migration's own
+    // positive checks hold (a database that never had what 032 removes is not "032 applied")
+    const checks = removalAware(m.checks.filter((c) => c.kind !== "old-index-removed" || snap.tables.has(c.table)));
+    const present = checks.filter(met).map((c) => (holds(snap, c) ? describeCheck(c) : `${describeCheck(c)} (removed by ${c.droppedBy} on purpose)`));
+    const absent = checks.filter((c) => !met(c))
       .map((c) => (disabled(snap, c) ? `${describeCheck(c)} ${DISABLED_NOTE}` : describeCheck(c)));
     const status = absent.length === 0 ? "applied" : present.length === 0 ? "missing" : "partial";
     return { id: m.id, title: m.title, feature: m.feature, status, present, absent, blockedBy: [] };

@@ -41,6 +41,23 @@ const SECTOR_INFO = `(function(){
     tables:tables};
 })()`;
 const overlap = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+// 1.9.0: a page that lists sectors: every heading row (its heading text, its button's address and box, the heading's box)
+const LIST_INFO = `(function(){
+  function r(e){if(!e)return null;var b=e.getBoundingClientRect();return {top:Math.round(b.top),bottom:Math.round(b.bottom),left:Math.round(b.left),right:Math.round(b.right),width:Math.round(b.width),height:Math.round(b.height)};}
+  function vis(a){if(!a)return false;var c=getComputedStyle(a);return a.offsetWidth>0&&a.offsetHeight>0&&c.visibility==='visible'&&c.opacity==='1'&&c.display!=='none';}
+  var rows=Array.from(document.querySelectorAll('.rv-sector-headrow')).map(function(row){var h=row.querySelector('.rv-sector-headrow__text > :first-child'),d=row.querySelector('.rv-sector-headrow__text > :nth-child(2)'),a=row.querySelector('.rv-contribute-btn--header');
+    return {heading:h?h.textContent.replace(/\\s+/g,' ').trim():'',desc:d?d.textContent.trim():'',href:a?a.getAttribute('href'):null,visible:vis(a),btn:r(a),head:r(h),text:r(row.querySelector('.rv-sector-headrow__text')),descColor:d?getComputedStyle(d).color:''};});
+  var title=document.querySelector('.entry-header .entry-title, h1.entry-title');
+  return {rows:rows,titleHasButton:!!(title&&title.closest('.rv-sector-headrow')),fields:document.querySelectorAll('.rv-contribute-btn--field').length,
+    hscroll:document.documentElement.scrollWidth>window.innerWidth+1,vw:window.innerWidth,
+    others:Array.from(document.querySelectorAll('.rv-sector-list-root h2, .rv-sector-list-root h3')).filter(function(h){return !h.closest('.rv-sector-headrow')}).map(function(h){return h.textContent.trim()})};
+})()`;
+// records in window.name (kept across the same-site redirect to the app) whether the member's form panel or the page's own heading was
+// ever visible on the website page, checked every 10 ms from the first moment of the page: "rv-panel-seen: <what> at <ms>"
+const PANEL_WATCH = (site) => `(function(){if(location.origin!==${JSON.stringify(site)})return;window.name='';var t0=performance.now(),t=setInterval(function(){
+  var p=document.getElementById('rv-c2')||document.querySelector('.rv-cw-root .rv-panel'),h=document.querySelector('.entry-title');
+  function seen(e){return !!e&&getComputedStyle(e).visibility==='visible'&&e.offsetHeight>0;}
+  if(seen(p)||(p&&seen(h))){window.name='rv-panel-seen: '+(seen(p)?'panel':'heading')+' at '+Math.round(performance.now()-t0)+' ms';clearInterval(t);}},10);})()`;
 // The lowest text contrast (WCAG ratio) among the elements matching a selector, against the background actually behind each one.
 const CONTRAST = (sel) => `(function(){function rgb(c){return (c.match(/[0-9.]+/g)||[]).map(Number)}
   function lum(c){var a=rgb(c).slice(0,3).map(function(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});return 0.2126*a[0]+0.7152*a[1]+0.0722*a[2]}
@@ -120,7 +137,8 @@ try {
   let info = await sectorPage();
   check("S1 one '+ Contribute to this sector' in the header, visible, through the app's /contribute with the current form and the sector (switch OFF)",
     info.headers === 1 && info.text === "Contribute to this sector" && info.visible && routed(info.href, `${W}/contribute-now/`, "agriculture-dairy"), { headers: info.headers, text: info.text, href: info.href, visible: info.visible });
-  check("S2 title on the left, the button on the right of the same header row", info.title && info.head && info.title.right <= info.head.left && Math.abs(info.head.top - info.title.top) < 80, { title: info.title, head: info.head });
+  check("S2 title on the left, the button on the right of the same heading row, vertically centred on it", info.title && info.head && info.title.right <= info.head.left
+    && Math.abs((info.head.top + info.head.bottom) / 2 - (info.title.top + info.title.bottom) / 2) <= 6, { title: info.title, head: info.head });
   check("S3 white with a green border, green bold text, 8px corners", info.style && info.style.border === "rgb(35, 122, 51)" && info.style.bg === "rgb(255, 255, 255)" && info.style.color === "rgb(35, 122, 51)" && info.style.radius === "8px" && Number(info.style.weight) >= 700, info.style);
   const ids = info.fields.map((f) => f.id);
   check("S4 every field has its own visible button: the page's fields, the plugin's field and the field added by JavaScript after loading",
@@ -134,9 +152,8 @@ try {
   check("S8 long addresses wrap (no sideways scrolling); every table sits in its own scroll box", !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.wrapped && t.inside)
     && (await ev("Array.from(document.querySelectorAll('.rv-fields-root p')).every(function(p){return p.scrollWidth<=p.clientWidth+1})")), { hscroll: info.hscroll, tables: info.tables });
   await shot(join(out, "s-sector-desktop.png"));
-  await ev("window.scrollTo(0, 900)"); await sleep(300);
-  const scrolled = await ev(SECTOR_INFO);
-  check("S9 the header button stays in the top-right while the page scrolls (sticky)", scrolled.head && scrolled.head.top >= 0 && scrolled.head.top < 150 && scrolled.visible, scrolled.head);
+  check("S9 THE heading row: the theme's own title moved into it (inside the theme's header, so its styles still apply), the button after it",
+    await ev("(function(){var row=document.querySelector('.entry-header > .rv-sector-headrow');return !!row&&!!row.querySelector('.rv-sector-headrow__text > h1.entry-title')&&row.lastElementChild.matches('.rv-sector-headrow__cta')})()"));
   await viewport(1366, 560); await ev("window.scrollTo(0, 0)"); await sleep(200);
   const about = fieldOf(await ev(SECTOR_INFO), "about-this-sector");
   await ev(`window.scrollTo(0, ${about.box.top + 120})`); await sleep(300);
@@ -166,28 +183,102 @@ try {
   const back = await ev(SECTOR_INFO);
   check("S15 removed or hidden by a script, the buttons come straight back", back.visible && back.fields.length === info.fields.length && back.fields.every((f) => f.visible), { header: back.visible, fields: back.fields.map((f) => [f.id, f.visible]) });
   check("S16 a sector page with its title switched off still has the header button", (await sectorPage(`${W}/robots-by-sector/healthcare/`)).headers === 1 && (await ev(SECTOR_INFO)).visible);
-  for (const p of ["/about-us/", "/news/", "/robots-by-sector/"]) {
+  for (const p of ["/about-us/", "/news/"]) {
     await go(W + p);
-    check(`S17 not a sector page (${p}): no contribute buttons and no button script`, (await ev("document.querySelectorAll('.rv-contribute-btn').length === 0 && !document.querySelector('script[src*=\"rv-sector.js\"]')")));
+    // (the RV Sector Bar in the site's header has its own "+ Contribution" button on every page: not ours, not counted)
+    check(`S17 not a sector page or a list of sectors (${p}): no contribute buttons and no button script`, (await ev("Array.from(document.querySelectorAll('.rv-contribute-btn')).filter(function(a){return !a.closest('.rv-sector-bar')}).length === 0 && !document.querySelector('script[src*=\"rv-sector.js\"]')")));
   }
   await viewport(390, 844);
   info = await sectorPage();
-  check("S18 phone: the header button is below the title at full width", info.head.top >= info.title.bottom - 1 && info.head.width >= info.vw * 0.8, { title: info.title, head: info.head, vw: info.vw });
+  check("S18 phone: the header button is below the title (and its description) at full width", info.head.top >= info.title.bottom - 1 && info.head.width >= info.vw * 0.8, { title: info.title, head: info.head, vw: info.vw });
   check("S19 phone: every field's button spans the field's full inner width at the bottom of its field; no sideways scrolling; the wide table scrolls inside its card",
     info.fields.every((f) => f.visible && f.btn.width >= f.inner - 2) && !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.scrolls && t.inside), { fields: info.fields.map((f) => [f.id, f.btn && f.btn.width, f.inner]), hscroll: info.hscroll, tables: info.tables });
   await shot(join(out, "s-sector-mobile.png"));
   await viewport(1366, 900);
 
+  // ---------------------------------------------------------------- H. 1.9.0: EVERY sector heading, both sections, sector lists too
+  const listPage = async (url) => { await go(url, "!!document.querySelector('.rv-sector-headrow .rv-contribute-btn--header')"); await sleep(400); return ev(LIST_INFO); };
+  const rowOf = (l, t) => l.rows.find((x) => x.heading.indexOf(t) === 0);
+  const asked = (row) => { try { const u = new URL(row.href); return { at: u.origin + u.pathname, form: u.searchParams.get("form"), sector: u.searchParams.get("sector"), source: u.searchParams.get("source"), path: u.searchParams.get("resource_path") }; } catch { return {}; } };
+  let list = await listPage(`${W}/robots-by-sector/`);
+  check("H1 Robots by Sector, the list of sectors: EVERY sector heading has its own visible button (by its name, by its link, marked, a long name); not the page title, not a heading that is no sector, no field buttons",
+    list.rows.length === 4 && list.rows.every((x) => x.visible) && !list.titleHasButton && list.fields === 0 && list.others.includes("Why robots?"), { rows: list.rows.map((x) => [x.heading, x.visible]), others: list.others, title: list.titleHasButton, fields: list.fields });
+  check("H2 each list button goes through the app's /contribute with the live form, ITS sector and \"Robots by Sector › <name>\"",
+    J([asked(rowOf(list, "Agriculture")), asked(rowOf(list, "Robots in schools")).sector, asked(rowOf(list, "Health care")).sector, asked(rowOf(list, "Construction")).sector])
+      === J([{ at: `${APP}/contribute`, form: `${W}/contribute-now/`, sector: "agriculture-dairy", source: null, path: "Robots by Sector › Agriculture and Dairy" }, "education", "healthcare", "construction-and-infrastructure"]),
+    list.rows.map((x) => asked(x)));
+  check("H3 the heading row: heading and grey description on the left, the button on the right, vertically centred",
+    list.rows.every((x) => x.text.right <= x.btn.left && Math.abs((x.btn.top + x.btn.bottom) / 2 - (x.text.top + x.text.bottom) / 2) <= 6)
+    && rowOf(list, "Agriculture").desc === "Farm and dairy robots: milking, spraying and weeding." && rowOf(list, "Agriculture").descColor !== "rgb(0, 0, 0)",
+    list.rows.map((x) => [x.heading, x.text, x.btn, x.descColor]));
+  await shot(join(out, "l-robots-list-desktop.png"));
+  list = await listPage(`${W}/robovalley-directory/`);
+  check("H4 RoboValley Directory, the list of sectors: every sector heading has its button, with source=directory, the app's sector and \"RoboValley Directory › <name>\"",
+    list.rows.length === 2 && list.rows.every((x) => x.visible)
+    && J(asked(rowOf(list, "Agriculture"))) === J({ at: `${APP}/contribute`, form: `${W}/contribute-now/`, sector: "agriculture-dairy", source: "directory", path: "RoboValley Directory › Agriculture and Dairy" }),
+    list.rows.map((x) => asked(x)));
+  await shot(join(out, "l-directory-list-desktop.png"));
+  info = await sectorPage(`${W}/robovalley-directory/agri-dairy/`);
+  const dh = new URL(info.href), df = new URL(info.fields[0].href);
+  check("H5 a RoboValley Directory sector page: the heading row and a button on every field, all with source=directory and the app's sector (agriculture-dairy, by its name)",
+    info.headers === 1 && info.visible && dh.searchParams.get("source") === "directory" && dh.searchParams.get("sector") === "agriculture-dairy"
+    && info.fields.length >= 3 && info.fields.every((f) => f.visible && new URL(f.href).searchParams.get("source") === "directory") && /^RoboValley Directory › /.test(df.searchParams.get("resource_path") || ""),
+    { header: info.href, fields: info.fields.map((f) => f.href) });
+  await shot(join(out, "l-directory-sector-desktop.png"));
+  // a sector published later: its page and its heading on the list get their buttons at once, with no code and no setting
+  const before = wp(["post", "list", "--post_type=page", "--name=robots-by-sector", "--field=post_content"]);
+  const parentId = wp(["post", "list", "--post_type=page", "--name=robots-by-sector", "--field=ID"]).trim();
+  const newId = wp(["post", "create", "--post_type=page", "--post_status=publish", "--post_title=Space Robotics", "--post_name=space-robotics", `--post_parent=${parentId}`, "--post_content=<section><h2>Rovers</h2><p>Robots on other planets.</p></section>", "--porcelain"]).trim().split("\n").pop();
+  try {
+    wp(["post", "update", parentId, `--post_content=${before.trim()}<h2>Space Robotics</h2><p>Robots in orbit and on other planets.</p>`]);
+    list = await listPage(`${W}/robots-by-sector/`);
+    info = await go(`${W}/robots-by-sector/space-robotics/`, "!!document.querySelector('.rv-contribute-btn--header')").then(() => ev(SECTOR_INFO));
+    check("H6 a sector published later: its heading on the list and its own page get their buttons by themselves (sector space-robotics)",
+      asked(rowOf(list, "Space Robotics")).sector === "space-robotics" && info.headers === 1 && new URL(info.href).searchParams.get("sector") === "space-robotics" && info.fields.every((f) => f.visible), { row: rowOf(list, "Space Robotics"), header: info.href });
+  } finally {
+    wp(["post", "delete", newId, "--force"]);
+    wp(["post", "update", parentId, `--post_content=${before.trim()}`]);
+  }
+  await viewport(390, 844);
+  list = await listPage(`${W}/robots-by-sector/`);
+  check("H7 phone: every list button below its heading and description at full width; the long name wraps; no sideways scrolling",
+    list.rows.every((x) => x.btn.top >= x.text.bottom - 1 && x.btn.width >= list.vw * 0.8) && rowOf(list, "Construction").head.height > 40 && !list.hscroll,
+    { rows: list.rows.map((x) => [x.heading.slice(0, 20), x.text, x.btn]), vw: list.vw, hscroll: list.hscroll });
+  await shot(join(out, "l-robots-list-mobile.png"));
+  list = await listPage(`${W}/robovalley-directory/`);
+  await shot(join(out, "l-directory-list-mobile.png"));
+  await viewport(1366, 900);
+  // the RV Sector Bar (when the rig installed it): "+ Suggest a field" in each tab goes through the app like every contribute button
+  await go(SECTOR);
+  const bar = await ev("(function(){var g=function(k){var a=document.querySelector('.rv-sector-bar .rv-group[data-group=\"'+k+'\"] a.rv-suggest');return a?a.getAttribute('href'):null};return document.querySelector('.rv-sector-bar')?{robots:g('robots'),directory:g('directory')}:null})()");
+  if (bar) {
+    const sr = new URL(bar.robots), sd = new URL(bar.directory);
+    check("H8 the sector bar's \"+ Suggest a field\" (both tabs): the app's /contribute, kind=Suggestion, the page's sector; source=directory in the Directory tab",
+      sr.origin + sr.pathname === `${APP}/contribute` && sr.searchParams.get("kind") === "Suggestion" && sr.searchParams.get("sector") === "agriculture-dairy" && !sr.searchParams.get("source")
+      && sd.searchParams.get("kind") === "Suggestion" && sd.searchParams.get("source") === "directory" && sr.searchParams.get("form") === `${W}/contribute-now/`, bar);
+  } else console.log("SKIP H8 the RV Sector Bar is not installed on this site (rig.mjs wp-up with RV_SECTOR_BAR_ZIP)");
+
   // ---------------------------------------------------------------- R. every contribute button routes by role (the app decides on its server)
   check("app sign-in (admin)", (await signIn("admin")) === 200);
   info = await sectorPage();
   let at = await land(info.href);
-  check("R1 administrator: the header button opens Admin > Sector Forms on that sector", at === `${APP}/admin/sector-forms?sector=agriculture-dairy`
-    && (await waitFor("/Sector form: Agriculture/.test(document.body.innerText)", 15000)), at);
+  check("R1 administrator: the header button opens Admin > Moderation on that sector", at === `${APP}/admin/moderation?sector=agriculture-dairy`
+    && (await waitFor("/Contributors for Agriculture/.test(document.body.innerText)", 15000)), at);
   info = await sectorPage();
   at = await land(fieldOf(info, "milking-robots").href);
-  check("R2 administrator: a field's button opens Sector Forms on that sector, the field highlighted", at === `${APP}/admin/sector-forms?sector=agriculture-dairy&field=milking-robots`
-    && (await waitFor("(document.querySelector('tr[data-target-field] b')||{}).textContent === 'Milking robots'", 15000)), at);
+  check("R2 administrator: a field's button opens Moderation on that sector with that field chosen in the Field filter", at === `${APP}/admin/moderation?sector=agriculture-dairy&field=milking-robots`
+    && (await waitFor("(document.querySelector('select[data-f=\"field\"]')||{}).value === 'milking-robots'", 15000)), at);
+  list = await listPage(`${W}/robots-by-sector/`);
+  at = await land(rowOf(list, "Robots in schools").href);
+  check("R2b administrator: a list page's sector button opens Moderation on that sector", at === `${APP}/admin/moderation?sector=education`, at);
+  // the member's form page opened directly (an old link): the panel and the page's heading never show; the whole page goes to Moderation
+  const watch = await send("Page.addScriptToEvaluateOnNewDocument", { source: PANEL_WATCH(W) });
+  try {
+    at = await land(`${W}/contribute-now/?sector=agriculture-dairy`);
+    check("R7 administrator opening the member form's page directly: lands on Moderation on that sector; the panel and its heading never appeared", at === `${APP}/admin/moderation?sector=agriculture-dairy` && !String(await ev("window.name")).startsWith("rv-panel-seen"), { at, seen: await ev("window.name") });
+  } finally {
+    await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: watch.result.identifier });
+  }
   check("app sign-in (moderator)", (await signIn("mod")) === 200);
   info = await sectorPage();
   at = await land(info.href);
@@ -203,8 +294,8 @@ try {
   check("R5 signed out: the header button opens the sign-in page, which keeps the way back to /contribute", at.startsWith(`${APP}/login?returnTo=${encodeURIComponent("/contribute?")}`), at);
   await setVal("#login-email", WHO.admin.email); await setVal("#login-password", pw.admin);
   await click('button[type="submit"]');
-  await waitFor(`location.href === ${J(`${APP}/admin/sector-forms?sector=agriculture-dairy`)}`, 25000);
-  check("R6 ... and after signing in as an administrator: Sector Forms on that sector (routed by role)", (await ev("location.href")) === `${APP}/admin/sector-forms?sector=agriculture-dairy`, await ev("location.href"));
+  await waitFor(`location.href === ${J(`${APP}/admin/moderation?sector=agriculture-dairy`)}`, 25000);
+  check("R6 ... and after signing in as an administrator: Moderation on that sector (routed by role)", (await ev("location.href")) === `${APP}/admin/moderation?sector=agriculture-dairy`, await ev("location.href"));
 
   // ---------------------------------------------------------------- B. switch ON
   wp(["option", "update", "rv_contrib_switch_over", "1"]);

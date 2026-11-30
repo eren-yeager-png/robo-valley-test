@@ -62,7 +62,47 @@
 		guest.hidden = false;
 		memberArea.hidden = true;
 	}
-	/* Administrators and moderators review contributions and cannot send one (the app refuses with 403): a short note instead of the form */
+	/* An administrator or moderator never sees this panel: until the app says who is signed in nothing of it shows (rv-c2-checking,
+	   also on the page's own heading), and a reviewer is then sent on, through the TOP window, to the app's /contribute, which opens
+	   Moderation on the same sector (and field). The note below is only the last-resort fallback, with "Go to Moderation". */
+	function reveal() {
+		root.classList.remove( 'rv-c2-checking', 'rv-c2-leaving' );
+		document.body.classList.remove( 'rv-c2-checking', 'rv-c2-leaving' );
+	}
+	var leaving = false; // the browser started to leave this page (beforeunload fires when a navigation starts)
+	window.addEventListener( 'beforeunload', function () {
+		leaving = true;
+	} );
+	function routeReviewer() {
+		var q = new URLSearchParams( location.search ), out = new URLSearchParams(), to;
+		[ 'sector', 'field', 'kind', 'source', 'resource_path', 'resource_url', 'return_to' ].forEach( function ( k ) {
+			if ( q.get( k ) ) {
+				out.set( k, q.get( k ) );
+			}
+		} );
+		out.set( 'form', location.origin + location.pathname );
+		to = api + '/contribute?' + out.toString();
+		// on the way out: nothing of this page shows any more, not even after the stylesheet's 5-second safety reveal (a slow answer
+		// from the app is not a failure); only the fallback below, if the browser stays, shows the note
+		root.classList.add( 'rv-c2-leaving' );
+		document.body.classList.add( 'rv-c2-leaving' );
+		try {
+			window.top.location.replace( to );
+		} catch ( e ) { // inside a frame of another site: ask the page around it, then go in the frame
+			try {
+				window.parent.postMessage( { type: 'rv-contribute-redirect', url: to }, '*' );
+			} catch ( e2 ) { /* nothing more to try */ }
+			location.replace( to );
+		}
+		setTimeout( function () { // still here: the browser did not leave the page, so the note (with Go to Moderation) after all
+			if ( leaving ) {
+				return; // it IS leaving (the next page is only slow to answer): nothing of this page shows
+			}
+			showReviewer();
+			reveal();
+		}, 3000 );
+	}
+	/* Administrators and moderators review contributions and cannot send one (the app refuses with 403): the fallback note */
 	function showReviewer() {
 		me = null;
 		guest.hidden = true;
@@ -72,10 +112,17 @@
 		note.id = 'rv-c2-reviewer';
 		note.setAttribute( 'role', 'status' );
 		note.appendChild( document.createTextNode( 'You are signed in to RoboValley as an administrator or moderator. Reviewers do not send contributions: sign in with a member account to contribute, or review contributions in ' ) );
-		link.href = api + '/moderation';
+		link.href = api + '/admin/moderation';
 		link.textContent = 'Moderation';
 		note.appendChild( link );
 		note.appendChild( document.createTextNode( '. ' ) );
+		var go = document.createElement( 'a' ); // 0.1.17: one clear way on
+		go.href = api + '/admin/moderation';
+		go.className = 'rv-c2-go';
+		go.id = 'rv-c2-go-moderation';
+		go.textContent = 'Go to Moderation';
+		note.appendChild( go );
+		note.appendChild( document.createTextNode( ' ' ) );
 		if ( ! signOutHere ) {
 			guest.parentNode.insertBefore( note, guest );
 			return;
@@ -843,17 +890,21 @@
 	photoCount();
 	if ( ! api ) {
 		$( '#rv-c2-unavailable' ).hidden = false;
+		reveal();
 		return;
 	}
 	call( 'GET', '/api/auth/me' ).then( function ( r ) {
 		if ( r.ok && r.body && r.body.role && r.body.reviewer === true ) {
-			showReviewer();
-		} else if ( r.ok && r.body && r.body.role ) {
+			routeReviewer(); // nothing was shown; the panel stays hidden while the browser leaves
+			return;
+		}
+		if ( r.ok && r.body && r.body.role ) {
 			showMember( { firstName: r.body.firstName, role: r.body.role, stakeholder: r.body.stakeholder || '' } );
 		} else if ( r.status === 0 ) {
 			$( '#rv-c2-unavailable' ).hidden = false;
 		} else {
 			showGuest();
 		}
+		reveal();
 	} );
 }() );

@@ -58,11 +58,12 @@ describe("admin top bar: one account control", () => {
 });
 
 describe("admin shell", () => {
-  it("shows the sixteen sections with the current page highlighted, and no standalone email or Sign out button", () => {
+  it("shows the fifteen sections with the current page highlighted, and no standalone email or Sign out button", () => {
     h.path = "/admin/users";
     render(<AdminShell landingUrl={LANDING} locked={false}><p>body</p></AdminShell>);
     const nav = screen.getByRole("navigation");
-    expect(within(nav).getAllByRole("link")).toHaveLength(16); // the Contribution Portal's pages first (Overview, Publish Requests, Moderation, Sector Forms, Sectors, Plugins, Users & Roles, Community Ideas, Audit Log), then the data pages and Settings
+    expect(within(nav).getAllByRole("link")).toHaveLength(15); // the Contribution Portal's pages first (Overview, Publish Requests, Moderation, Sector Forms, Sectors, Users & Roles, Community Ideas, Audit Log), then the data pages and Settings
+    expect(within(nav).queryByRole("link", { name: /Plugins/ })).toBeNull(); // the Plugins module was removed
     expect(within(nav).getByRole("link", { name: /Users & Roles/ }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: /Overview/ }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Users & Roles");

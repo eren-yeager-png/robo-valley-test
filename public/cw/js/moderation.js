@@ -39,7 +39,10 @@ export async function mount(el, opts = {}) {
   const adapter = opts.adapter || new PortalRest(opts.base || "");
   const form = opts.form || "/contribute-now/";
   const here = () => opts.returnTo || (typeof location !== "undefined" ? location.href : "");
-  const st = { sector: opts.sector || "", tab: MODERATION_TABS.some((t) => t[0] === opts.tab) ? opts.tab : "all", q: "", sort: "new", cat: "", page: 1, data: null, sectors: [] };
+  // sector "all": every sector this reviewer reviews (the "All sectors" card; a contribute button without a sector opens it).
+  // field: a contribute button's field (?field=), preselected in the Field filter when it is a field Moderation knows.
+  const slugOk = (v) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(v || "")) ? String(v) : "";
+  const st = { sector: opts.sector || "", field: slugOk(opts.field), tab: MODERATION_TABS.some((t) => t[0] === opts.tab) ? opts.tab : "all", q: "", sort: "new", cat: "", page: 1, data: null, sectors: [] };
   el.classList.add("rv-cw-root", "rv-pp");
   try { st.sectors = (await adapter.formConfig()).sectors || []; } catch { st.sectors = []; }
 
@@ -57,7 +60,8 @@ export async function mount(el, opts = {}) {
 
   const rowsOf = () => (st.data && st.data.rows) || [];
   function shown() {
-    const rows = rowsOf().filter((r) => inTab(MODERATION_TABS, st.tab, r.display) && matches(st.q, r.title, r.contributor, r.code) && (!st.cat || (r.categories || []).includes(st.cat)));
+    const rows = rowsOf().filter((r) => inTab(MODERATION_TABS, st.tab, r.display) && matches(st.q, r.title, r.contributor, r.code) && (!st.cat || (r.categories || []).includes(st.cat))
+      && (!st.field || r.field === st.field));
     return rows.sort((a, b) => (st.sort === "old" ? 1 : -1) * String(a.sentAt || "").localeCompare(String(b.sentAt || "")));
   }
 
@@ -74,7 +78,7 @@ export async function mount(el, opts = {}) {
     return out.join("");
   }
   const rowHtml = (r) => `<tr data-row="${esc(r.key)}">
-    <td class="rv-pp-col-title"><b>${esc(r.title)}</b><span class="rv-pp-sub">${esc(r.code)} · ${esc(SOURCE[r.source] || "")}${r.alsoIn && r.alsoIn.length ? ` · Also in: ${esc(r.alsoIn.join(", "))}` : ""}</span></td>
+    <td class="rv-pp-col-title"><b>${esc(r.title)}</b><span class="rv-pp-sub">${esc(r.code)} · ${esc(SOURCE[r.source] || "")}${st.sector === "all" && r.sectorName ? ` · ${esc(r.sectorName)}` : ""}${r.alsoIn && r.alsoIn.length ? ` · Also in: ${esc(r.alsoIn.join(", "))}` : ""}</span></td>
     <td>${esc(r.contributor)}${r.contributorType ? `<span class="rv-pp-sub">${esc(r.contributorType)}</span>` : ""}</td>
     <td>${statusBadge(r.display, r.decision ? `${r.decision.label}${r.decision.at ? ` · ${fmtSent(r.decision.at)}` : ""}` : r.note)}</td>
     <td class="rv-pp-col-sent">${sentHtml(r.sentAt)}</td>
@@ -99,20 +103,27 @@ export async function mount(el, opts = {}) {
     }));
     const counts = tabCounts(MODERATION_TABS, rowsOf());
     const cats = Array.from(new Set(rowsOf().flatMap((r) => r.categories || []))).sort();
-    const actions = s ? `${headerButtonHtml(contributeHref(form, { sector: s.slug, returnTo: here() }))}${d.exportUrl ? `<a class="btn" href="${esc(d.exportUrl)}" download>Export CSV</a>` : ""}` : "";
+    const all = Boolean(s) && s.slug === "all";
+    const actions = s ? `${headerButtonHtml(contributeHref(form, { sector: all ? "" : s.slug, returnTo: here() }))}${d.exportUrl ? `<a class="btn" href="${esc(d.exportUrl)}" download>Export CSV</a>` : ""}` : "";
     const fields = (d.fields || []);
+    // the Field filter: the sector's fields (Sector Forms), or in "All sectors" the fields the contributions name
+    const fieldNames = new Map(fields.map((f) => [f.slug, f.name]));
+    for (const r of rowsOf()) if (r.field && !fieldNames.has(r.field)) fieldNames.set(r.field, r.field.replace(/-/g, " "));
+    if (st.field && !fieldNames.has(st.field)) st.field = ""; // a field Moderation does not know (e.g. a page section): no filter
     const body = s ? `${tabsHtml(MODERATION_TABS.map(([k, l]) => [k, l, counts[k], k === "pending" && counts[k] ? "amber" : ""]), st.tab, { label: "Status", controls: "rv-mod-list" })}
       <form class="rv-pp-filters" role="search" aria-label="Filter contributions" data-filters>
         <label>Search title or contributor<input type="search" data-f="q" value="${esc(st.q)}" maxlength="100" placeholder="Search…"></label>
         ${cats.length ? `<label>Directory category<select data-f="cat"><option value="">All categories</option>${cats.map((c) => `<option value="${esc(c)}"${c === st.cat ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : ""}
+        ${fieldNames.size ? `<label>Field<select data-f="field"><option value="">All fields</option>${Array.from(fieldNames).sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => `<option value="${esc(k)}"${k === st.field ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
         <label>Sort<select data-f="sort"><option value="new"${st.sort === "new" ? " selected" : ""}>Newest first</option><option value="old"${st.sort === "old" ? " selected" : ""}>Oldest first</option></select></label>
       </form>
       <div id="rv-mod-list" role="tabpanel" aria-labelledby="rv-pp-tab-${esc(st.tab)}" data-list>${listHtml()}</div>
-      ${fields.length ? `<details class="rv-pp-fieldsro"><summary>Fields in ${esc(s.name)} (read-only, from Sector Forms)</summary><ul class="rv-pp-fieldlist">${fields.map((f) => `<li><span class="rv-pp-fieldname"><b>${esc(f.name)}</b>${slugHtml(f.slug)}</span>${sourceBadge(f.source, f.pluginName)}${f.active ? "" : ' <span class="rv-pp-tag">Hidden</span>'}</li>`).join("")}</ul></details>` : ""}
+      ${fields.length ? `<details class="rv-pp-fieldsro"><summary>Fields in ${esc(s.name)} (read-only, from Sector Forms)</summary><ul class="rv-pp-fieldlist">${fields.map((f) => `<li><span class="rv-pp-fieldname"><b>${esc(f.name)}</b>${slugHtml(f.slug)}</span>${sourceBadge(f.source)}${f.active ? "" : ' <span class="rv-pp-tag">Hidden</span>'}</li>`).join("")}</ul></details>` : ""}
       <div data-msg aria-live="polite"></div>` : "";
     el.innerHTML = `${pageHeader({ title: TITLE, desc: DESC, id: "rv-mod-h" })}
-      ${d.sectors.length ? sectorGridHtml({ sectors: cards, selected: st.sector, label: "Sectors" }) : noticeHtml("info", "No sectors yet.")}
-      ${s ? panelHtml({ heading: `Contributors for ${s.name}`, sub: PANEL_SUB, id: "rv-mod-panel-h", actions, body }) : ""}`;
+      ${d.sectors.length ? sectorGridHtml({ sectors: cards, selected: all ? "" : st.sector, label: "Sectors",
+        all: { name: "All sectors", meta: `${plural(d.sectors.reduce((n, x) => n + x.total, 0), "contribution")} · ${d.sectors.reduce((n, x) => n + x.pending, 0)} pending` } }) : noticeHtml("info", "No sectors yet.")}
+      ${s ? panelHtml({ heading: all ? "Contributors in all your sectors" : `Contributors for ${s.name}`, sub: PANEL_SUB, id: "rv-mod-panel-h", actions, body }) : ""}`;
     bindSectorGrid(el, pick);
     bindTabs(el, (k, keyboard) => { st.tab = k; st.page = 1; render(); if (keyboard) { const t = el.querySelector(`[data-tab="${k}"]`); if (t) t.focus(); } });
     bindList();
@@ -132,9 +143,10 @@ export async function mount(el, opts = {}) {
     el.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => act(b.getAttribute("data-act"), b.getAttribute("data-key"), b)));
   }
 
-  async function pick(slug) {
-    if (!slug || slug === st.sector) return;
-    st.sector = slug; st.tab = "all"; st.q = ""; st.cat = ""; st.page = 1;
+  async function pick(card) {
+    const slug = card || "all"; // the "All sectors" card carries an empty slug
+    if (slug === st.sector) return;
+    st.sector = slug; st.tab = "all"; st.q = ""; st.cat = ""; st.field = ""; st.page = 1;
     if (opts.onSector) opts.onSector(slug);
     else if (typeof history !== "undefined" && opts.basePath) history.replaceState(null, "", `${opts.basePath}?sector=${encodeURIComponent(slug)}`);
     if (await load()) { render(); const c = el.querySelector(`.rv-sg [data-sector="${slug}"]`); if (c) c.focus(); }

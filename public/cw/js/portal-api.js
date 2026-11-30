@@ -8,7 +8,6 @@
 //   auditLog(query)           the Audit Log (admins)
 //   Contribution Portal, migration 030 (admins): deleteField (only an unused field), decideSuggestion (approve / reject a suggested field),
 //   addSector / changeSector (Admin > Sectors), setReviewerSectors (Users & Roles: the sectors a moderator reviews)
-//   Phase C (admins): plugins (the Plugins page's list), changePlugin(key, { enabled } | { action: "uninstall" })
 import { RestAdapter } from "./api.js";
 
 const q = (o) => {
@@ -38,8 +37,6 @@ export class PortalRest extends RestAdapter {
     return this.call(`/api/admin/sectors/${encodeURIComponent(slug)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change) });
   }
   setReviewerSectors(userId, sectors) { return this.post("/api/admin/moderators/sectors", { userId, sectors }); }
-  plugins() { return this.call("/api/admin/plugins"); }
-  changePlugin(key, body) { return this.post(`/api/admin/plugins/${encodeURIComponent(key)}`, body); }
   auditLog(query = {}) { return this.call(`/api/admin/audit-log${q(query)}`); }
   sectorCounts() { return this.call("/api/admin/sector-counts"); }
 }

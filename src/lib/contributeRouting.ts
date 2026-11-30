@@ -1,14 +1,17 @@
 // Where a "contribute" button leads, decided in ONE place by the signed-in person's role. Every entry point (the website's
-// "+ Contribution" button, the sector header button, the field buttons, "+ Suggest a field", and the same buttons in the app) links
-// to the app's /contribute address (src/app/contribute/route.ts), which reads the session on the server and redirects:
-//   administrator           -> Admin > Sector Forms, on the button's sector (and field) when it has one; "+ Suggest a field" opens
-//                              the sector's Suggested fields tab
-//   moderator (not admin)   -> Moderation, on the button's sector when it has one
+// "+ Contribution" button, every "+ Contribute to this sector" on a sector heading, the field buttons, "+ Suggest a field", and the
+// same buttons in the app) links to the app's /contribute address (src/app/contribute/route.ts), which reads the session on the
+// server and redirects:
+//   administrator           -> Admin > Moderation, the multi-sector view: the button's sector (and field) preselected when it has
+//                              one, otherwise all sectors (?sector=all)
+//   moderator (not admin)   -> Moderation, their assigned sectors only: the button's sector preselected when it is one of theirs
 //   member                  -> the website's contribute flow exactly as before: the form address the button carried (checked
-//                              against the site and the known form pages), with the sector, field and way back filled in
+//                              against the site and the known form pages), with the sector, field and way back filled in, and
+//                              source=directory when the click started in the RoboValley Directory
 //   signed out              -> sign in, then this same address again, which then routes by role
-// Reviewers do not send contributions; the form's own "reviewers do not send contributions" message stays only as the fallback for
-// someone who opens the form page directly. Pure (no Node or Next imports) so the route, the sign-in page and the tests share it.
+// Reviewers never see the member contribute panel: the buttons lead here, and the website form itself sends a reviewer on before it
+// shows anything (its "reviewers do not send contributions" message is only the last-resort fallback, with "Go to Moderation").
+// Pure (no Node or Next imports) so the route, the sign-in page and the tests share it.
 
 export type ContributeRole = "admin" | "moderator" | "member" | "signed-out";
 
@@ -21,6 +24,8 @@ export type ContributeContext = {
   field: string;
   /** One of the form's kinds ("Suggestion" for "+ Suggest a field"), or "". */
   kind: string;
+  /** "directory" when the click started in the RoboValley Directory, else "". */
+  source: string;
   resourcePath: string;
   resourceUrl: string;
   returnTo: string;
@@ -31,8 +36,10 @@ export type ContributeContext = {
 export type FormConfig = { site: string; formPaths: string[]; defaultForm: string };
 
 export const ROUTE_PATH = "/contribute";
+export const MODERATION_PATH = "/admin/moderation";
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const KINDS = ["New idea", "Modification", "Suggestion", "Enhancement of existing feature"]; // public/cw/js/lists.js KINDS
+const SOURCES = ["directory"];
 const MAX_URL = 2048;
 const MAX_ROUTE = 6000;
 
@@ -50,16 +57,18 @@ function webUrl(v: string): string {
   } catch { return ""; }
 }
 
-/** The context a button sent (?sector= or ?sector_id=, ?field= or ?field_id=, ?kind=, the resource and the way back, ?form=), cleaned. */
+/** The context a button sent (?sector= or ?sector_id=, ?field= or ?field_id=, ?kind=, ?source=, the resource and the way back,
+ *  ?form=), cleaned. */
 export function readContributeContext(p: URLSearchParams): ContributeContext {
   const rawSector = one(p, "sector", "sector_id").split(",")[0].trim().toLowerCase();
   const numeric = /^[1-9][0-9]{0,9}$/.test(rawSector) && p.get("sector") === null ? Number(rawSector) : null; // only ?sector_id=12
-  const kind = one(p, "kind");
+  const kind = one(p, "kind"), source = one(p, "source").toLowerCase();
   return {
     sector: numeric ? "" : slug(rawSector, 60),
     sectorId: numeric && Number.isSafeInteger(numeric) ? numeric : null,
     field: slug(one(p, "field", "field_id").trim().toLowerCase(), 80),
     kind: KINDS.includes(kind) ? kind : "",
+    source: SOURCES.includes(source) ? source : "",
     resourcePath: one(p, "resource_path").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300),
     resourceUrl: webUrl(one(p, "resource_url")),
     returnTo: webUrl(one(p, "return_to")),
@@ -74,6 +83,7 @@ export function contributeRoutePath(ctx: ContributeContext): string {
   else if (ctx.sectorId) q.set("sector_id", String(ctx.sectorId));
   if (ctx.field) q.set("field", ctx.field);
   if (ctx.kind) q.set("kind", ctx.kind);
+  if (ctx.source) q.set("source", ctx.source);
   if (ctx.resourcePath) q.set("resource_path", ctx.resourcePath);
   if (ctx.form) q.set("form", ctx.form);
   for (const [k, v] of [["resource_url", ctx.resourceUrl], ["return_to", ctx.returnTo]] as const) {
@@ -107,24 +117,31 @@ export function memberForm(raw: string, cfg: FormConfig): URL {
   return new URL(`${site.origin}${path}`);
 }
 
-/** Where to send this person. App pages are paths on this app; a member's form is a full website address. */
-export function contributeDestination(role: ContributeRole, ctx: ContributeContext, cfg: FormConfig): string {
+/** Moderation for a reviewer: the sector (and field) preselected, or every sector they review (?sector=all: an administrator's
+ *  every sector, a moderator's assigned ones; the server applies the limit). */
+function moderationFor(sector: string, field: string, everySector: boolean): string {
+  const q = new URLSearchParams();
+  if (sector) { q.set("sector", sector); if (field) q.set("field", field); } else if (everySector) q.set("sector", "all");
+  const s = q.toString();
+  return `${MODERATION_PATH}${s ? `?${s}` : ""}`;
+}
+
+/**
+ * Where to send this person. App pages are paths on this app; a member's form is a full website address. `allowed`: a moderator's
+ * assigned sectors (null = every sector); a sector outside them is not preselected (Moderation then opens one of theirs).
+ */
+export function contributeDestination(role: ContributeRole, ctx: ContributeContext, cfg: FormConfig, allowed: string[] | null = null): string {
   if (role === "signed-out") return `/login?returnTo=${encodeURIComponent(contributeRoutePath(ctx))}`;
-  if (role === "admin") {
-    const q = new URLSearchParams();
-    if (ctx.sector) {
-      q.set("sector", ctx.sector);
-      if (ctx.field) q.set("field", ctx.field);
-      if (ctx.kind === "Suggestion") q.set("tab", "suggested");
-    }
-    const s = q.toString();
-    return `/admin/sector-forms${s ? `?${s}` : ""}`;
+  if (role === "admin") return moderationFor(ctx.sector, ctx.field, true);
+  if (role === "moderator") {
+    const mine = ctx.sector && (allowed === null || allowed.includes(ctx.sector)) ? ctx.sector : "";
+    return moderationFor(mine, mine ? ctx.field : "", true); // ?sector=all: the server limits it to their assigned sectors
   }
-  if (role === "moderator") return `/admin/moderation${ctx.sector ? `?sector=${ctx.sector}` : ""}`;
   const u = memberForm(ctx.form, cfg);
   if (ctx.sector) u.searchParams.set("sector", ctx.sector);
   if (ctx.field) u.searchParams.set("field", ctx.field);
   if (ctx.kind) u.searchParams.set("kind", ctx.kind);
+  if (ctx.source) u.searchParams.set("source", ctx.source);
   if (ctx.resourcePath) u.searchParams.set("resource_path", ctx.resourcePath);
   if (ctx.resourceUrl) u.searchParams.set("resource_url", ctx.resourceUrl);
   if (ctx.returnTo) u.searchParams.set("return_to", ctx.returnTo);

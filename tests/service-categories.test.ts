@@ -1,5 +1,6 @@
-// Find a Service categories: the fixed allow-list, one live dataset PER category, the categories endpoint, the category
-// parameter on search, and migration 007 with its rollback. Real routes and real SQL on the in-process PostgreSQL (PGlite).
+// Find a Service categories: the categories as rows of service_categories (migration 032, read through src/lib/serviceCategories.ts),
+// one live dataset PER category, the categories endpoint, the category parameter on search, and migration 007 with its rollback.
+// Real routes and real SQL on the in-process PostgreSQL (PGlite). Adding a category: tests/add-category.test.ts.
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -18,12 +19,14 @@ import { POST as upload } from "../src/app/api/services/upload/route";
 import { POST as confirm } from "../src/app/api/services/upload/confirm/route";
 import { GET as search } from "../src/app/api/services/search/route";
 import { GET as categories } from "../src/app/api/services/categories/route";
-import { CATEGORIES, CATEGORY_SLUGS, parseCategory } from "../src/lib/serviceCategories";
+import { BUILT_IN_CATEGORIES, findCategory, isCategorySlug, loadCategories } from "../src/lib/serviceCategories";
 import { parseSearchParams } from "../src/lib/serviceDatasets";
 
 const SECRET = "unit-test-secret-unit-test-secret-1234";
 const sql = async (q: string, p?: unknown[]) => (await testDb().raw.query(q, p as never)).rows as any[];
 const read = (p: string) => readFileSync(resolve(p), "utf8");
+const NAMES = ["ATL Labs", "Robotics Labs", "STEM Labs", "3D Printing Facilities", "Robotics Training Centres", "Innovation Centres"];
+const SLUGS = ["atl-labs", "robotics-labs", "stem-labs", "3d-printing-facilities", "robotics-training-centres", "innovation-centres"];
 
 const HEAD = "School Name,State,District,Pincode,UDISE Code\n";
 const ATL = HEAD + ["Atl One,Andhra Pradesh,Guntur,522005,1", "Atl Two,Andhra Pradesh,Guntur,522005,2", "Atl Three,Telangana,Warangal,506002,3"].join("\n");
@@ -57,15 +60,32 @@ async function goLive(text: string, category: string) {
   return up.datasetId as string;
 }
 
-describe("the fixed list of categories", () => {
-  it("has exactly the six names with their slugs", () => {
-    expect(CATEGORIES.map((c) => c.name)).toEqual(["ATL Labs", "Robotics Labs", "STEM Labs", "3D Printing Facilities", "Robotics Training Centres", "Innovation Centres"]);
-    expect(CATEGORY_SLUGS).toEqual(["atl-labs", "robotics-labs", "stem-labs", "3d-printing-facilities", "robotics-training-centres", "innovation-centres"]);
+describe("the categories are rows of service_categories (migration 032)", () => {
+  const db = () => testDb().pool;
+  it("starts with exactly the six names and slugs, in their old order, and the code's fallback is the very same six", async () => {
+    const rows = await loadCategories(db());
+    expect(rows.map((c) => c.name)).toEqual(NAMES);
+    expect(rows.map((c) => c.slug)).toEqual(SLUGS);
+    // the six built-in categories (used only on a database without 032) are what 032 inserted: slugs, names, words and order
+    expect(BUILT_IN_CATEGORIES.map(({ slug, name, aliases, sortOrder }) => ({ slug, name, aliases, sortOrder })))
+      .toEqual(rows.map(({ slug, name, aliases, sortOrder }) => ({ slug, name, aliases, sortOrder })));
+    expect(rows.every((c) => Number.isInteger(c.id))).toBe(true);
   });
-  it.each(["ATL Labs", "atl-labs ", "ATL-LABS", "atl_labs", "", "atl-labs'; drop table users;--", "<script>alert(1)</script>", "constructor", "__proto__"])("%j is not a category", (v) => {
-    expect(parseCategory(v)).toBeNull();
+  it("can be read alphabetically (the admin's dropdown) as well as in the public order", async () => {
+    expect((await loadCategories(db(), { order: "name" })).map((c) => c.name))
+      .toEqual(["3D Printing Facilities", "ATL Labs", "Innovation Centres", "Robotics Labs", "Robotics Training Centres", "STEM Labs"]);
   });
-  it("accepts only an exact slug", () => { for (const s of CATEGORY_SLUGS) expect(parseCategory(s)).toBe(s); });
+  it.each(["ATL Labs", "atl-labs ", "ATL-LABS", "atl_labs", "", "atl-labs'; drop table users;--", "<script>alert(1)</script>", "constructor", "__proto__", "x".repeat(61)])("%j is not a category", async (v) => {
+    expect(await findCategory(db(), v)).toBeNull();
+  });
+  it("a well-formed slug that is no category is not one either, and a malformed one never reaches the database", async () => {
+    expect(isCategorySlug("made-up")).toBe(true);
+    expect(await findCategory(db(), "made-up")).toBeNull();
+    testDb().calls.length = 0;
+    expect(await findCategory(db(), "ATL-LABS")).toBeNull();
+    expect(testDb().calls).toEqual([]);
+  });
+  it("accepts only an exact slug", async () => { for (const s of SLUGS) expect((await findCategory(db(), s))?.slug).toBe(s); });
 });
 
 describe("upload needs a category from the list", () => {
@@ -81,7 +101,11 @@ describe("upload needs a category from the list", () => {
     expect(await sql("select category, status from service_datasets")).toEqual([{ category: "stem-labs", status: "staged" }]);
   });
   it("the database refuses a category outside the list even if the application did not", async () => {
-    await expect(sql("insert into service_datasets (uploaded_by, original_filename, file_sha256, row_count, status, category) values ($1,'f',repeat('a',64),0,'staged','made-up')", [admin.id])).rejects.toThrow();
+    await expect(sql("insert into service_datasets (uploaded_by, original_filename, file_sha256, row_count, status, category) values ($1,'f',repeat('a',64),0,'staged','made-up')", [admin.id])).rejects.toThrow(/Unknown service category/);
+  });
+  it("the staged dataset points at its category row: the id is saved with the slug (032's trigger keeps them equal)", async () => {
+    await upload(uploadReq(STEM, "stem-labs"));
+    expect(await sql("select d.category, d.category_id = c.id as same from service_datasets d join service_categories c on c.slug = 'stem-labs'")).toEqual([{ category: "stem-labs", same: true }]);
   });
 });
 
@@ -123,7 +147,7 @@ describe("GET /api/services/categories", () => {
   it("nothing uploaded: all six inactive, no default", async () => {
     const { status, body } = await cats();
     expect(status).toBe(200);
-    expect(body.categories.map((c: any) => [c.slug, c.active, c.count])).toEqual(CATEGORY_SLUGS.map((s) => [s, false, 0]));
+    expect(body.categories.map((c: any) => [c.slug, c.active, c.count])).toEqual(SLUGS.map((s) => [s, false, 0]));
     expect(body.defaultSlug).toBeNull();
   });
   it("an upload activates its category with the real count; the default is the first active in the fixed order", async () => {
@@ -175,10 +199,12 @@ describe("search by category", () => {
     expect(s.near.center).toEqual({ lat: 17.385, lng: 78.4867 });
     expect((await get("?category=atl-labs&pincode=500001&radius=5")).body.results).toEqual([]); // ATL has none in that PIN code
   });
-  it("parseSearchParams validates the category, and the radius cap is still 50", () => {
+  it("parseSearchParams checks the category's shape, the database whether it is a category; the radius cap is still 50", async () => {
     expect(parseSearchParams(new URLSearchParams("category=stem-labs"))).toMatchObject({ value: { category: "stem-labs" } });
     expect(parseSearchParams(new URLSearchParams(""))).toMatchObject({ value: { category: null } });
-    expect(parseSearchParams(new URLSearchParams("category=x"))).toEqual({ error: "category is not one of the available categories." });
+    expect(parseSearchParams(new URLSearchParams("category=ATL-LABS"))).toEqual({ error: "category is not one of the available categories." });
+    expect(parseSearchParams(new URLSearchParams("category=x"))).toMatchObject({ value: { category: "x" } }); // well-formed, but ...
+    expect(await get("?category=x")).toEqual({ status: 400, body: { success: false, error: "VALIDATION_FAILED", message: "category is not one of the available categories." } });
     expect(parseSearchParams(new URLSearchParams("pincode=110001&radius=51"))).toHaveProperty("error");
   });
   it("responses never contain demo or sample content", async () => {
@@ -192,11 +218,11 @@ describe("search by category", () => {
 
 describe("migration 007 and its rollback", () => {
   const runner = (pg: PGlite) => ({ setExpected: (n: string) => pg.query("select set_config('rv.expected_db', $1, false)", [n]), exec: (q: string) => pg.exec(q) });
-  async function before007() {
+  async function before007() { // every other migration except 032, which builds on 007 (and refuses to run without it)
     const pg = new PGlite();
     await pg.exec(read("tests/helpers/baseSchema.sql"));
     const name = String((await pg.query("select current_database() d")).rows[0]!["d" as never]);
-    for (const f of pickFiles().filter((p) => !/007_/.test(p))) await applyFile(runner(pg), name, read(f));
+    for (const f of pickFiles().filter((p) => !/[\\/](007|032)_/.test(p))) await applyFile(runner(pg), name, read(f));
     return { pg, name };
   }
   const file007 = "db/migrations/007_service_categories.sql";

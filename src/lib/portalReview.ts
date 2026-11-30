@@ -5,7 +5,7 @@
 // Either kind may be missing on an older database: it is then simply empty; both missing = not set up.
 import { FORM_NOTE, WORKFLOW_NOTE, formToPortal, workflowToPortal } from "../../public/cw/js/portal-status.js";
 import { sectorRows } from "./contributionReview";
-import { sectorForm } from "./sectorForms";
+import { fieldSlugsOfContributions, sectorForm } from "./sectorForms";
 import { roleLabel } from "./cw/lookups";
 import * as R from "./cw/shared";
 import { fieldSources } from "./portalFields";
@@ -22,6 +22,8 @@ export type PortalRow = {
   key: string; source: "workflow" | "form"; id: number; code: string; title: string; contributor: string; contributorType: string;
   status: string; display: string; note: string; sentAt: string | null; approvedBy: string | null; sector: string; sectorName: string;
   categories: string[]; alsoIn: string[]; actions: string[]; viewUrl: string | null;
+  /** the field (robot type) it is about, a slug, when known: Moderation's ?field= filter */
+  field?: string;
   /** a Rejected idea: who declined it (a Moderator) or rejected it (an Admin), and when */
   decision?: { label: string; at: string | null };
 };
@@ -73,10 +75,19 @@ function workflowRow(r: any, sectors: { slug: string; name: string }[], view: Po
     contributor: String(r.contributor_name ?? ""), contributorType: roleLabel(String(r.contributor_type ?? "")),
     status, display: workflowToPortal(status), note: (WORKFLOW_NOTE as Record<string, string>)[status] ?? "",
     sentAt: view === "requests" ? iso(r.sent_at) ?? iso(r.submitted_at) : iso(r.submitted_at), approvedBy: r.moderator_name ?? null,
-    sector: String(p.sector ?? ""), sectorName: R.sectorLabel(p.sector, sectors), categories: [], alsoIn: [],
+    sector: String(p.sector ?? ""), sectorName: R.sectorLabel(p.sector, sectors), categories: [], alsoIn: [], field: String(p.robot ?? ""),
     // an idea a Moderator approved (migration 030) waits for its publishing request: Send it to an Admin, or open it
     actions: view === "moderation" ? (R.canModeratorEdit(status) ? ["approve", "edit", "reject"] : status === APPROVED ? ["send", "view"] : ["view"]) : [], viewUrl: null,
   };
+}
+
+/** The field (robot type slug) of each item sent with the current form (contribution_scopes.robot_type_id, migrations 024-025), for
+ *  Moderation's ?field= filter. Read in one query; on a database without those tables nothing is added and nothing fails. */
+async function withFormFields(db: Db, rows: PortalRow[]): Promise<void> {
+  const ids = rows.filter((r) => r.source === "form").map((r) => r.id);
+  if (!ids.length) return;
+  const by = await fieldSlugsOfContributions(db, ids);
+  for (const r of rows) if (r.source === "form" && by.has(r.id)) r.field = by.get(r.id);
 }
 
 /** Who declined (a Moderator) or rejected (an Admin) each Rejected idea, and when: the latest decision of each. */
@@ -101,7 +112,7 @@ const formNote = (status: string, display: string, verified: boolean) =>
 
 export type PortalData = {
   view: PortalView; sectors: SectorCounts[]; sector: { slug: string; name: string } | null; rows: PortalRow[];
-  fields: { slug: string; name: string; active: boolean; source: string; pluginName: string }[];
+  fields: { slug: string; name: string; active: boolean; source: string }[];
   totals: { requests: number; publishedThisWeek: number; rejected: number; activeContributors: number } | null;
   exportUrl: string | null; isAdmin: boolean; absent: string[];
   /** approvedStep: migration 030 is applied, so a Moderator's approval is its own step (then Send publish request to Admin) */
@@ -123,32 +134,46 @@ export async function portalData(db: Db, o: { view: PortalView; sector: string; 
   const out: PortalData = { view: o.view, sectors, sector: null, rows: [], fields: [], totals: null, exportUrl: null, isAdmin: o.isAdmin, absent, features, limitedTo };
 
   if (o.view === "moderation") {
-    const pick = sectors.find((s) => s.slug === o.sector) ?? [...sectors].sort((a, b) => b.pending - a.pending)[0] ?? null;
-    if (!pick) return out;
-    out.sector = { slug: pick.slug, name: pick.name };
-    const form = await part(() => sectorRows(db as never, pick.slug), null, absent, "form");
-    for (const r of form?.rows ?? []) {
-      const display = formToPortal(r.status, r.verified);
-      if (!display) continue;
-      out.rows.push({
-        key: `f-${r.id}`, source: "form", id: r.id, code: `C-${r.id}`, title: r.title, contributor: r.contributor, contributorType: r.stakeholder,
-        status: r.status, display, note: formNote(r.status, r.display, r.verified), sentAt: r.submittedAt, approvedBy: null,
-        sector: pick.slug, sectorName: pick.name, categories: r.categories, alsoIn: r.alsoIn,
-        actions: r.status === "pending_review" && !r.verified && r.userId !== o.viewerId ? ["approve", "reject"] : [],
-        viewUrl: `/admin/moderation/${r.id}?from=${encodeURIComponent(pick.slug)}`,
-      });
+    // ?sector=all (a contribute button with no sector, or the "All sectors" card): every sector this reviewer reviews (an
+    // administrator's every sector, a moderator's assigned ones); otherwise one sector: the asked one, or the one with the most waiting
+    const every = o.sector === "all";
+    const one = sectors.find((s) => s.slug === o.sector) ?? [...sectors].sort((a, b) => b.pending - a.pending)[0] ?? null;
+    const picks = every ? sectors : one ? [one] : [];
+    if (!picks.length) return out;
+    out.sector = every ? { slug: "all", name: "All sectors" } : { slug: picks[0].slug, name: picks[0].name };
+    const seen = new Set<number>(); // an item sent with the current form can be in several sectors: listed once
+    let anyForm = false;
+    for (const pick of picks) {
+      const form = await part(() => sectorRows(db as never, pick.slug), null, absent, "form");
+      if (form) anyForm = true;
+      for (const r of form?.rows ?? []) {
+        const display = formToPortal(r.status, r.verified);
+        if (!display || seen.has(r.id)) continue;
+        seen.add(r.id);
+        out.rows.push({
+          key: `f-${r.id}`, source: "form", id: r.id, code: `C-${r.id}`, title: r.title, contributor: r.contributor, contributorType: r.stakeholder,
+          status: r.status, display, note: formNote(r.status, r.display, r.verified), sentAt: r.submittedAt, approvedBy: null,
+          sector: pick.slug, sectorName: pick.name, categories: r.categories, alsoIn: r.alsoIn,
+          actions: r.status === "pending_review" && !r.verified && r.userId !== o.viewerId ? ["approve", "reject"] : [],
+          viewUrl: `/admin/moderation/${r.id}?from=${encodeURIComponent(pick.slug)}`,
+        });
+      }
     }
-    const wf = await part(async () => (await db.query(`SELECT ${WF_COLS} FROM cw_contributions c WHERE c.proposed->>'sector' = $1 ORDER BY c.submitted_at DESC, c.id DESC`, [pick.slug])).rows, [] as any[], absent, "workflow");
+    // the ideas: one sector, the reviewer's sectors, or (an administrator's "all") every idea, "Not sure" included
+    const wf = await part(async () => (every && !limitedTo
+      ? await db.query(`SELECT ${WF_COLS} FROM cw_contributions c ORDER BY c.submitted_at DESC, c.id DESC`)
+      : await db.query(`SELECT ${WF_COLS} FROM cw_contributions c WHERE c.proposed->>'sector' = ANY($1::text[]) ORDER BY c.submitted_at DESC, c.id DESC`, [picks.map((x) => x.slug)])).rows, [] as any[], absent, "workflow");
     for (const r of wf) out.rows.push(workflowRow(r, names, "moderation"));
+    await withFormFields(db, out.rows);
     out.rows.sort((a, b) => String(b.sentAt ?? "").localeCompare(String(a.sentAt ?? "")));
     await withDecisions(db, out.rows, absent);
-    if (form) out.exportUrl = `/api/review/export?${new URLSearchParams({ sector: pick.slug, tab: "all" }).toString()}`;
-    const sf = await sectorForm(db as never, pick.slug).catch(() => null);
+    if (anyForm && !every) out.exportUrl = `/api/review/export?${new URLSearchParams({ sector: picks[0].slug, tab: "all" }).toString()}`;
+    const sf = every ? null : await sectorForm(db as never, picks[0].slug).catch(() => null);
     if (sf && sf.robotsReady) {
       // the source is stored from 030 on; before it, worked out from the members' suggestions (Phase A). Archived fields are not listed.
       const src = features.approvedStep ? null : await fieldSources(db, sf.sector, sf.robots.map((x) => x.name));
       out.fields = sf.robots.filter((x) => x.status !== "archived").map((x) => ({ slug: x.slug, name: x.name, active: x.active,
-        source: src ? src.get(x.name.toLowerCase()) ?? "admin" : x.source, pluginName: x.pluginKey ?? "" }));
+        source: src ? src.get(x.name.toLowerCase()) ?? "admin" : x.source }));
     }
     return out;
   }

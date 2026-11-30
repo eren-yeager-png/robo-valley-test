@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate": "node scripts/migrate.mjs",
+    "db:live-check": "node scripts/live-db-check.mjs",
     "seed:admin": "node --env-file-if-exists=.env.local scripts/seed-admin.mjs",
     "seed:moderator": "node --env-file-if-exists=.env.local scripts/seed-moderator.mjs",
     "seed:admins": "node --env-file-if-exists=.env.local scripts/seed-admins.mjs",
