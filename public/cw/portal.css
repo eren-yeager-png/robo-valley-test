@@ -226,6 +226,9 @@
 .rv-sf-move { display: inline-flex; gap: 4px; vertical-align: middle; }
 .rv-sf-move .btn { min-width: 36px; padding: 6px 8px; }
 .rv-pp-table tr.is-dragging td { opacity: .5; }
+/* the field a "contribute" button came from (Sector Forms ?field=): a soft amber band and a bar on the left */
+.rv-pp-table tr.is-target td { background: #FFF7E6; }
+.rv-pp-table tr.is-target td:first-child { box-shadow: inset 4px 0 0 #E0A526; }
 .rv-sf-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 4px; border: 1px solid var(--rvp-input); border-radius: 999px; background: var(--rvp-surface); color: var(--rvp-muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .rv-sf-knob { position: relative; display: inline-block; width: 34px; height: 20px; border-radius: 999px; background: #CBD5E1; transition: background .15s ease; }
 .rv-sf-knob::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; transition: transform .15s ease; }

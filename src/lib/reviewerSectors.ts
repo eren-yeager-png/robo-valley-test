@@ -110,7 +110,7 @@ export async function setReviewerSectors(pool: Pool, admin: { id: number; name: 
     return { ok: true, sectors: found.map((s) => ({ slug: String(s.slug), name: String(s.name) })) };
   } catch (e) {
     await c.query("ROLLBACK").catch(() => undefined);
-    if (missing(e)) return fail(503, "NOT_SET_UP", "Moderators per sector are not set up on this database yet (migration 030 is needed).");
+    if (missing(e)) return fail(503, "NOT_SET_UP", "Moderators per sector are not set up yet. Contact your developer.");
     throw e;
   } finally {
     c.release();

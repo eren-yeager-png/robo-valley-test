@@ -4,7 +4,7 @@
 // What it adds is flagged and visible (at least 2 ideas in every status, feedback on the rejected ones, users for every role), it can be
 // run twice, and --reset removes ONLY the demo records. In-process databases (PGlite) only.
 import { describe, expect, it } from "vitest";
-import { MAX_REAL_USERS, OLD_ID_BASE, assertDemoTarget, assertSafeDatabase, plan, resetDemo, seedDemo } from "../scripts/seed-contribution-demo.mjs";
+import { DEMO_MODERATOR_SECTORS, DEMO_PLUGINS, DEMO_PLUGIN_PREFIX, MAX_REAL_USERS, OLD_ID_BASE, assertDemoTarget, assertSafeDatabase, plan, resetDemo, seedDemo } from "../scripts/seed-contribution-demo.mjs";
 import { migratedClone } from "./helpers/migratedClone";
 
 const LOCAL = "postgresql://u:p@127.0.0.1:5432/rv_demo";
@@ -81,6 +81,14 @@ describe("apply and reset on a local database", () => {
     expect(await count(pg, "select count(*)::int n from contributions where id >= 8000000000000 and is_demo")).toBe(0); // visible in the moderation queue
     expect(await count(pg, "select count(*)::int n from cw_contribution_feedback f join cw_contributions c on c.id = f.contribution_id where c.is_demo and f.type in ('decline','reject')")).toBe(2);
     expect(await count(pg, "select count(*)::int n from users where email like '%@demo.robovalley.test' and is_moderator")).toBe(1);
+    // Contribution Portal (030/031): two demo plugins with their fields (made like the plugin sync makes them), their log lines, and the
+    // demo moderator's two sectors; a REAL plugin added before must survive the reset
+    expect(await count(pg, `select count(*)::int n from plugins where plugin_key like '${DEMO_PLUGIN_PREFIX}%'`)).toBe(DEMO_PLUGINS.length);
+    expect(await count(pg, `select count(*)::int n from plugin_fields where plugin_key like '${DEMO_PLUGIN_PREFIX}%' and state = 'created' and field_id is not null`)).toBe(3);
+    expect(await count(pg, `select count(*)::int n from sector_robot_types where source = 'plugin' and plugin_key like '${DEMO_PLUGIN_PREFIX}%'`)).toBe(3);
+    expect(await count(pg, "select count(*)::int n from audit_log where target_type = 'plugin' and actor_role = 'plugin'")).toBe(5);
+    expect(await count(pg, "select count(*)::int n from moderator_sectors m join users u on u.id = m.user_id where u.email like '%@demo.robovalley.test'")).toBe(DEMO_MODERATOR_SECTORS.length);
+    await pg.query("insert into plugins (plugin_key, name, version) values ('real-plugin', 'Real plugin', '1.0.0')");
 
     expect((await seedDemo(db)).added).toBe(0); // safe to repeat
     expect(await count(pg, "select count(*)::int n from cw_contributions where is_demo")).toBe(20);
@@ -90,6 +98,18 @@ describe("apply and reset on a local database", () => {
     expect(await count(pg, "select count(*)::int n from cw_contributions")).toBe(1); // the real idea
     expect(await count(pg, "select count(*)::int n from contributions")).toBe(1);
     expect(await count(pg, "select count(*)::int n from users where email = 'real@example.com'")).toBe(1);
+    // the demo plugins, their fields, registry rows and log lines, and the moderator flag's log rows about demo accounts are gone; the
+    // real plugin stays; a plugin's field is protected again (the trigger the reset paused is on)
+    expect(await count(pg, `select count(*)::int n from plugins where plugin_key like '${DEMO_PLUGIN_PREFIX}%'`)).toBe(0);
+    expect(await count(pg, `select count(*)::int n from plugin_fields where plugin_key like '${DEMO_PLUGIN_PREFIX}%'`)).toBe(0);
+    expect(await count(pg, "select count(*)::int n from sector_robot_types where source = 'plugin'")).toBe(0);
+    expect(await count(pg, "select count(*)::int n from audit_log where target_type = 'plugin'")).toBe(0);
+    expect(await count(pg, "select count(*)::int n from moderator_sectors")).toBe(0);
+    expect(await count(pg, "select count(*)::int n from moderator_audit where target_user_id is null and admin_id is null")).toBe(0);
+    expect(await count(pg, "select count(*)::int n from plugins where plugin_key = 'real-plugin'")).toBe(1);
+    const sid = Number(((await pg.query("select id from sectors order by id limit 1")).rows[0] as any).id);
+    await pg.query("insert into sector_robot_types (sector_id, slug, name, sort_order, source, plugin_key) values ($1, 'kept-field', 'Kept field', 999, 'plugin', 'real-plugin')", [sid]);
+    await expect(pg.query("delete from sector_robot_types where slug = 'kept-field'")).rejects.toThrow();
     // the append-only rules are on again
     await expect(pg.query("delete from cw_contribution_history")).resolves.toBeTruthy(); // nothing left to delete (no rows)
     await pg.query("insert into cw_contribution_history (contribution_id, actor, text) select id, 'A', 'x' from cw_contributions limit 1");

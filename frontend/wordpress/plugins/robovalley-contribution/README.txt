@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.7.0
+RoboValley Contribution - WordPress plugin, version 1.8.0
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -98,6 +98,14 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.8.0  Every "contribute" button goes through the app: the sector header button, the field buttons, the current form's own
+         "Contribute to this sector" button and the sector bar's "+ Contribution" button (rv-contribute-button must-use plugin,
+         through its rv_contribute_button_url filter; that file is unchanged) link to the app's /contribute address with the form
+         they open and their sector and field. The app decides on the server: administrators go to Admin > Sector Forms (that
+         sector and field), moderators to Moderation (that sector), members to the same form as before, and signed-out visitors
+         sign in first. The form's "reviewers do not send contributions" message stays as the fallback for someone who opens the
+         form page directly. The public Community Ideas page shows its plain empty state when the app answers that the ideas are
+         not set up yet, instead of an error. Nothing to configure: the app address is the one the form already uses.
   1.7.0  ONE PLUGIN: the current Contribute form (formerly the separate plugin "RoboValley Contribution (v2)", its 0.1.16 code) is
          built in: folder rv-contribution-v2/, made from that plugin's files by scripts/build-contribution-workflow.mjs (the plugin
          header left out, the version is this plugin's). Upgrading from the two plugins: upload this one; the separate one is switched

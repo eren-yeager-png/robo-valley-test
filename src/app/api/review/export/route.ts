@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     if (!out) return missing();
     return withCors(req, new Response(out.csv, { status: 200, headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${out.filename}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } }), METHODS);
   } catch (e) {
-    if (logDbError("review export", e) === "not_set_up") return withCors(req, json({ success: false, error: "NOT_SET_UP", message: "Reviewing is not set up yet (migration 019 is needed)." }, 503), METHODS);
+    if (logDbError("review export", e) === "not_set_up") return withCors(req, json({ success: false, error: "NOT_SET_UP", message: "Reviewing is not set up yet. Contact your developer." }, 503), METHODS);
     return withCors(req, json({ success: false, error: "SERVER_ERROR", message: "Something went wrong. Please try again." }, 500), METHODS);
   }
 }

@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   let filename: string | null = null;
   try {
     if (!(await tableExists(pool, "upload_attachments"))) {
-      return json({ success: false, error: "NOT_SET_UP", message: "File storage is not set up in this database yet (migration 009)." }, 503);
+      return json({ success: false, error: "NOT_SET_UP", message: "File storage is not set up yet. Contact your developer." }, 503);
     }
     if (await uploadRateLimited(pool, admin.id)) {
       return json({ success: false, error: "RATE_LIMITED", message: "Too many uploads in a short time. Please wait a few minutes." }, 429, { "Retry-After": "600" });

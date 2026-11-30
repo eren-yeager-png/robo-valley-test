@@ -5,7 +5,7 @@ import { preflight } from "../../../../lib/cors";
 import { pool } from "../../../../lib/db";
 import { guardContributor } from "../../../../lib/contributorGuard";
 import { myContributions } from "../../../../lib/cw/mine";
-import { contributeReturnPath, mineReturnPath, siteUrl } from "../../../../lib/session";
+import { mineReturnPath, siteUrl } from "../../../../lib/session";
 import { crashed, ok } from "../../../../lib/cw/respond";
 
 export const runtime = "nodejs";
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   try {
     const site = siteUrl().replace(/\/+$/, "");
     const items = await myContributions(pool as never, g.userId, { editUrl: site + mineReturnPath() });
-    return ok(req, { items, contributeUrl: site + contributeReturnPath() }, METHODS);
+    return ok(req, { items, contributeUrl: new URL("/contribute", req.url).toString() }, METHODS);
   } catch (e) {
     return crashed(req, e, METHODS, "mine");
   }

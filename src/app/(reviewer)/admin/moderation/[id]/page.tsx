@@ -34,7 +34,7 @@ export default async function ContributionPage({ params, searchParams }: { param
       // a reviewer limited to some sectors (migration 030) cannot open an item in another sector
       notYours = Boolean(await scopeProblem(pool as never, { sectors: await reviewerSectors(pool as never, me.userId, me.isAdmin) }, { form: id }));
     } catch (e) {
-      problem = logDbError("admin portal contribution", e) === "not_set_up" ? "Reviewing is not set up on this database yet (migrations 012 to 019 are needed)." : "This contribution could not be loaded. Please try again.";
+      problem = logDbError("admin portal contribution", e) === "not_set_up" ? "Reviewing is not set up yet. Contact your developer." : "This contribution could not be loaded. Please try again.";
     }
   }
   if (notYours) return (<><p className="mod-crumb"><Link href="/admin/moderation">Moderation</Link></p><Notice kind="info">{NOT_YOUR_SECTOR.message}</Notice></>);
@@ -47,7 +47,7 @@ export default async function ContributionPage({ params, searchParams }: { param
         if (from) nav = await neighbours(pool as never, from, { tab: sp.from ? sp.tab : "all", q: sp.q, category: sp.cat, sort: sp.sort, verified: sp.from ? sp.verified : undefined }, id);
       }
     } catch (e) {
-      problem = logDbError("admin portal contribution", e) === "not_set_up" ? "Reviewing is not set up on this database yet (migrations 012 to 019 are needed)." : "This contribution could not be loaded. Please try again.";
+      problem = logDbError("admin portal contribution", e) === "not_set_up" ? "Reviewing is not set up yet. Contact your developer." : "This contribution could not be loaded. Please try again.";
     }
   }
   if (problem) return (<><p className="mod-crumb"><Link href="/admin/moderation">Moderation</Link></p><Notice kind="error" title={problem} /></>);

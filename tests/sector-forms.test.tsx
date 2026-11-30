@@ -269,9 +269,9 @@ describe("before migration 024, and when the database fails", () => {
     expect((await change("agriculture-dairy", 1, { active: false })).r.status).toBe(503);
     const d = await portal();
     expect(d.r.status).toBe(200);
-    expect(d.b.robotsReady).toBe(false); // the screen says "Fields are not set up on this database yet (migration 024)" and adds nothing
+    expect(d.b.robotsReady).toBe(false); // the screen says "Fields are not set up yet. Contact your developer." and adds nothing
     expect(d.b.sectors.map((x: any) => x.name)).toContain("Agriculture & Dairy");
-    expect(readFileSync("public/cw/js/sector-forms.js", "utf8")).toContain("Fields are not set up on this database yet (migration 024)");
+    expect(readFileSync("public/cw/js/sector-forms.js", "utf8")).toContain("Fields are not set up yet. Contact your developer.");
     const form = await html(formPage("agriculture-dairy")); // the sector's questions still open
     expect(form).toContain("Questions");
     expect(form).not.toContain("Add robot type");
@@ -280,8 +280,8 @@ describe("before migration 024, and when the database fails", () => {
   it("without the sector tables (012): a setup notice, not a crash", async () => {
     testDb().failOn((sql) => (/FROM sectors/.test(sql) ? Object.assign(new Error('relation "sectors" does not exist'), { code: "42P01" }) : undefined));
     const d = await portal();
-    expect([d.r.status, d.b.message]).toEqual([503, "Sectors are not set up on this database yet."]);
-    expect(await html(formPage("agriculture-dairy"))).toContain("Sectors are not set up on this database yet");
+    expect([d.r.status, d.b.message]).toEqual([503, "Sectors are not set up yet. Contact your developer."]);
+    expect(await html(formPage("agriculture-dairy"))).toContain("Sectors are not set up yet");
   });
 
   it("a database failure: 500 with a fixed message and no details", async () => {

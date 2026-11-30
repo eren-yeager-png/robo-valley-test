@@ -23,12 +23,14 @@ const q = (sql: string, p: unknown[] = []) => testDb().raw.query(sql, p as never
 const signInAs = (id: number, role: string) => { m.cookie = createSessionToken({ id: String(id), role }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token; };
 const html = async (p: Promise<any>) => renderToStaticMarkup(await p);
 let seq = 0;
-/** THE GUARD for a screen: exactly one header button, leading to the contribute flow with this sector. */
+/** THE GUARD for a screen: exactly one header button, leading to /contribute (which routes by role) with this sector. */
 function assertHeader(h: string, slug: string) {
   const buttons = h.match(/class="rv-contribute-btn rv-contribute-btn--header" href="([^"]+)"/g) ?? [];
   expect(buttons, `${slug}: one header button`).toHaveLength(1);
   const href = /href="([^"]+)"/.exec(buttons[0]!)![1]!.replace(/&amp;/g, "&");
-  expect(new URL(href).searchParams.get("sector")).toBe(slug);
+  const u = new URL(href, "http://app.invalid");
+  expect(u.pathname).toBe("/contribute");
+  expect(u.searchParams.get("sector")).toBe(slug);
   expect(h).toContain("rv-sector-headbar");
 }
 

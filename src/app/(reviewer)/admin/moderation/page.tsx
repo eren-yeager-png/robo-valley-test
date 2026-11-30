@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { requireReviewerPage } from "../../../../lib/reviewerPage";
-import { contributeReturnPath, siteUrl } from "../../../../lib/session";
 import CwMount from "../../../_cw/CwMount";
 import "../../../_cw/cw-portal.css";
 import "../../../../../public/cw/sector.css";
@@ -20,5 +19,5 @@ export default async function ModerationPage({ searchParams }: { searchParams?: 
   if (/^[1-9]\d{0,9}$/.test(sp.item ?? "")) redirect(`/admin/moderation/${sp.item}`); // older links (/admin/moderation?item=12) open the detail page
   const sector = (sp.sector ?? "").length <= 60 && SLUG.test(sp.sector ?? "") ? sp.sector : "";
   const tab = MODERATION_TAB_KEYS.includes(sp.tab ?? "") ? sp.tab : "";
-  return <CwMount screen="moderation" options={{ sector, tab, basePath: "/admin/moderation", form: siteUrl().replace(/\/+$/, "") + contributeReturnPath() }} />;
+  return <CwMount screen="moderation" options={{ sector, tab, basePath: "/admin/moderation", form: "/contribute" }} />;
 }

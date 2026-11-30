@@ -20,7 +20,9 @@
 //   * new-workflow ideas: cw_contributions.is_demo = true (migration 029; it hides nothing);
 //   * current-form contributions: ids in the reserved range 8,000,000,000,000 .. 8,000,001,000,000 (contributions.is_demo already
 //     exists and means "hidden from the counts and the moderation queue", which would leave those pages empty);
-//   * robot types: added by a demo account (updated_by); sectors are ordinary rows that are kept.
+//   * robot types: added by a demo account (updated_by); sectors are ordinary rows that are kept;
+//   * Contribution Portal (030/031): demo plugins have the reserved plugin key prefix "rv-demo-" (their fields, registry rows and log
+//     lines go with them); the demo moderator's sectors go with the demo account.
 import bcrypt from "bcryptjs";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
@@ -68,6 +70,17 @@ export const DEMO_SECTORS = [
   { slug: "healthcare", name: "Healthcare", order: 30, robots: [["pharmacy-robots", "Pharmacy robots"], ["delivery-robots", "Delivery robots"], ["rehabilitation-robots", "Rehabilitation robots"]] },
   { slug: "education", name: "Education", order: 20, robots: [["robotic-arms", "Robotic arms"], ["humanoid-tutors", "Humanoid tutors"], ["coding-robots", "Coding robots for young learners"]] },
 ];
+// Admin > Plugins and the "Added by plugin" fields in Sector Forms (migrations 030 and 031): two plugins as a WordPress site would
+// report them, each with its fields. Removed by --reset (reserved key prefix).
+export const DEMO_PLUGIN_PREFIX = "rv-demo-";
+export const DEMO_PLUGINS = [
+  { key: "rv-demo-robot-specs", name: "Robot Specs (demo)", version: "1.2.0", description: "Demo plugin: adds robot spec sheets as fields.",
+    fields: [["agriculture-dairy", "harvest-robots", "Harvest robots"], ["manufacturing", "painting-robots", "Painting robots"]] },
+  { key: "rv-demo-safety-notes", name: "Safety Notes (demo)", version: "0.9.1", description: "Demo plugin: adds a safety field.",
+    fields: [["healthcare", "disinfection-robots", "Disinfection robots"]] },
+];
+export const DEMO_MODERATOR_SECTORS = ["agriculture-dairy", "education"]; // Users & Roles: the demo moderator reviews these two
+
 export const DEMO_USERS = [
   { key: "admin", name: "Demo Admin", role: "admin", label: "Administrator" },
   { key: "moderator", name: "Demo Moderator", role: "TC", label: "Teacher / lab in-charge", moderator: true },
@@ -147,6 +160,7 @@ export async function seedDemo(db, { log = () => {} } = {}) {
     let added = 0;
     for (const [n, it] of DEMO_IDEAS.entries()) if (await addIdea(db, it, n, ids)) added++;
     for (const f of DEMO_FORM_ITEMS) if (await addFormItem(db, f, ids)) added++;
+    if ((await db.query("SELECT to_regclass('plugin_fields') IS NOT NULL AS ok")).rows[0]?.ok === true) added += await addPortalExtras(db, ids);
     await db.query("COMMIT");
     log(`added ${added} demo records`);
     return { users: ids, passwords, added };
@@ -154,6 +168,34 @@ export async function seedDemo(db, { log = () => {} } = {}) {
     await db.query("ROLLBACK").catch(() => undefined);
     throw e;
   }
+}
+
+/** 030/031: the demo plugins (each field made the way the plugin sync makes it: a field with source 'plugin', its registry row, its log
+ *  lines) and the demo moderator's sectors. Safe to repeat: what exists is kept. */
+async function addPortalExtras(db, ids) {
+  let added = 0;
+  for (const p of DEMO_PLUGINS) {
+    if ((await db.query("SELECT 1 FROM plugins WHERE plugin_key = $1", [p.key])).rows.length) continue;
+    const id = Number((await db.query("INSERT INTO plugins (plugin_key, name, version, description) VALUES ($1, $2, $3, $4) RETURNING id", [p.key, p.name, p.version, p.description])).rows[0].id);
+    const log = (action, meta) => db.query("INSERT INTO audit_log (actor_name, actor_role, action, target_type, target_id, meta) VALUES ($1, 'plugin', $2, 'plugin', $3, $4::jsonb)", [p.name, action, id, JSON.stringify({ plugin: p.key, name: p.name, ...meta })]);
+    await log("plugin_install", { version: p.version });
+    added++;
+    for (const [sector, slug, name] of p.fields) {
+      const s = (await db.query("SELECT id FROM sectors WHERE slug = $1", [sector])).rows[0];
+      if (!s) continue;
+      const order = Number((await db.query("SELECT coalesce(max(sort_order), 0) + 10 AS n FROM sector_robot_types WHERE sector_id = $1", [s.id])).rows[0].n);
+      const f = (await db.query(`INSERT INTO sector_robot_types (sector_id, slug, name, sort_order, updated_by, source, plugin_key, description)
+        VALUES ($1, $2, $3, $4, $5, 'plugin', $6, $7) ON CONFLICT DO NOTHING RETURNING id`, [s.id, slug, name, order, ids.admin, p.key, `Added by ${p.name}.`])).rows[0];
+      if (!f) continue;
+      await db.query("INSERT INTO plugin_fields (plugin_key, sector_id, field_slug, field_name, description, field_id, state) VALUES ($1, $2, $3, $4, $5, $6, 'created')", [p.key, s.id, slug, name, `Added by ${p.name}.`, f.id]);
+      await log("plugin_field_add", { field: name, slug, sector });
+      added++;
+    }
+  }
+  for (const sector of DEMO_MODERATOR_SECTORS) {
+    added += (await db.query("INSERT INTO moderator_sectors (user_id, sector_id, created_by) SELECT $1, id, $2 FROM sectors WHERE slug = $3 ON CONFLICT DO NOTHING", [ids.moderator, ids.admin, sector])).rowCount ?? 0;
+  }
+  return added;
 }
 
 async function addIdea(db, it, n, ids) {
@@ -243,8 +285,16 @@ export async function resetDemo(db) {
       await db.query(`DELETE FROM field_suggestions WHERE contribution_id IN (${demo}) OR suggested_by IN (SELECT id FROM users WHERE email LIKE '%@${DEMO_DOMAIN}')`);
       await db.query("ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only");
       await db.query(`DELETE FROM audit_log WHERE (target_type = 'idea' AND target_id IN (${demo})) OR (target_type = 'contribution' AND target_id >= $1 AND target_id < $2)
-                      OR actor_id IN (SELECT id FROM users WHERE email LIKE '%@${DEMO_DOMAIN}')`, [OLD_ID_BASE, OLD_ID_END]);
+                      OR actor_id IN (SELECT id FROM users WHERE email LIKE '%@${DEMO_DOMAIN}')
+                      OR (target_type = 'plugin' AND meta->>'plugin' LIKE '${DEMO_PLUGIN_PREFIX}%')`, [OLD_ID_BASE, OLD_ID_END]);
       await db.query("ALTER TABLE audit_log ENABLE TRIGGER audit_log_append_only");
+      // the demo plugins: their registry rows, then their fields (a plugin's field is protected by a trigger: paused the same way), then
+      // the plugins; a field an idea points at is kept
+      await db.query(`DELETE FROM plugin_fields WHERE plugin_key LIKE '${DEMO_PLUGIN_PREFIX}%'`);
+      await db.query("ALTER TABLE sector_robot_types DISABLE TRIGGER sector_robot_types_keep_plugin");
+      await db.query(`DELETE FROM sector_robot_types r WHERE r.plugin_key LIKE '${DEMO_PLUGIN_PREFIX}%' AND NOT EXISTS (SELECT 1 FROM cw_contributions c WHERE c.field_id = r.id)`);
+      await db.query("ALTER TABLE sector_robot_types ENABLE TRIGGER sector_robot_types_keep_plugin");
+      await db.query(`DELETE FROM plugins WHERE plugin_key LIKE '${DEMO_PLUGIN_PREFIX}%'`);
     }
     for (const t of ["cw_public_contributions", "cw_contribution_attachments", "cw_contribution_feedback", "cw_contribution_history", "cw_contribution_versions"]) {
       await db.query(`DELETE FROM ${t} WHERE contribution_id IN (${demo})`);
@@ -256,6 +306,9 @@ export async function resetDemo(db) {
                     AND NOT EXISTS (SELECT 1 FROM contribution_scopes s WHERE s.robot_type_id = r.id)` +
                     // 030: a field an idea points at, or one a plugin manages, is never deleted (the database refuses both)
                     (has030 ? " AND NOT EXISTS (SELECT 1 FROM cw_contributions c WHERE c.field_id = r.id) AND r.source <> 'plugin'" : ""));
+    // the moderator flag's log rows about the demo accounts (migration 015's trigger wrote one when the demo moderator was made)
+    await db.query(`DELETE FROM moderator_audit WHERE target_user_id IN (SELECT id FROM users WHERE email LIKE '%@${DEMO_DOMAIN}')
+                    OR admin_id IN (SELECT id FROM users WHERE email LIKE '%@${DEMO_DOMAIN}')`);
     const users = (await db.query(`DELETE FROM users WHERE email LIKE '%@${DEMO_DOMAIN}'`)).rowCount ?? 0;
     await db.query("COMMIT");
     return { ideas, form, users };
@@ -273,7 +326,7 @@ async function main(argv) {
   if (!apply) {
     const p = plan();
     console.log(`DRY RUN for database "${name}" (nothing was changed; add --apply to write${reset ? " the removal" : ""}).`);
-    if (!reset) console.log(`Would add: ${p.users.length} demo users, ${p.sectors.length} sectors with ${p.sectors.reduce((a, s) => a + s.robots.length, 0)} fields, ${p.ideas.length} ideas (2 in every status), ${p.formItems.length} current-form contributions.`);
+    if (!reset) console.log(`Would add: ${p.users.length} demo users, ${p.sectors.length} sectors with ${p.sectors.reduce((a, s) => a + s.robots.length, 0)} fields, ${p.ideas.length} ideas (2 in every status), ${p.formItems.length} current-form contributions; with migrations 030-031 also ${DEMO_PLUGINS.length} demo plugins with ${DEMO_PLUGINS.reduce((n, x) => n + x.fields.length, 0)} fields and the demo moderator's ${DEMO_MODERATOR_SECTORS.length} sectors.`);
     return;
   }
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });

@@ -5,8 +5,8 @@
 //     nothing from them for this list (the same answer on 029 and on 031);
 //   * it must fail LOUDLY on a database without 012: 503 NOT_SET_UP (which the form names since rv-contribution-v2 0.1.15), never
 //     cached, and one server log line naming the missing table;
-//   * the schema check that names what is missing is Admin > Settings > Database setup: on a 029 database it marks 030 and 031
-//     Missing and shows the steps to apply them; on 031 it says everything is applied.
+//   * the schema check that names what is missing (the read-only status behind `npm run db:migrate -- --status`, the start-up log
+//     line and the admin banner): on a 029 database it finds 030 and 031 missing; on 031 nothing. Settings no longer shows it.
 // In-process databases only; nothing here can reach a real server.
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -82,30 +82,29 @@ describe("the sector list of the current Contribute form, on databases at differ
   });
 });
 
-describe("the schema check that names what is missing (Admin > Settings > Database setup)", () => {
+describe("the schema check that names what is missing (the read-only status: --status, the start-up log, the plain banner)", () => {
   const asAdmin = async (pg: Pg) => {
     setPool(pg);
     const id = String((await one(pg, "INSERT INTO users (full_name, email, mobile, role, password_hash, email_verification) VALUES ('The Boss', 'boss@example.com', '9876543210', 'admin', 'x', 'email') RETURNING id")).id);
     m.cookie = createSessionToken({ id, role: "admin" }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
     return renderToStaticMarkup((await SettingsPage())!);
   };
-  it("on a 029 database it marks 030 and 031 Missing, says what they enable, and shows the steps (dry run first)", async () => {
+  it("on a 029 database it finds 030 and 031 missing (and what they enable); Settings shows no developer block", async () => {
     const { pg } = await upTo("029");
+    const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
+    const rows = (await migrationStatus((sql: string) => pg.query(sql))) as { id: string; status: string; feature: string }[];
+    expect((pending(rows) as { id: string }[]).map((r) => r.id)).toEqual(["030", "031"]);
+    expect(rows.filter((r) => r.status === "applied")).toHaveLength(29);
+    expect(rows.find((r) => r.id === "030")!.feature).toContain("the plugin registry");
     const h = await asAdmin(pg);
-    expect((h.match(/>Applied</g) ?? []).length).toBe(29);
-    expect((h.match(/>Missing</g) ?? []).length).toBe(2);
-    expect(h).toContain("For the developer: applying 030, 031");
-    expect(h).toContain("--only 030 --apply"); expect(h).toContain("--only 031 --apply"); expect(h).toContain("--status");
-    expect(h).toContain("the plugin registry"); // what 030 enables, in the table
+    expect(h).not.toMatch(/For the developer|--only|--status|>Missing<|>Applied</);
     expect(h).not.toMatch(/relation|syntax error|SELECT |pg_/i);
     await pg.close();
   });
-  it("on a 031 database everything is applied and the developer steps are gone", async () => {
+  it("on a 031 database nothing is missing", async () => {
     const { pg } = await upTo("031");
-    const h = await asAdmin(pg);
-    expect((h.match(/>Applied</g) ?? []).length).toBe(31);
-    expect(h).toContain("Everything is applied");
-    expect(h).not.toContain("For the developer");
+    const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
+    expect(pending(await migrationStatus((sql: string) => pg.query(sql)))).toEqual([]);
     await pg.close();
   });
 });

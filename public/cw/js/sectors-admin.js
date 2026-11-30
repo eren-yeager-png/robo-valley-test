@@ -13,7 +13,7 @@ import { PortalRest } from "./portal-api.js";
 
 export const TITLE = "Sectors";
 export const DESC = "The sectors members contribute to: their fields, their contributions and where each one stands.";
-export const LATER = "Archiving a sector and its card's icon and colour come with the data update (migration 030).";
+export const LATER = "Archiving a sector and its card's icon and colour come with a database update.";
 // a number -> that sector's list in Moderation, on the matching tab
 const COLS = [
   ["submitted", "Submitted", "pending"], ["verified", "Verified", "approved"], ["changesRequested", "Changes requested", "pending"],

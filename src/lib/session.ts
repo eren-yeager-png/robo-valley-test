@@ -8,6 +8,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateReturnTo } from "./projectsReturnTo";
 import { validateContributeReturn } from "./contributeReturnTo";
+import { validateContributeRoute } from "./contributeRouting";
 
 export const SESSION_COOKIE = "rv_session";
 export const SESSION_TTL_SECONDS = 12 * 60 * 60; // browser-session cookie, token valid 12 h
@@ -157,5 +158,6 @@ export const resolveReturnTo = (raw: unknown, env: NodeJS.ProcessEnv = process.e
   const site = siteUrl(env);
   let hit = validateReturnTo(raw, site, projectsReturnPath(env)) ?? validateContributeReturn(raw, site, contributeReturnPath(env)) ?? validateContributeReturn(raw, site, mineReturnPath(env));
   for (const path of contributionPagePaths(env)) hit = hit ?? validateContributeReturn(raw, site, path);
-  return hit ?? validateContributeReturn(raw, site, workflowFormPath(env));
+  // last: a contribute button's own address on this app (/contribute?...), which routes the person by role once they are signed in
+  return hit ?? validateContributeReturn(raw, site, workflowFormPath(env)) ?? validateContributeRoute(raw);
 };

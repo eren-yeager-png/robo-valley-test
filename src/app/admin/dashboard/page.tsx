@@ -7,6 +7,7 @@ import ChangePasswordForm from "./ChangePasswordForm";
 import Chart from "../_components/ChartsLoader";
 import { DataTable, Notice, PageHeader, SetupNotice, StatCard, when } from "../_components/ui";
 import CwMount from "../../_cw/CwMount";
+import "../../_cw/cw-portal.css"; // the notices' styles (cw-notice), as on the other portal pages
 import "../../../../public/cw/portal.css";
 
 export const metadata: Metadata = { title: "Admin overview | RoboValley", robots: { index: false, follow: false } };

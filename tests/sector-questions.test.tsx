@@ -174,7 +174,7 @@ describe("the rules (administrator)", () => {
     expect((await add("agriculture-dairy", text("How many animals?"))).status).toBe(503);
     expect((await change("agriculture-dairy", 1, { active: false })).status).toBe(503);
     const h = await html(formPage("agriculture-dairy"));
-    expect(h).toContain("Questions are not set up on this database yet"); expect(h).toContain("Migration 026 is needed");
+    expect(h).toContain("Questions are not set up yet"); expect(h).toContain("Contact your developer"); expect(h).not.toMatch(/Migration 026/);
     expect(h).not.toContain("Add question");
     expect((await sectorFormsPortal(testPool(), "agriculture-dairy")).questionsOn).toBeNull(); // the screen then shows no "Questions on" line
   });

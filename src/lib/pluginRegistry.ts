@@ -29,7 +29,7 @@ export type Fail = { ok: false; status: number; error: string; message: string }
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
 const code = (e: unknown) => (e as { code?: string } | null)?.code ?? "";
 const missing = (e: unknown) => ["42P01", "42703"].includes(code(e)) || (code(e) === "23514" && /plugin_fields_state_ck/.test(String((e as { constraint?: string })?.constraint ?? "")));
-export const NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Plugins are not set up on this database yet (migrations 030 and 031 are needed).");
+export const NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Plugins are not set up yet. Contact your developer.");
 const KEY = /^[a-z0-9]+([_-][a-z0-9]+)*$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const LIMITS = { plugins: 50, fields: 100, name: 100, version: 30, description: 500 };

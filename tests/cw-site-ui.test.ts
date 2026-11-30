@@ -3,7 +3,7 @@
 // Retry Publish) and the public Community Ideas page (sector order, "Other ideas", the empty state, the SAME card as the preview).
 import { beforeEach, describe, expect, it } from "vitest";
 import { mount as mountAdmin } from "../public/cw/js/admin.js";
-import { mount as mountSite } from "../public/cw/js/site.js";
+import { EMPTY_TITLE, LOAD_FAILED, mount as mountSite } from "../public/cw/js/site.js";
 import { MockAdapter } from "../public/cw/js/api.js";
 import { seed } from "../public/cw/js/demo-seed.js";
 import { renderPublicCard } from "../public/cw/js/card.js";
@@ -92,9 +92,35 @@ describe("Community Ideas", () => {
     (el.querySelector('.rv-sg [data-sector=""]') as HTMLElement).click(); await settle();
     expect(Array.from(el.querySelectorAll(".rv-sector h3")).map((h) => h.textContent)).toEqual(["Healthcare", "Other ideas"]);
   });
-  it("shows the empty-state text when nothing is published", async () => {
+  it("shows the clean empty state when nothing is published (a calm card, no staff note)", async () => {
     await setUp(false);
     await mountSite(el, { adapter: mock }); await settle();
+    expect(el.querySelector(".rv-empty-state[data-empty]")).not.toBeNull();
+    expect(q(".rv-empty-state__title").textContent).toBe(EMPTY_TITLE);
     expect(q(".rv-empty").textContent).toBe(MESSAGES.publicEmpty);
+    expect(el.textContent).not.toMatch(/Moderator drafts|pending requests/);
+  });
+  // The real cause behind "Community Ideas is not available right now. Please try again later.": the app answers 503 NOT_SET_UP
+  // because the ideas' tables (migration 027) are missing. That is not a passing outage, so the page no longer says "try again later".
+  const failing = (status: number, error: string) => ({ publicList: async () => { throw Object.assign(new Error("x"), { status, error, message: "The contribution workflow is not set up yet." }); }, formConfig: async () => ({ sectors: [] }) });
+  it("not set up on this database (503 NOT_SET_UP): visitors see the same clean empty state, never an error or \"try again later\"", async () => {
+    await setUp(false);
+    await mountSite(el, { adapter: failing(503, "NOT_SET_UP") }); await settle();
+    expect(q(".rv-empty-state__title").textContent).toBe(EMPTY_TITLE);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).not.toMatch(/not available|try again later|not set up|developer/i);
+  });
+  it("on the admin page the administrator also reads, in plain words, that it is not set up yet", async () => {
+    await setUp(false);
+    await mountSite(el, { adapter: failing(503, "NOT_SET_UP"), admin: true }); await settle();
+    expect(q("[data-not-set-up]").textContent).toBe("Community Ideas is not set up yet. Contact your developer.");
+    expect(q(".rv-empty-state__title").textContent).toBe(EMPTY_TITLE);
+    expect(el.textContent).not.toMatch(/migration|027/);
+  });
+  it("any other failure says the page could not be loaded (a real error, shown as one)", async () => {
+    await setUp(false);
+    await mountSite(el, { adapter: failing(500, "SERVER_ERROR") }); await settle();
+    expect(q('[role="alert"]').textContent).toBe(LOAD_FAILED);
+    expect(el.querySelector(".rv-empty-state")).toBeNull();
   });
 });

@@ -328,4 +328,16 @@ describe("My Contributions, Overview, Sectors and the Audit Log", () => {
     kind.value = "published"; kind.dispatchEvent(new Event("change")); await settle();
     expect($$("tbody tr").every((r) => r.textContent!.includes("Published"))).toBe(true);
   });
+  it("Audit Log not set up on this database: it says so in plain words, never \"Nothing has been recorded yet\"; partly: a plain note above", async () => {
+    const page = (setup: string) => ({ auditLog: async () => ({ rows: [], total: 0, page: 1, pages: 1, actions: [], action: "", q: "", setup }) });
+    await audit(el, { adapter: page("missing") }); await settle();
+    expect(el.textContent).toContain("The audit log is not set up yet. Contact your developer.");
+    expect(el.textContent).toContain("Nothing to show until it is set up.");
+    expect(el.textContent).not.toMatch(/Nothing has been recorded yet|migration/);
+    await audit(el, { adapter: page("partial") }); await settle();
+    expect(el.textContent).toContain("Part of the audit log is not set up yet. Contact your developer.");
+    await audit(el, { adapter: page("ok") }); await settle();
+    expect(el.textContent).toContain("Nothing has been recorded yet.");
+    expect(el.textContent).not.toMatch(/not set up/);
+  });
 });

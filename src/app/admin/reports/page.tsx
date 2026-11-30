@@ -37,8 +37,8 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
 
       <div className="adm-grid">
         <StatCard label="New registrations" value={sumOf(registrations, "registrations")} />
-        <StatCard label="Successful logins" value={logins ? sumOf(logins, "success") : null} hint={logins ? undefined : "Needs migration 008"} />
-        <StatCard label="Failed logins" value={logins ? sumOf(logins, "failed") : null} hint={logins ? undefined : "Needs migration 008"} />
+        <StatCard label="Successful logins" value={logins ? sumOf(logins, "success") : null} hint={logins ? undefined : "Not set up yet"} />
+        <StatCard label="Failed logins" value={logins ? sumOf(logins, "failed") : null} hint={logins ? undefined : "Not set up yet"} />
         <StatCard label="Uploads accepted" value={sumOf(uploads, "accepted")} hint={`${sumOf(uploads, "rejected")} rejected`} />
       </div>
 

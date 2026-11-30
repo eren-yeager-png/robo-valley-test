@@ -148,9 +148,11 @@ describe("the switch-over (one setting, OFF by default; turning it off restores 
     expect(code).toContain("return sanitize_title( $first[0] );");
     expect(code).toContain("array( 'contact-us', 'contact', 'share-your-idea', 'community-ideas' )"); // never a contact page, never a loop
   });
-  it("ON: the sector page's button points straight at the new form (after the current plugin printed it, priority 1000); OFF: untouched", () => {
+  it("1.8.0: the current form's own sector button (printed at priority 1000) goes through the app's /contribute with the live flow and its sector, switched over or not", () => {
     const f = tail.slice(tail.indexOf("'the_content'"), tail.indexOf("'admin_init'"));
-    expect(f).toMatch(/if \( ! rv_contrib_switched\(\) \|\| false === strpos\( \(string\) \$content, 'rv-c2-sector-btn' \) \) \{\s*return \$content;/);
+    expect(f).toMatch(/if \( false === strpos\( \(string\) \$content, 'rv-c2-sector-btn' \) \|\| ! function_exists\( 'rv_contrib_fields_form_url' \) \) \{\s*return \$content;/);
+    expect(f).toContain("$form = rv_contrib_fields_form_url();"); // the live flow: "Share Your Idea" once switched over, else the current form
+    expect(f).toContain("esc_url( rv_contrib_route_url( $form, '' !== $sector ? array( 'sector' => $sector ) : array() ) )");
     expect(f).toContain("'#(<a class=\"rv-c2-sector-btn\" href=\")([^\"]*)(\")#'");
     expect(f).toMatch(/\},\s*1001\s*\);/);
   });
@@ -193,6 +195,9 @@ describe("\"Contribute to this sector\" on every sector page and every field (se
   });
   it("leads to the contribute flow that is live: Share Your Idea once switched over, otherwise the current form's page", () => {
     expect(sb).toMatch(/\$new = rv_contrib_switched\(\) \? rv_contrib_form_url\(\) : '';/);
+  });
+  it("1.8.0: the buttons go through the app's /contribute (routes by role on the server), carrying that live flow as ?form=", () => {
+    expect(sb).toContain("'form'       => esc_url_raw( rv_contrib_route_url( rv_contrib_fields_form_url() ) ),");
   });
   it("the switch-over redirect keeps a cleaned field, resource and way back (a page cached before the switch-over)", () => {
     const hook = code.slice(code.indexOf("'template_redirect'", code.indexOf("function rv_contrib_old_slugs")), code.indexOf("'the_content'", code.indexOf("function rv_contrib_old_slugs")));
@@ -247,5 +252,22 @@ describe("the versioned settings (rvd_db_version, 1.6.0)", () => {
     expect(up).not.toMatch(/delete_option|update_option\( 'rv_contrib_(?!.*DB)/);
     const u = read(DIR + "uninstall.php");
     for (const o of ["rvd_db_version", "rv_contrib_plugin_sync", "rv_contrib_plugin_files", "rv_contrib_uninstalled"]) expect(u).toContain(`'${o}'`);
+  });
+});
+
+describe("1.8.0: every contribute button goes through the app, which routes by role (administrators, moderators, members, signed out)", () => {
+  const fn = code.slice(code.indexOf("function rv_contrib_route_url("), code.indexOf("function rv_contrib_switched("));
+  it("rv_contrib_route_url: the app's /contribute with the form (encoded) and the context (encoded); without the app address, the form itself", () => {
+    expect(fn).toContain("$app  = rv_contrib_app_url();");
+    expect(fn).toMatch(/if \( '' === \$app \) \{\s*return add_query_arg\( \$args, \(string\) \$form \);/);
+    expect(fn).toContain("add_query_arg( array_merge( array( 'form' => rawurlencode( (string) $form ) ), $args ), $app . '/contribute' )");
+    expect(fn).toContain("array_map( 'rawurlencode', array_filter( array_map( 'strval', (array) $args ), 'strlen' ) )");
+  });
+  it("the sector bar's \"+ Contribution\" button (rv-contribute-button must-use plugin, unchanged) goes through it with its filter, with the page's sector", () => {
+    expect(fn).toMatch(/add_filter\(\s*'rv_contribute_button_url',\s*function \( \$url \) \{\s*\$sector = function_exists\( 'rv_contrib_fields_page_slug' \) \? rv_contrib_fields_page_slug\(\) : '';\s*return rv_contrib_route_url\( \(string\) \$url, '' !== \$sector \? array\( 'sector' => \$sector \) : array\(\) \);/);
+    expect(read("wp-content-mu-plugins/rv-contribute-button.php")).toContain("apply_filters( 'rv_contribute_button_url', $url )"); // the hook it relies on
+  });
+  it("no role is decided on the website: the plugin never reads the visitor's app role for these buttons (the app does, on the server)", () => {
+    expect(fn).not.toMatch(/current_user_can|is_user_logged_in|wp_get_current_user/);
   });
 });

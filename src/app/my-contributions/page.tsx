@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "../../lib/currentUser";
-import { contributeReturnPath, siteUrl } from "../../lib/session";
 import CwMount from "../_cw/CwMount";
 
 export const dynamic = "force-dynamic";
@@ -9,5 +8,5 @@ export const dynamic = "force-dynamic";
 // items, filters by status and sector, View for every item and Edit only for pending items sent with the current form.
 export default async function MyContributionsPage() {
   if (!(await getCurrentUser())) redirect("/login");
-  return <CwMount screen="mine" options={{ contributeUrl: siteUrl().replace(/\/+$/, "") + contributeReturnPath() }} />;
+  return <CwMount screen="mine" options={{ contributeUrl: "/contribute" }} />;
 }

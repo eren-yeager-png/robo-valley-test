@@ -15,6 +15,12 @@ export const PATHS = ["Learn", "Make", "Present", "Earn (18+)", "Build", "Not su
 export const EARN = "Earn (18+)"; // only for learners 18 and above: never for a minor's idea (users.age_category)
 
 // Sectors and robot types come from Sector Forms (the app's database). "Not sure" is always offered as well.
+// What an ADMINISTRATOR sees while this database lacks a migration the code needs: plain words, no migration numbers and no commands
+// (those are for the developer: docs/migrations.md and the server log). Visitors and members never see these.
+export const SETUP_BANNER = "Some features aren't set up yet, contact your developer.";
+export const CONTACT_DEVELOPER = "Contact your developer.";
+/** "Plugins are" -> "Plugins are not set up yet. Contact your developer." */
+export const notSetUpYet = (subject) => `${subject} not set up yet. ${CONTACT_DEVELOPER}`;
 export const NOT_SURE = "not-sure";
 export const NOT_SURE_LABEL = "Not sure";
 export const OTHER_IDEAS = "Other ideas"; // the public heading for "Not sure"
@@ -117,7 +123,7 @@ export const MESSAGES = {
   unpublished: "Unpublished. The card is no longer on the public website.",
   reopenLabel: "Why are you reopening this idea? The Moderator will see your reason. (required)",
   // the public website
-  publicEmpty: "No contributions have been published yet. Moderator drafts and pending requests are never shown here.",
+  publicEmpty: "Ideas from the RoboValley community appear here once they are published.",
   // general
   signIn: "Please sign in with your RoboValley member account to share an idea.",
   dailyLimit: "You have shared many ideas today. Please try again tomorrow.",

@@ -30,8 +30,8 @@ export type Fail = { ok: false; status: number; error: string; message: string }
 const fail = (status: number, error: string, message: string): Fail => ({ ok: false, status, error, message });
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
 const constraintOf = (e: unknown) => (e as { constraint?: string } | null)?.constraint;
-export const NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Robot types are not set up on this database yet (migration 024 is needed).");
-const NOT_SET_UP_030 = (): Fail => fail(503, "NOT_SET_UP", "Field descriptions, icons, archiving and statuses are not set up on this database yet (migration 030 is needed).");
+export const NOT_SET_UP = (): Fail => fail(503, "NOT_SET_UP", "Robot types are not set up yet. Contact your developer.");
+const NOT_SET_UP_030 = (): Fail => fail(503, "NOT_SET_UP", "Field descriptions, icons, archiving and statuses are not set up yet. Contact your developer.");
 const NO_SECTOR = (): Fail => fail(404, "NOT_FOUND", "We could not find that sector.");
 const NO_ROBOT = (): Fail => fail(404, "NOT_FOUND", "We could not find that robot type in this sector.");
 

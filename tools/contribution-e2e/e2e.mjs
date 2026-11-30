@@ -67,6 +67,11 @@ const drawerIs = (label) => `(document.querySelector('.rv-pp-drawer .cw-detail .
 const answerDialog = async (reason) => { await waitFor("!!document.querySelector('.rv-dlg [data-x=\"ok\"]')"); if (reason !== undefined) await setVal(".rv-dlg textarea", reason); await sleep(150); await click('.rv-dlg [data-x="ok"]'); };
 const sectorPage = async (url = SECTOR) => { await go(url, "!!document.querySelector('.rv-contribute-btn--header')"); await waitFor("!!document.querySelector('[data-rv-field=\"js-feed-planner\"] .rv-contribute-btn--field')", 8000); await sleep(200); return ev(SECTOR_INFO); };
 const fieldOf = (info, id) => info.fields.find((f) => f.id === id);
+// 1.8.0: every contribute button goes through the app's /contribute (it routes by role on the server), carrying the form it opens
+const routed = (href, form, sector, field) => { try { const u = new URL(href); return u.origin + u.pathname === `${APP}/contribute` && u.searchParams.get("form") === form
+  && u.searchParams.get("sector") === sector && (field === undefined || u.searchParams.get("field") === field); } catch { return false; } };
+// follows a link as a person would and waits until every redirect (the app's 303, the sign-in page) has settled
+const land = async (href) => { await go(href); let last = "", same = 0; for (let i = 0; i < 60 && same < 5; i++) { await sleep(250); const now = await ev("location.href + '|' + document.readyState"); same = now === last && now.endsWith("complete") ? same + 1 : 0; last = now; } return ev("location.href"); };
 const untilSql = async (q, want, ms = 10000) => { const end = Date.now() + ms; while (Date.now() < end) { if (sql(q) === want) return true; await sleep(250); } return false; };
 const navCurrent = () => ev("(document.querySelector('#dash-nav a[aria-current=\"page\"], nav a[aria-current=\"page\"]')||{}).textContent||''");
 
@@ -113,8 +118,8 @@ try {
   // ---------------------------------------------------------------- S. the sector page: the header button and a button on every field
   wp(["option", "update", "rv_e2e_suggested_fields", J([{ id: "inspection-cameras", label: "Inspection cameras", status: "pending" }]), "--format=json"]);
   let info = await sectorPage();
-  check("S1 one '+ Contribute to this sector' in the header, visible, to the current form with the sector (switch OFF)",
-    info.headers === 1 && info.text === "Contribute to this sector" && info.visible && String(info.href).startsWith(`${W}/contribute-now/?sector=agriculture-dairy`), { headers: info.headers, text: info.text, href: info.href, visible: info.visible });
+  check("S1 one '+ Contribute to this sector' in the header, visible, through the app's /contribute with the current form and the sector (switch OFF)",
+    info.headers === 1 && info.text === "Contribute to this sector" && info.visible && routed(info.href, `${W}/contribute-now/`, "agriculture-dairy"), { headers: info.headers, text: info.text, href: info.href, visible: info.visible });
   check("S2 title on the left, the button on the right of the same header row", info.title && info.head && info.title.right <= info.head.left && Math.abs(info.head.top - info.title.top) < 80, { title: info.title, head: info.head });
   check("S3 white with a green border, green bold text, 8px corners", info.style && info.style.border === "rgb(35, 122, 51)" && info.style.bg === "rgb(255, 255, 255)" && info.style.color === "rgb(35, 122, 51)" && info.style.radius === "8px" && Number(info.style.weight) >= 700, info.style);
   const ids = info.fields.map((f) => f.id);
@@ -122,8 +127,8 @@ try {
     ["about-this-sector", "milking-robots", "drone-sprayers", "plugin-weather-station", "js-feed-planner"].every((x) => ids.includes(x)) && info.fields.every((f) => f.href && f.visible), info.fields.map((f) => [f.id, !!f.href, f.visible]));
   check("S5 an empty block gets no button (nothing to contribute to)", info.fields.length === 5, ids);
   const mh = new URL(fieldOf(info, "milking-robots").href);
-  check("S6 a field's button: the contribute flow with the sector, the field, the resource path and the way back",
-    mh.origin + mh.pathname === `${W}/contribute-now/` && mh.searchParams.get("sector") === "agriculture-dairy" && mh.searchParams.get("field") === "milking-robots"
+  check("S6 a field's button: through the app's /contribute with the form, the sector, the field, the resource path and the way back",
+    routed(mh.toString(), `${W}/contribute-now/`, "agriculture-dairy", "milking-robots")
     && mh.searchParams.get("resource_path") === "Robots by Sector › Agriculture and Dairy › Milking robots" && mh.searchParams.get("return_to") === SECTOR, mh.toString());
   check("S7 the header button never covers a card", info.fields.every((f) => !overlap(info.head, f.box)), { head: info.head, boxes: info.fields.map((f) => f.box) });
   check("S8 long addresses wrap (no sideways scrolling); every table sits in its own scroll box", !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.wrapped && t.inside)
@@ -173,6 +178,34 @@ try {
   await shot(join(out, "s-sector-mobile.png"));
   await viewport(1366, 900);
 
+  // ---------------------------------------------------------------- R. every contribute button routes by role (the app decides on its server)
+  check("app sign-in (admin)", (await signIn("admin")) === 200);
+  info = await sectorPage();
+  let at = await land(info.href);
+  check("R1 administrator: the header button opens Admin > Sector Forms on that sector", at === `${APP}/admin/sector-forms?sector=agriculture-dairy`
+    && (await waitFor("/Sector form: Agriculture/.test(document.body.innerText)", 15000)), at);
+  info = await sectorPage();
+  at = await land(fieldOf(info, "milking-robots").href);
+  check("R2 administrator: a field's button opens Sector Forms on that sector, the field highlighted", at === `${APP}/admin/sector-forms?sector=agriculture-dairy&field=milking-robots`
+    && (await waitFor("(document.querySelector('tr[data-target-field] b')||{}).textContent === 'Milking robots'", 15000)), at);
+  check("app sign-in (moderator)", (await signIn("mod")) === 200);
+  info = await sectorPage();
+  at = await land(info.href);
+  check("R3 moderator: the header button opens Moderation on that sector", at === `${APP}/admin/moderation?sector=agriculture-dairy`, at);
+  check("app sign-in (member)", (await signIn("member")) === 200);
+  info = await sectorPage();
+  at = await land(info.href);
+  check("R4 member: the header button opens the current form with the sector, as before", at.startsWith(`${W}/contribute-now/?sector=agriculture-dairy`)
+    && (await waitFor("!!document.getElementById('rv-c2')", 15000)), at);
+  await visitor();
+  info = await sectorPage();
+  at = await land(info.href);
+  check("R5 signed out: the header button opens the sign-in page, which keeps the way back to /contribute", at.startsWith(`${APP}/login?returnTo=${encodeURIComponent("/contribute?")}`), at);
+  await setVal("#login-email", WHO.admin.email); await setVal("#login-password", pw.admin);
+  await click('button[type="submit"]');
+  await waitFor(`location.href === ${J(`${APP}/admin/sector-forms?sector=agriculture-dairy`)}`, 25000);
+  check("R6 ... and after signing in as an administrator: Sector Forms on that sector (routed by role)", (await ev("location.href")) === `${APP}/admin/sector-forms?sector=agriculture-dairy`, await ev("location.href"));
+
   // ---------------------------------------------------------------- B. switch ON
   wp(["option", "update", "rv_contrib_switch_over", "1"]);
   const h = await head(W + "/contribute-now/?sector=agriculture-dairy");
@@ -180,18 +213,18 @@ try {
   check("B2 nothing else redirects (the sector page answers 200)", (await head(SECTOR)).status === 200);
   info = await sectorPage();
   const v2btn = await ev("(function(){var a=document.querySelector('.rv-c2-sector-btn');return a?a.getAttribute('href'):null})()");
-  check("B3 the current form's own sector button (hidden under ours) also points at the new form", v2btn === `${W}/share-your-idea/?sector=agriculture-dairy`, v2btn);
-  check("B4 switch ON: the header button and every field's button open Share Your Idea with the sector (and the field)",
-    String(info.href).startsWith(`${W}/share-your-idea/?sector=agriculture-dairy`) && info.fields.every((f) => f.href.startsWith(`${W}/share-your-idea/?sector=agriculture-dairy&field=${f.id}&`)), { header: info.href, fields: info.fields.map((f) => f.href) });
+  check("B3 the current form's own sector button (hidden under ours) also goes through the app, with the new form", routed(v2btn, `${W}/share-your-idea/`, "agriculture-dairy"), v2btn);
+  check("B4 switch ON: the header button and every field's button go through the app with Share Your Idea, the sector (and the field)",
+    routed(info.href, `${W}/share-your-idea/`, "agriculture-dairy") && info.fields.every((f) => routed(f.href, `${W}/share-your-idea/`, "agriculture-dairy", f.id)), { header: info.href, fields: info.fields.map((f) => f.href) });
   await go(W + "/community-ideas/", "!!document.querySelector('.rv-site-head')");
   check("B5 switch ON: both pages are public", !(await is404()) && /RoboValley – Community Ideas/.test(await text()));
-  // signed out: the button, the sign-in page, and back to the form with everything filled in
+  // signed out: the button, the app's sign-in page, and then (routed as a member) the form with everything filled in
   await visitor();
   info = await sectorPage();
-  await go(fieldOf(info, "milking-robots").href, "!!document.querySelector('.rv-app a.rv-btn')");
-  const signInHref = await ev("document.querySelector('.rv-app a.rv-btn').getAttribute('href')");
-  check("B6 signed out: the form asks to sign in; the link returns to an address the app accepts (only ?sector= and ?robot=)", signInHref === `${APP}/login?returnTo=${encodeURIComponent(`${W}/share-your-idea/?sector=agriculture-dairy&robot=milking-robots`)}`, signInHref);
-  await go(signInHref, "!!document.querySelector('#login-email')");
+  at = await land(fieldOf(info, "milking-robots").href);
+  const wayBack = at.startsWith(`${APP}/login?`) ? new URL(at).searchParams.get("returnTo") || "" : "";
+  check("B6 signed out: the field's button opens the app's sign-in page; the way back is /contribute with the form, the sector and the field",
+    routed(`${APP}${wayBack}`, `${W}/share-your-idea/`, "agriculture-dairy", "milking-robots") && (await waitFor("!!document.querySelector('#login-email')", 15000)), at);
   await setVal("#login-email", WHO.member.email); await setVal("#login-password", pw.member);
   await click('button[type="submit"]');
   await waitFor(`location.href.indexOf(${J(`${W}/share-your-idea/`)}) === 0 && !!document.querySelector('#rv-f-title')`, 25000);
@@ -427,7 +460,7 @@ try {
   await visitor();
   info = await sectorPage();
   const v2back = await ev("(function(){var a=document.querySelector('.rv-c2-sector-btn');return a?a.getAttribute('href'):null})()");
-  check("H2 the sector buttons point at the current form again", v2back === `${W}/contribute-now/?sector=agriculture-dairy` && String(info.href).startsWith(`${W}/contribute-now/?sector=agriculture-dairy`), { v2back, header: info.href });
+  check("H2 the sector buttons carry the current form again (through the app)", routed(v2back, `${W}/contribute-now/`, "agriculture-dairy") && routed(info.href, `${W}/contribute-now/`, "agriculture-dairy"), { v2back, header: info.href });
   await go(W + "/share-your-idea/");
   check("H3 the new pages are private again", await is404());
   check("app sign-in (member)", (await signIn("member")) === 200);

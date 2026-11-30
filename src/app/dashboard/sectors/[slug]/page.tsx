@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardContext } from "../../../../lib/dashboardContext";
-import { contributeReturnPath, siteUrl } from "../../../../lib/session";
 import CwMount from "../../../_cw/CwMount";
 import "../../../../../public/cw/sector.css";
 import "../../../../../public/cw/portal.css";
@@ -16,5 +15,5 @@ export default async function SectorDetailPage({ params }: { params: Promise<{ s
   if (ctx.status === "anonymous") redirect("/login");
   const { slug } = await params;
   const clean = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && slug.length <= 60 ? slug : "";
-  return <CwMount screen="sectors" options={{ form: siteUrl().replace(/\/+$/, "") + contributeReturnPath(), basePath: "/dashboard/sectors", slug: clean || "-" }} />;
+  return <CwMount screen="sectors" options={{ form: "/contribute", basePath: "/dashboard/sectors", slug: clean || "-" }} />;
 }

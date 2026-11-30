@@ -1,5 +1,6 @@
 // Small presentational pieces shared by the admin pages (server-compatible: no state, no effects).
 import Link from "next/link";
+import { CONTACT_DEVELOPER } from "../../../../public/cw/js/lists.js";
 
 export function PageHeader({ title, lead }: { title: string; lead?: string }) {
   return (
@@ -31,16 +32,16 @@ export function Notice({ kind, title, children }: { kind: "setup" | "empty" | "e
 }
 
 /**
- * Slim notice shown while a feature's database table has not been created yet. It names the feature and the migration;
- * the developer steps are on the Settings page (Database setup). It disappears by itself once the migration is applied.
+ * Slim notice shown while a feature's database table has not been created yet: the feature in plain words and "Contact your
+ * developer." (the migration is only a data attribute for the developer; the steps are in docs/migrations.md). It disappears by
+ * itself once the migration is applied.
  */
 export function SetupNotice({ what, migration }: { what: string; migration: "008" | "009" }) {
   return (
-    <div className="adm-note setup" role="status">
+    <div className="adm-note setup" role="status" data-migration={migration}>
       <span className="ico" aria-hidden="true">!</span>
       <strong>{what} is not set up yet</strong>
-      <span>Needs migration {migration} on this database.</span>
-      <Link href="/admin/settings#database-setup">Setup steps</Link>
+      <span>{CONTACT_DEVELOPER}</span>
     </div>
   );
 }

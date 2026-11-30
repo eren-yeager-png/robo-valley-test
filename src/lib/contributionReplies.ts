@@ -12,7 +12,7 @@ type Pool = Db & { connect: () => Promise<Db & { release: () => void }> };
 export type Fail = { ok: false; status: number; error: string; message: string; fieldErrors?: Record<string, string> };
 const fail = (status: number, error: string, message: string, fieldErrors?: Record<string, string>): Fail => ({ ok: false, status, error, message, ...(fieldErrors ? { fieldErrors } : {}) });
 const code = (e: unknown) => (e as { code?: string })?.code;
-export const NOT_SET_UP = () => fail(503, "NOT_SET_UP", "Replies and notes are not set up on this database yet (migration 019).");
+export const NOT_SET_UP = () => fail(503, "NOT_SET_UP", "Replies and notes are not set up yet. Contact your developer.");
 export const NOT_FOUND = () => fail(404, "NOT_FOUND", "We could not find that contribution.");
 
 export const REPLY_MIN = 3, REPLY_MAX = 2000;
