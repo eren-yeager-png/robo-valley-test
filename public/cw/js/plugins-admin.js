@@ -32,7 +32,7 @@ export async function mount(el, opts = {}) {
 
   async function load() {
     try { st.data = await adapter.plugins(); return true; } catch (e) {
-      el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-pl-h" }) + noticeHtml("err", esc(e && e.status === 503 ? "Plugins are not set up on this database yet (migrations 030 and 031 are needed)." : (e && e.message) || "The plugins could not be loaded. Please try again."));
+      el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-pl-h" }) + noticeHtml("err", esc(e && e.status === 503 ? (e.error === "NOT_SET_UP" && e.message ? e.message : "Plugins are not set up on this database yet (migrations 030 and 031 are needed).") : (e && e.message) || "The plugins could not be loaded. Please try again.")); // NOT_SET_UP: the app names the missing migrations
       return false;
     }
   }

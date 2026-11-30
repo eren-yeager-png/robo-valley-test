@@ -20,6 +20,7 @@
 //   * A plugin can NEVER publish, approve, reject or edit a contribution, change a role or skip moderation: this file only touches the
 //     plugin registry and the plugins' own fields. Every change writes an Audit Log row (the actor is the plugin, or the Admin).
 import { audit, type AuditRole } from "./portalAudit";
+import { logDbError } from "./dbError";
 import { cleanDescription, cleanRobotName, fieldDetails, insertPluginField, setFieldsStatus, slugFor } from "./sectorForms";
 
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
@@ -312,7 +313,7 @@ export async function listPlugins(db: Db): Promise<PluginView[] | null> {
       };
     });
   } catch (e) {
-    if (["42P01", "42703"].includes(code(e))) return null;
+    if (["42P01", "42703"].includes(code(e))) { logDbError("admin plugins", e); return null; } // the missing table or column, in the server log
     throw e;
   }
 }

@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Mulish } from "next/font/google";
 import { requireAdminPage } from "../../lib/adminPage";
+import { pool } from "../../lib/db";
+import { missingMigrationsCached } from "../../lib/schemaGap";
 import { siteUrl } from "../../lib/session";
 import ChangePasswordForm from "./dashboard/ChangePasswordForm";
 import AdminShell from "./_components/AdminShell";
+import SchemaBanner from "./_components/SchemaBanner";
 import "../join/join.css";
 import "../login/login.css";
 import "../dashboard/dashboard.css";
@@ -20,10 +23,11 @@ export const dynamic = "force-dynamic";
 // when moving between pages), so removing this would not open anything up.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdminPage();
+  const gap = admin.mustChangePassword ? null : await missingMigrationsCached(pool as never); // the migrations this database lacks (read only)
   return (
     <div className={`rv ${display.variable} ${body.variable}`}>
       <AdminShell landingUrl={siteUrl()} locked={admin.mustChangePassword}>
-        {admin.mustChangePassword ? <ChangePasswordForm /> : children}
+        {admin.mustChangePassword ? <ChangePasswordForm /> : <><SchemaBanner ids={gap} />{children}</>}
       </AdminShell>
     </div>
   );

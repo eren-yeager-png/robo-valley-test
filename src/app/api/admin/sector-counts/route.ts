@@ -3,6 +3,7 @@ import { pool } from "../../../../lib/db";
 import { json } from "../../../../lib/http";
 import { sectorStatusCounts } from "../../../../lib/sectorCounts";
 import { logDbError } from "../../../../lib/dbError";
+import { notSetUpMessage } from "../../../../lib/schemaGap";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export async function GET(req: Request) {
     return json({ success: true, ...(await sectorStatusCounts(pool as never)) }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     const why = logDbError("admin sector counts", e); // the cause goes to the log (no SQL, ids or personal data); the answer stays plain
-    if (why === "not_set_up") return json({ success: false, error: "NOT_SET_UP", message: NOT_SET_UP }, 503, { "Cache-Control": "no-store" });
+    if (why === "not_set_up") return json({ success: false, error: "NOT_SET_UP", message: await notSetUpMessage(pool as never, "Contributions are", NOT_SET_UP) }, 503, { "Cache-Control": "no-store" });
     if (why === "unreachable") return json({ success: false, error: "UNREACHABLE", message: UNREACHABLE }, 503, { "Cache-Control": "no-store" });
     return json({ success: false, error: "SERVER_ERROR", message: "The counts could not be read. Please try again." }, 500, { "Cache-Control": "no-store" });
   }

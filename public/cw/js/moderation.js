@@ -48,7 +48,7 @@ export async function mount(el, opts = {}) {
       st.data = await adapter.portal("moderation", { sector: st.sector });
     } catch (e) {
       el.innerHTML = pageHeader({ title: TITLE, desc: DESC, id: "rv-mod-h" })
-        + noticeHtml("err", esc(e && e.status === 503 ? "Reviewing is not set up on this database yet." : (e && e.message) || "The contributions could not be loaded. Please try again."));
+        + noticeHtml("err", esc(e && e.status === 503 ? (e.error === "NOT_SET_UP" && e.message ? e.message : "Reviewing is not set up on this database yet.") : (e && e.message) || "The contributions could not be loaded. Please try again.")); // NOT_SET_UP: the app names the missing migrations
       return false;
     }
     if (st.data.sector) st.sector = st.data.sector.slug; // with no sector asked for, the server opens the one with the most waiting
