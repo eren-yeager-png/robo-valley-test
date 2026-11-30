@@ -122,7 +122,9 @@ try {
   wp(["option", "update", "rv_contrib_switch_over", "0"]);
   check("switch OFF: private again", pages(), "community-ideas,private share-your-idea,private");
   check("switch OFF: no redirect", await code(`${W}/contribute-now/?sector=agriculture-dairy`), 200);
-  check("switch OFF: the current form's button is the current form's", await v2btn(), `${W}/contribute-now/?sector=agriculture-dairy`);
+  // 1.8.0: like every contribute button it goes through the app's /contribute (which routes by role), carrying the current form
+  check("switch OFF: the current form's button carries the current form (through the app's /contribute)", (await v2btn() || "").replace(/&#0?38;|&amp;/g, "&"),
+    `${APP}/contribute?form=${encodeURIComponent(`${W}/contribute-now/`)}&sector=agriculture-dairy`);
   wp(["plugin", "uninstall", "robovalley-contribution", "--deactivate"]);
   check("uninstalled: the plugin's files are gone", /robovalley-contribution/.test(wp(["plugin", "list", "--field=name"])), false);
   check("uninstalled: its pages stay (an administrator decides), private", pages(), "community-ideas,private share-your-idea,private");
