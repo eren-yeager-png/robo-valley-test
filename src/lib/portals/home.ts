@@ -13,4 +13,7 @@ export const GETS_LINKS: Record<string, Array<string | null>> = {
   AR: ["collaborations", "opportunities", null],
   KS: ["demand", "matches", "faults"],
   FS: ["bookings", "machines", "ratings"],
+  // phase 4: Partner portal
+  SP: ["needs", "outcomes", null],
+  IP: ["talent", "problems", "collaborations"],
 };
