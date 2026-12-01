@@ -251,6 +251,17 @@ export const MIGRATIONS = [
     { kind: "trigger-removed", table: "sector_robot_types", name: "sector_robot_types_keep_plugin" },
     { kind: "function-removed", name: "rv_field_keep_plugin", args: [] },
   ] },
+  { id: "034", title: "student dashboard", feature: "The Student Dashboard's records: projects with steps and each student's progress, school kits, assigned mentors, clubs and teams with their activities, competitions and entries, certificates and portfolio items (sample rows flagged is_demo)", requires: [], checks: [
+    ...["school_kits", "projects", "project_steps", "student_project_progress", "student_mentors", "clubs", "club_members", "club_activities",
+      "competitions", "competition_entries", "certificates", "portfolio_items"].map((table) => ({ kind: "table", table })),
+    { kind: "index", name: "school_kits_school_kit_uq" },
+    { kind: "constraint", name: "projects_ck" },
+    { kind: "constraint", name: "project_steps_position_uq" },
+    { kind: "constraint", name: "club_members_ck" },
+    { kind: "constraint", name: "competition_entries_ck" },
+    { kind: "constraint", name: "certificates_file_ck" },
+    { kind: "constraint", name: "portfolio_items_file_ck" },
+  ] },
 ];
 
 /** A plain-text description of a check, for messages. */

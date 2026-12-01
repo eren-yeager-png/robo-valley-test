@@ -1,8 +1,9 @@
 // Role -> dashboard definition. Pure data, shared by server components and tests.
 //
-// IMPORTANT: none of the sections below has a backend yet (the database only has `users` and
-// `guardian_details`). Each section therefore renders an honest empty state, and `needs` names the
-// schema/API that must exist before it can show real data. Nothing here is a metric.
+// IMPORTANT: apart from the Student's (ST), none of the sections below has a backend yet. Each of them renders an honest empty
+// state, and `needs` names the schema/API that must exist before it can show real data. Nothing here is a metric.
+// The Student's sections are the Student Dashboard (src/app/dashboard/_student, migration 034): their `needs` names the records
+// they read, for developers only; students never see it.
 
 import { GROUPS, ROLE_CODES, ROLES } from "./roles";
 import { VALUE } from "./roleValue";
@@ -25,15 +26,15 @@ const s = (slug: string, label: string, description: string, needs: string): Sec
 
 const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: Array<[string, string]> }> = {
   ST: {
-    tiles: ["Projects in progress", "Badges earned", "Mentor sessions", "Next competition"],
+    tiles: ["Learning progress", "Active projects", "Clubs & teams", "Competitions", "Certificates"],
     sections: [
-      s("projects", "Projects", "Projects matched to your class and your school's kits.", "projects, project_steps and student_project_progress tables, plus school kit inventory"),
-      s("mentors", "Mentors", "Book free help from verified mentors.", "mentor availability, session booking and verified-mentor tables"),
-      s("clubs", "Clubs & teams", "Join clubs and project teams across schools.", "teams, team_members and invitations tables"),
-      s("competitions", "Competitions", "Competitions and events you can enter.", "competitions, registrations and team-entry tables"),
-      s("portfolio", "Portfolio & certificates", "Badges, certificates and projects colleges and employers can check.", "portfolio_items, badges and certificates tables with a verification flow"),
+      s("projects", "Projects", "Projects matched to your class and your school's kits.", "projects, project_steps, student_project_progress and school_kits (migration 034)"),
+      s("mentors", "Mentors", "The mentors who guide you, and how to reach them.", "student_mentors, with the mentor's own users row (migration 034)"),
+      s("clubs", "Clubs & teams", "Your clubs and teams, their activities and your achievements.", "clubs, club_members and club_activities (migration 034)"),
+      s("competitions", "Competitions", "The competitions you entered, with their dates, results and certificates.", "competitions and competition_entries (migration 034)"),
+      s("portfolio", "Portfolio & certificates", "Your certificates, finished projects, work samples and documents.", "certificates and portfolio_items (migration 034), plus the student's published ideas and their attachments"),
     ],
-    actions: [["Find a project", "/dashboard/projects"], ["Book a mentor", "/dashboard/mentors"]],
+    actions: [["Find a project", "/dashboard/projects"], ["See your mentors", "/dashboard/mentors"]],
   },
   PA: {
     tiles: ["Linked children", "Upcoming events", "Courses compared", "Consent status"],
