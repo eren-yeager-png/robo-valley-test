@@ -81,23 +81,25 @@ describe("uninstall keeps everything by default", () => {
 });
 
 describe("the current Contribute form (rv-contribution-v2) changes only as pinned", () => {
-  // the files exactly as they are (plugin 0.1.18, built into robovalley-contribution 1.10.0): any other change to them fails here. 0.1.18
-  // shows every problem in red at its own field with a list at the top (the shared rv-field-errors.js/.css, generated from public/cw):
-  // its script, PHP (the two files enqueued), README and the two generated files changed; its stylesheet and markup are 0.1.17's. 0.1.17
-  // keeps the page heading and the form hidden until the form knows who is signed in and sends an administrator or a moderator on to
-  // Moderation (the whole page; a "Go to Moderation" note as the fallback): its script, markup, stylesheet, PHP (a body class) and
-  // README changed. 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css is 0.1.14's.
+  // the files exactly as they are (plugin 0.1.20, built into robovalley-contribution 1.10.1): any other change to them fails here. 0.1.20
+  // = 0.1.18 (built into 1.10.0) + 0.1.19 (built into 1.9.1), plus the header re-raise's review fixes: its script, PHP (the version),
+  // README and the generated rv-field-errors.js changed; rv-field-errors.css is 0.1.18's; its stylesheet and markup are 0.1.17's. 0.1.19
+  // opens the form from a sector page's link with that sector as a chip in the normal list, and Edit shows the same list for every
+  // contribution. 0.1.18 shows every problem in red at its own field with a list at the top (the shared rv-field-errors.js/.css,
+  // generated from public/cw). 0.1.17 keeps the page heading and the form hidden until the form knows who is signed in and sends an
+  // administrator or a moderator on to Moderation. 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css
+  // is 0.1.14's.
   const PINNED: Record<string, string> = {
-    "README.txt": "51d6988a97eb676ff80a37dd4c080bcecc899e7e95e569e653eb2e5f72106403",
+    "README.txt": "8b1c4e20a5af413938afe3f6172c0855fe79cad98e4d28cdf0068cc65b88340c",
     "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
     "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
-    "assets/rv-contribution-v2.js": "9c6c384b366e24769054bc2c5277d942a1a523855bb4b45a67936e791cfa28b0",
+    "assets/rv-contribution-v2.js": "51e924357547530a3a458f4a1fddd559f725ee937b852f7288e11ae38f4f02f9",
     "assets/rv-field-errors.css": "1e1a68f2b9035044393b74f1779f968574a1d40db6252c2e89b35595d4b4d459",
-    "assets/rv-field-errors.js": "ef37d8bd1cdb228dcfd2d6c2186a4ec1e3113560d98d389a0c0ab0f19c7a988b",
+    "assets/rv-field-errors.js": "b8897056632c4298f0eb115d7858a2d69dd2e412ca3229d6f5eec426e0736e48",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "rv-contribution-v2.php": "c7a5dd5cb8a10980628269eeef7a6df3dffb9fa2461715abe84e76994cbc7c21",
+    "rv-contribution-v2.php": "aff60e472798ae1a71ad1a74d52a4d67c78de30ac1bb83d027fa9fb298f0e86a",
   };
-  it("every file is byte-identical to its pinned 0.1.18 state", () => {
+  it("every file is byte-identical to its pinned 0.1.20 state", () => {
     for (const [f, sha] of Object.entries(PINNED)) {
       const raw = readFileSync("frontend/wordpress/plugins/rv-contribution-v2/" + f);
       expect(createHash("sha256").update(raw).digest("hex"), f).toBe(sha);
@@ -323,10 +325,10 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
   });
 });
 
-describe("1.10.0: the header account menu on every page of the website (Part A of the header brief)", () => {
-  it("the version is 1.10.0 in the header and in the constant", () => {
-    expect(PHP).toMatch(/^ \* Version: 1\.10\.0$/m);
-    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.0';");
+describe("1.10.0 / 1.10.1: the header account menu on every page of the website (Part A of the header brief)", () => {
+  it("the version is 1.10.1 in the header and in the constant (1.10.0 on top of 1.9.1)", () => {
+    expect(PHP).toMatch(/^ \* Version: 1\.10\.1$/m);
+    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.1';");
   });
   it("loads the app's shared rv-header-menu.js on every front-end page: from the app address, with the plugin's version, deferred, in the footer", () => {
     expect(code).toMatch(/function rv_contrib_header_menu_on\(\) \{\s*return '' !== rv_contrib_app_url\(\) && ! is_admin\(\) && ! \( function_exists\( 'is_customize_preview' \) && is_customize_preview\(\) \);/);
@@ -342,9 +344,9 @@ describe("1.10.0: the header account menu on every page of the website (Part A o
     expect(code).toContain(String.raw`echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}</style>' . "\n";`);
     expect(code).toMatch(/'wp_head',\s*function \(\) \{\s*if \( rv_contrib_header_menu_on\(\) \) \{/);
   });
-  it("the menu script itself draws the Sign In button and the avatar (public/rv-header-menu.js 1.1.0), never the plugin's PHP", () => {
+  it("the menu script itself draws the Sign In button and the avatar (public/rv-header-menu.js 1.2.0), never the plugin's PHP", () => {
     const menu = read("public/rv-header-menu.js");
-    expect(menu).toContain('var VERSION = "1.1.0";');
+    expect(menu).toContain('var VERSION = "1.2.0";');
     expect(menu).toContain('el("a", "rv-signin-btn", "Sign In")');
     expect(code).not.toMatch(/rv-signin-btn|rv-hm-/);
   });

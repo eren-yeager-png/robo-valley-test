@@ -273,9 +273,11 @@ function formFields(form, ctx, h) {
   list.push({ key: "title", label: "Idea title", control: $(form, "#rv-f-title"), check: at("title") });
   list.push({ key: "description", label: "Describe your idea", control: $(form, "#rv-f-desc"), check: at("description") });
   list.push({ key: "attachment", label: "Photo / attachment", control: $(form, "#rv-f-file"), check: () => h.attachment });
+  // each link row is its own field frame: its message goes under that row and only that row is marked (not the whole "Reference
+  // links" box), and leaving the row checks it
   $$(form, ".rv-refrow").forEach((row, i) => {
-    list.push({ key: `ref-${i + 1}-url`, label: `Reference link ${i + 1}`, control: $(row, ".rv-ref-url"), check: at(`ref-${i + 1}-url`) });
-    list.push({ key: `ref-${i + 1}-remark`, label: `Reference link ${i + 1}: remark`, control: $(row, ".rv-ref-remark"), check: at(`ref-${i + 1}-remark`) });
+    list.push({ key: `ref-${i + 1}-url`, label: `Reference link ${i + 1}`, control: $(row, ".rv-ref-url"), box: row, check: at(`ref-${i + 1}-url`) });
+    list.push({ key: `ref-${i + 1}-remark`, label: `Reference link ${i + 1}: remark`, control: $(row, ".rv-ref-remark"), box: row, check: at(`ref-${i + 1}-remark`) });
   });
   const refs = $(form, "[data-refs]");
   list.push({ key: "references", label: "Reference links", control: $(form, "[data-add-ref]"), box: refs.closest("fieldset"), check: at("references") });

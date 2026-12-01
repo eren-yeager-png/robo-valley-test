@@ -943,6 +943,7 @@ function createFieldErrors(form, opts) {
       describe(c, s.msg.id, false);
       if (![...shown.values()].some((o) => controlsOf(o.field).includes(c))) c.removeAttribute("aria-invalid");
     }
+    if (s.field.focus && !controlsOf(s.field).includes(s.field.focus)) describe(s.field.focus, s.msg.id, false);
   }
 
   function mark(f, message) {
@@ -962,6 +963,9 @@ function createFieldErrors(form, opts) {
       c.setAttribute("aria-invalid", "true");
       describe(c, msg.id, true);
     }
+    // what gets the focus instead of the control (e.g. a picker's button while its search box is closed) is described by the message
+    // too, so a screen reader reads it there; aria-invalid stays on the control (it is not valid on a button)
+    if (f.focus && !controlsOf(f).includes(f.focus)) describe(f.focus, msg.id, true);
     shown.set(f.key, { field: f, msg, box, message });
   }
 
@@ -1375,9 +1379,11 @@ function formFields(form, ctx, h) {
   list.push({ key: "title", label: "Idea title", control: $(form, "#rv-f-title"), check: at("title") });
   list.push({ key: "description", label: "Describe your idea", control: $(form, "#rv-f-desc"), check: at("description") });
   list.push({ key: "attachment", label: "Photo / attachment", control: $(form, "#rv-f-file"), check: () => h.attachment });
+  // each link row is its own field frame: its message goes under that row and only that row is marked (not the whole "Reference
+  // links" box), and leaving the row checks it
   $$(form, ".rv-refrow").forEach((row, i) => {
-    list.push({ key: `ref-${i + 1}-url`, label: `Reference link ${i + 1}`, control: $(row, ".rv-ref-url"), check: at(`ref-${i + 1}-url`) });
-    list.push({ key: `ref-${i + 1}-remark`, label: `Reference link ${i + 1}: remark`, control: $(row, ".rv-ref-remark"), check: at(`ref-${i + 1}-remark`) });
+    list.push({ key: `ref-${i + 1}-url`, label: `Reference link ${i + 1}`, control: $(row, ".rv-ref-url"), box: row, check: at(`ref-${i + 1}-url`) });
+    list.push({ key: `ref-${i + 1}-remark`, label: `Reference link ${i + 1}: remark`, control: $(row, ".rv-ref-remark"), box: row, check: at(`ref-${i + 1}-remark`) });
   });
   const refs = $(form, "[data-refs]");
   list.push({ key: "references", label: "Reference links", control: $(form, "[data-add-ref]"), box: refs.closest("fieldset"), check: at("references") });

@@ -17,7 +17,9 @@
   "use strict";
   if (window.RVHeaderMenu && window.RVHeaderMenu.version) return; // the tag was added twice: the first copy does the work
 
-  var VERSION = "1.1.0";
+  // 1.2.0: "My dashboard" for members; on the website Bootstrap is never loaded (the built-in dropdown instead); Sign In keeps the
+  // Contribute form's ?sector= (and &robot=) when it comes back.
+  var VERSION = "1.2.0";
   var BOOTSTRAP_FILE = "vendor/bootstrap-5.3.3/bootstrap.bundle.min.js";
   // techytree.in only: the account controls this menu replaces (checked against the live header HTML on 12-11-2026: the Astra
   // "HTML 1" element holds .rv-account-corner; robovalley-landing's script turns a header a.rv-signin into .rv-acct / .rv-acct-adminwrap).
@@ -28,6 +30,8 @@
   // The menu, in one list. role: who sees the item. base: "app" (the app) or "site" (techytree.in). count: the number from
   // /api/auth/menu shown next to it. enabled: false keeps an item ready but hidden; PR3 switches "Moderator dashboard" on here.
   var MENU = [
+    // 1.2.0: the member's portal home (a student's Student Dashboard), the "Dashboard" link the theme's old account widget had
+    { label: "My dashboard", role: "member", base: "app", path: "/dashboard", enabled: true },
     { label: "My profile", role: "member", base: "app", path: "/dashboard/profile", enabled: true },
     // 1.1.0: "My contributions" opens the portal's My Contributions page (the sidebar's), "Contribute" the app's contribute route (which
     // opens the member's form). The server sends these paths (links), so the menu and the sidebar can never differ; these are fallbacks.
@@ -122,10 +126,24 @@
 
   /* ---------- drawing one menu ---------- */
   // 1.1.0: a "Sign In" button styled like the site's "Contact Us" button (rv-header-menu.css: .rv-signin-btn). It still opens the
-  // app's Sign In / Sign Up page, coming back to this page afterwards.
+  // app's Sign In / Sign Up page, which comes back to this page afterwards when it is one the app accepts (the Contribute pages).
+  // 1.2.0: the address keeps ?sector= (and &robot= with one sector) exactly as the Contribute form's own Sign In does, so a sector
+  // chosen from a sector page survives signing in from the header too; any other parameter is left out (the app would refuse the
+  // whole address and send the person home instead).
+  function returnPage() {
+    var page = location.origin + location.pathname;
+    var m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec(location.search);
+    if (!m) return page;
+    var s = m[1].split(",");
+    var ok = s.length <= 20 && s.every(function (x, i) { return x.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(x) && s.indexOf(x) === i; });
+    if (!ok) return page;
+    var r = /[?&]robot=([a-z0-9-]{1,60})(?:&|$)/.exec(location.search);
+    var robot = r && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(r[1]) && s.length === 1 ? "&robot=" + r[1] : "";
+    return page + "?sector=" + m[1] + robot;
+  }
   function drawSignedOut(root) {
     var a = el("a", "rv-signin-btn", "Sign In");
-    var back = onApp ? "" : "?returnTo=" + encodeURIComponent(location.origin + location.pathname);
+    var back = onApp ? "" : "?returnTo=" + encodeURIComponent(returnPage());
     a.href = appOrigin + "/login" + back;
     a.title = "Sign in / Join";
     root.setAttribute("data-rv-role", "visitor");
@@ -228,7 +246,10 @@
       });
   }
 
-  /* ---------- Bootstrap: reuse the page's copy, else load the app's own copy (JavaScript only) ---------- */
+  /* ---------- Bootstrap: reuse the page's copy, else (on the app's own pages only) load the app's own copy (JavaScript only) ----------
+     1.2.0: never loaded on the website. The bundle would replace the site's window.bootstrap and, with jQuery on the page, the theme's
+     and plugins' jQuery plugins ($.fn.tooltip, $.fn.button, ...). There the page's own Bootstrap 5 is used if it has one, else the
+     built-in dropdown below, which behaves the same. */
   function bootstrapReady() {
     var b = window.bootstrap;
     return !!(b && b.Dropdown && typeof b.Dropdown.getOrCreateInstance === "function");
@@ -361,7 +382,8 @@
   function ready() {
     if (!pending && !answer) pending = ask().then(function (d) { answer = d; pending = null; return d; });
     return (answer ? Promise.resolve(answer) : pending).then(function (d) {
-      return signedIn(d) ? loadBootstrap().then(function (ok) { return { d: d, ok: ok }; }) : { d: d, ok: true };
+      if (!signedIn(d)) return { d: d, ok: true };
+      return (onApp ? loadBootstrap() : Promise.resolve(bootstrapReady())).then(function (ok) { return { d: d, ok: ok }; });
     });
   }
   function fill(roots) {

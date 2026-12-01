@@ -23,6 +23,7 @@
 	// type question and sent 'resource' for everything; the app shows those as "Type: not asked (older form)".
 	var typeBoxes = Array.prototype.slice.call( root.querySelectorAll( '#type-choices input[name="type"]' ) ), typeOlder = $( '#type-older' );
 	var me = null, draftId = null, busy = false, photos = [];
+	var uploading = -1; // 0.1.20: the photo being uploaded (its index), so the app's answer about a description lands at that photo
 	var removedPhotos = [], wantSectors = null; // 0.1.5 Edit: saved photos the member removed; the saved sectors to tick once the list is loaded
 	var openedFromSector = false; // 0.1.19: the page was opened from a sector page's link and that sector is chosen (sent as the origin)
 	var signOutHere = root.getAttribute( 'data-sign-out' ) !== 'no'; // 0.1.6: the Contribute page has no Sign Out (the header menu has it)
@@ -593,7 +594,6 @@
 			} );
 		} );
 		list.push( { key: 'sectors', label: 'Sectors', control: sectorSearch, focus: sectorToggle, box: $( '#sector-field' ), check: function () {
-			if ( ! sectorFixed.hidden ) { return ''; } // the sector came from the sector page and cannot be changed here
 			if ( ! sectorBox.getAttribute( 'data-loaded' ) ) {
 				return sectorsLoading ? 'The list of sectors is still loading. Please wait a moment, then choose at least one.' : ( sectorStatus.textContent || 'Sectors could not be loaded. Please reload the page.' );
 			}
@@ -731,7 +731,8 @@
 				text0 = 'Contributions are not open yet. Please try again later.';
 			}
 			keys.forEach( function ( k ) {
-				var key = k === 'alt' ? ( photos.length ? 'photo-1-alt' : 'photo' ) : ( 'sectors' === k && ! sectorFixed.hidden ) ? 'form' : k;
+				// a photo's description the app refused: at the photo that was being uploaded (they go one by one), else the first
+				var key = k === 'alt' ? ( photos.length ? 'photo-' + ( uploading >= 0 && uploading < photos.length ? uploading + 1 : 1 ) + '-alt' : 'photo' ) : k;
 				at[ key ] = ( at[ key ] ? at[ key ] + ' ' : '' ) + fe[ k ];
 			} );
 			if ( ! keys.length ) {
@@ -791,6 +792,7 @@
 			}
 		}
 		busy = true;
+		uploading = -1;
 		form.querySelector( 'button[type=submit]' ).disabled = true;
 		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && openedFromSector, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot && selectedSectors().indexOf( pageRobot.sector ) >= 0, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
 		var first = draftId === null ? call( 'POST', '/api/contributions', payload ) : call( 'PATCH', '/api/contributions/' + draftId, payload );
@@ -828,10 +830,12 @@
 		data.append( 'photo', photos[ i ].file );
 		data.append( 'alt', oneLine( photos[ i ].alt.value ) );
 		say( 'Uploading photo ' + ( i + 1 ) + '…' );
+		uploading = i;
 		return call( 'POST', '/api/contributions/' + draftId + '/photos', data, true ).then( function ( r ) {
 			if ( ! r.ok ) {
-				return fail( r );
+				return fail( r ); // (fail() reads uploading: the app's answer is about this photo)
 			}
+			uploading = -1;
 			photos[ i ].sent = true;
 			return sendPhotos( i + 1 );
 		} );

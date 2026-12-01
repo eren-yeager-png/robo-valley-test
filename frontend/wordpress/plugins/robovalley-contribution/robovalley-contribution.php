@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.10.0
+ * Version: 1.10.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.10.0';
+const RV_CONTRIB_VERSION = '1.10.1';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
@@ -394,6 +394,9 @@ add_action(
  * old grey button never flashes. The script comes from the app (RV_CONTRIBUTION_APP_URL), with this plugin's version so a cache purge
  * serves the new file, deferred, and marked so page optimisers (LiteSpeed) neither delay nor combine it. Not in the Customizer's
  * preview (the theme's own header stays editable there), and nothing at all without the app address.
+ * 1.10.1: the same on top of 1.9.1 (one "Contribute to this sector" per sector page). The menu (the app's script 1.2.0) also has
+ * "My dashboard" for members, never loads Bootstrap on the website (its own dropdown instead), and its Sign In keeps the
+ * Contribute form's chosen sector.
  */
 function rv_contrib_header_menu_on() {
 	return '' !== rv_contrib_app_url() && ! is_admin() && ! ( function_exists( 'is_customize_preview' ) && is_customize_preview() );

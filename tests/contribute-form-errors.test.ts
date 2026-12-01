@@ -184,3 +184,45 @@ describe("the current Contribute form shows every problem at its field (the shar
     expect(q(".actions .rv-err-msg")!.textContent).toBe("⚠ Lots of people are sending contributions right now. Please try again in a minute.");
   });
 });
+
+describe("the header re-raise's review (form 0.1.20)", () => {
+  it("the app's answer about a photo's description is shown at THAT photo (they are uploaded one by one), not at photo 1", async () => {
+    let uploads = 0;
+    await run((path, method) => {
+      if (path === "/api/contributions" && method === "POST") return reply({ success: true, id: 41, status: "draft" }, 201);
+      if (path === "/api/contributions/41/photos" && method === "POST") {
+        return ++uploads === 1 ? reply({ success: true, id: 901 }, 201)
+          : reply({ success: false, error: "VALIDATION_FAILED", message: "Please check the highlighted fields.", fieldErrors: { alt: "Describe the photo in plain words." } }, 400);
+      }
+      return undefined;
+    });
+    fillValid();
+    await choosePhoto(PNG, "one.png");
+    await choosePhoto(PNG, "two.png");
+    const alts = Array.from(document.querySelectorAll<HTMLInputElement>("#photos input[name=photoAlt]"));
+    expect(alts).toHaveLength(2);
+    type(alts[0], "The robot arm in the lab");
+    type(alts[1], "The second robot");
+    await submit();
+    expect(uploads).toBe(2);
+    expect(alts[1].getAttribute("aria-invalid")).toBe("true");
+    expect(messageOf(alts[1])).toBe("⚠ Describe the photo in plain words.");
+    expect(alts[0].hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("a Sectors problem is also read out on the Sectors button, which gets the focus (aria-describedby); aria-invalid stays on the list's search box", async () => {
+    await run();
+    chooseType("problem"); type(field("title"), "Weekend robotics club"); type(field("description"), "A free weekend club where students build simple robots."); chooseCategory();
+    await submit();
+    const toggle = q("#sector-toggle"), search = q("#sector-search");
+    expect(items()).toEqual(["Sectors – This field is not completed yet"]);
+    expect(document.activeElement).toBe(toggle);
+    expect(messageOf(toggle)).toBe("⚠ This field is not completed yet");
+    expect(toggle.getAttribute("aria-describedby")!.split(" ")[0]).toBe("sector-hint"); // its own hint stays
+    expect(toggle.hasAttribute("aria-invalid")).toBe(false); // not valid on a button
+    expect(search.getAttribute("aria-invalid")).toBe("true");
+    chooseSector();
+    expect(toggle.getAttribute("aria-describedby")).toBe("sector-hint"); // the message is gone, the hint stays
+    expect(search.hasAttribute("aria-invalid")).toBe(false);
+  });
+});

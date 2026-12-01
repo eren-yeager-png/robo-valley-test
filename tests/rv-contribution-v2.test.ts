@@ -244,8 +244,8 @@ describe("?sector= preselects sectors (the Contribute to this sector link)", () 
     const create = calls.find((c) => c.method === "POST" && c.path === "/api/contributions");
     expect(create?.body.sectors).toEqual(["education"]);
   });
-  it("the plugin version moved to 0.1.18 so browsers fetch the new script (every problem in red at its field)", () => {
-    expect(PHP).toMatch(/Version: 0\.1\.18/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.18'/);
+  it("the plugin version moved to 0.1.20 so browsers fetch the new script (0.1.18's red field errors with 0.1.19's sectors)", () => {
+    expect(PHP).toMatch(/Version: 0\.1\.20/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.20'/);
   });
   const chips = () => Array.from(document.querySelectorAll("#sector-chips .chip")).map((c) => c.firstChild!.textContent);
   const tick = (slug: string) => { const b = q<HTMLInputElement>(`#sector-choices input[value="${slug}"]`); b.checked = true; b.dispatchEvent(new Event("change", { bubbles: true })); };

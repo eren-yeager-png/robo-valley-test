@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.10.0
+RoboValley Contribution - WordPress plugin, version 1.10.1
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -92,7 +92,14 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
-  1.10.0 The header account menu on EVERY page of the website: the app's shared rv-header-menu.js (the menu every portal of the
+  1.10.1 1.10.0's header account menu and red field errors, now on top of 1.9.1: a sector page keeps ONE "Contribute to this sector"
+         (next to its heading), it preselects its sector as a chip, "+ Contribution" opens the form with nothing chosen, and Edit shows
+         the sector list. The built-in Contribute form is 0.1.20 (0.1.18's error display with 0.1.19's sectors). Also new: members get
+         "My dashboard" in the menu (their portal home: a student's Student Dashboard); on the website the menu never loads Bootstrap
+         (its own dropdown instead, so the site's and its plugins' scripts are left alone); the header's Sign In keeps the Contribute
+         form's chosen sector; a problem in one reference link of "Share Your Idea" is shown at that link's row; the app's answer
+         about a photo's description is shown at that photo. Purge LiteSpeed (Purge All) after uploading.
+  1.10.0 (uploaded once on 01-12-2026, then replaced by 1.9.0 again; superseded by 1.10.1) The header account menu on EVERY page of the website: the app's shared rv-header-menu.js (the menu every portal of the
          app shows), loaded from the app with this plugin's version, deferred, marked so LiteSpeed neither delays nor combines it.
          Visitors get "Sign In" styled exactly like the theme's "Contact Us" button (same border, corners, padding, font, hover and
          transition; a green keyboard focus ring); signed-in people get the avatar with the first letter of their name (the

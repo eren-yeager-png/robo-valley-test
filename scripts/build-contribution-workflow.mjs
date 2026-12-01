@@ -3,7 +3,8 @@
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/robovalley-contribution.js   the WordPress screens, as ONE script
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/contribution-workflow.css  the stylesheet, then the portal's sector grid
 //                                                                                            (public/cw/portal.css, scoped under .rv-app)
-//   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the sector pages: header button + field buttons
+//   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the website's sector pages: the heading's button only
+//                                                                                            (fieldButtons: false since 1.9.1; never a button per field)
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/rv-sector.css            their stylesheet (a byte-identical copy)
 //   docs/reference/contribution_demo.html                                                  the standalone demo (double-click, no server)
 //   frontend/wordpress/plugins/rv-contribution-v2/assets/rv-field-errors.{js,css}          the ONE error display of every Contribute form

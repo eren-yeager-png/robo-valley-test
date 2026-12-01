@@ -107,6 +107,25 @@ describe("the form", () => {
     expect($("#rv-f-title").hasAttribute("aria-invalid")).toBe(false);
     expect(box.querySelector(".rv-err-summary-title")!.textContent).toBe("⚠ 5 things need your attention before you can send");
   });
+  it("a problem in one reference link is shown at THAT row: its message under the row, only that row marked, not the whole Reference links box (header re-raise review)", async () => {
+    await open();
+    (el.querySelector("[data-add-ref]") as HTMLButtonElement).click();
+    const rows = [...el.querySelectorAll<HTMLElement>(".rv-refrow")];
+    expect(rows).toHaveLength(2);
+    (rows[0].querySelector(".rv-ref-url") as HTMLInputElement).value = "https://example.org/good";
+    (rows[1].querySelector(".rv-ref-url") as HTMLInputElement).value = "www.x";
+    await submit();
+    const bad = rows[1].querySelector(".rv-ref-url") as HTMLInputElement, good = rows[0].querySelector(".rv-ref-url") as HTMLInputElement;
+    expect(bad.getAttribute("aria-invalid")).toBe("true");
+    const msg = el.querySelector("#" + bad.getAttribute("aria-describedby")!.split(" ").pop()) as HTMLElement;
+    expect(msg.classList.contains("rv-err-msg")).toBe(true);
+    expect(msg.parentElement).toBe(rows[1]); // inside the second row (the CSS puts it under the whole row)
+    expect(rows[1].classList.contains("rv-err-field")).toBe(true);
+    expect(rows[0].classList.contains("rv-err-field")).toBe(false);
+    expect(good.hasAttribute("aria-invalid")).toBe(false);
+    expect(rows[1].closest("fieldset")!.classList.contains("rv-err-field")).toBe(false); // not the whole box
+    expect(bad.value).toBe("www.x"); // nothing typed is lost
+  });
   it("reference rows: + Add another link adds a row; removing the last row leaves one empty row", async () => {
     await open();
     (el.querySelector("[data-add-ref]") as HTMLButtonElement).click();

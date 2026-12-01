@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.18
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.20
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -158,19 +158,6 @@ NEW IN 0.1.16
     repeated on the page.
   * Only the script and the version changed; the page markup and both stylesheets are still the same files as in 0.1.14.
 
-NEW IN 0.1.19 (shipped inside RoboValley Contribution 1.9.1; this folder is the source of the built-in copy)
-  * "Contribute to this sector" opens the form with that sector chosen as a chip in the normal sector list. The list stays open
-    for more (at least one, up to 20, searchable), so only the sector the member came from is chosen and others can be added.
-    Until 0.1.17 the list was replaced by one fixed line ("Sector · <name>").
-  * Where the contribution was started is still sent (fromSectorPage), as before, and the app still records it once and never
-    changes it.
-  * Edit (Changes requested) shows the normal sector list for every contribution, with its saved sectors as chips and the same
-    rules (at least one, up to 20, searchable), so a member whom a moderator asked to fix the sector can change it. From 0.1.9 to
-    0.1.17, Edit showed the sectors of a contribution started from a sector page as fixed text with no list. A robot card's robot
-    still shows as fixed text while its sector is chosen.
-  * A sector in the link that is not open keeps today's message; nothing else is chosen instead.
-  * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.17.
-
 NEW IN 0.1.17 (shipped inside RoboValley Contribution 1.9.0; this folder is the source of the built-in copy)
   * An administrator or moderator never sees the member panel: until the app says who is signed in, nothing of the form shows
     (the panel and the page's own heading carry rv-c2-checking), and a reviewer is then sent on, through the TOP window, to the
@@ -189,3 +176,24 @@ NEW IN 0.1.18 (shipped inside RoboValley Contribution 1.10.0; this folder is the
   * aria-invalid and aria-describedby on each field with a problem; the box at the top is announced (role="alert").
   * Two files more: assets/rv-field-errors.js and assets/rv-field-errors.css, the ONE error display all Contribute forms share
     (made by the app's build script from public/cw/js/field-errors.js and public/cw/field-errors.css; do not edit them here).
+
+NEW IN 0.1.19 (shipped inside RoboValley Contribution 1.9.1; this folder is the source of the built-in copy)
+  * "Contribute to this sector" opens the form with that sector chosen as a chip in the normal sector list. The list stays open
+    for more (at least one, up to 20, searchable), so only the sector the member came from is chosen and others can be added.
+    Until 0.1.17 the list was replaced by one fixed line ("Sector · <name>").
+  * Where the contribution was started is still sent (fromSectorPage), as before, and the app still records it once and never
+    changes it.
+  * Edit (Changes requested) shows the normal sector list for every contribution, with its saved sectors as chips and the same
+    rules (at least one, up to 20, searchable), so a member whom a moderator asked to fix the sector can change it. From 0.1.9 to
+    0.1.17, Edit showed the sectors of a contribution started from a sector page as fixed text with no list. A robot card's robot
+    still shows as fixed text while its sector is chosen.
+  * A sector in the link that is not open keeps today's message; nothing else is chosen instead.
+  * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.17.
+
+NEW IN 0.1.20 (shipped inside RoboValley Contribution 1.10.1; this folder is the source of the built-in copy)
+  * 0.1.18's error display (every problem in red at its own field, a list at the top) together with 0.1.19's sectors (the link's
+    sector as a chip in the normal list; Edit shows the list for every contribution). 0.1.18 was built into 1.10.0 only, before
+    0.1.19 (built into 1.9.1), so neither had the other's changes.
+  * The app's answer about a photo's description is shown at that photo (they are uploaded one by one), not always at photo 1.
+  * A Sectors problem is also read out on the Sectors button that gets the focus (aria-describedby), not only on the closed list's
+    search box. The two checks left from the fixed sector line (gone since 0.1.19) are removed.
