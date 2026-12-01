@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { isKnownSectionSlug, sectionOf } from "../../../lib/dashboardConfig";
 import { getDashboardContext } from "../../../lib/dashboardContext";
-import { loadAccount } from "../../../lib/dashboardData";
-import { isStudentRole } from "../../../lib/student/access";
-import { EmptyState, ErrorState, UnauthorizedState } from "../states";
-import { studentSectionPage } from "../_student/pages";
+import { EmptyState, UnauthorizedState } from "../states";
 
 export const metadata: Metadata = { title: "Dashboard | RoboValley" };
 
@@ -22,17 +19,6 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   if (!section) {
     if (isKnownSectionSlug(slug)) return <UnauthorizedState />; // exists, but for another role
     notFound();
-  }
-  // A student's sections show their own records (src/app/dashboard/_student); the other roles keep the empty state below.
-  if (isStudentRole(ctx.user.role)) {
-    const res = await loadAccount(ctx.user.id);
-    if (!res.ok) return <ErrorState body="We couldn't load this page. Please try again in a moment." />;
-    try {
-      return await studentSectionPage(section, res.account, ctx.dash);
-    } catch {
-      console.error(`dashboard: the student's ${section.slug} page could not be loaded`);
-      return <ErrorState body="We couldn't load this page. Please try again in a moment." />;
-    }
   }
   return (
     <>

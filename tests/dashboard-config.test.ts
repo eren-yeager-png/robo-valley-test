@@ -70,8 +70,7 @@ describe("sections are role-scoped", () => {
 
 describe("sample data", () => {
   it("exists only for the 10 roles that Roles.html defines (not AR, FS)", () => {
-    expect(Object.keys(ROLE_SAMPLES).sort()).toEqual(["IP", "KS", "MG", "ME", "PA", "SA", "SP", "TC", "TR"].sort());
-    expect(ROLE_SAMPLES.ST).toBeUndefined(); // the Student Dashboard shows real records (and the demo seed's samples), not the prototype's
+    expect(Object.keys(ROLE_SAMPLES).sort()).toEqual(["IP", "KS", "MG", "ME", "PA", "SA", "SP", "ST", "TC", "TR"].sort());
     expect(ROLE_SAMPLES.AR).toBeUndefined();
     expect(ROLE_SAMPLES.FS).toBeUndefined();
   });

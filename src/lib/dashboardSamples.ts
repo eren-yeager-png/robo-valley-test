@@ -1,13 +1,128 @@
 // EXAMPLE DATA ONLY. Copied from Roles.html (the product prototype). None of this is live or comes from
 // the database; the dashboard shows it only inside a block labelled "sample data".
 // AR (artisan) and FS (fabrication service) have no sample in Roles.html, so they have none here.
-// The Student (ST) has none any more: the Student Dashboard shows real records, and sample records only from the demo seed
-// (scripts/seed-student-demo.mjs, local and preview copies only).
 
 export type SampleCard = { title: string; items: Array<{ title: string; detail: string; action: string }> };
 export type RoleSample = { kpis: Array<[string, string]>; cards: SampleCard[] };
 
 export const ROLE_SAMPLES: Record<string, RoleSample> = {
+  "ST": {
+    "kpis": [
+      [
+        "3",
+        "projects in progress"
+      ],
+      [
+        "2",
+        "badges earned"
+      ],
+      [
+        "14",
+        "days to RoboCity League"
+      ],
+      [
+        "1",
+        "mentor session booked"
+      ]
+    ],
+    "cards": [
+      {
+        "title": "Suitable projects",
+        "items": [
+          {
+            "title": "Line-follower robot",
+            "detail": "Arduino kit in your ATL · Level 2",
+            "action": "Start"
+          },
+          {
+            "title": "Smart dustbin",
+            "detail": "Ultrasonic sensor · Level 1",
+            "action": "Start"
+          },
+          {
+            "title": "Plant-watering alarm",
+            "detail": "Soil sensor · Level 2",
+            "action": "Start"
+          }
+        ]
+      },
+      {
+        "title": "Mentors for you",
+        "items": [
+          {
+            "title": "Ravi K., embedded engineer",
+            "detail": "Free · Sat 10:00 online",
+            "action": "Book"
+          },
+          {
+            "title": "Priya S., B.Tech robotics",
+            "detail": "Free · Sun 16:00 online",
+            "action": "Book"
+          }
+        ]
+      },
+      {
+        "title": "Competitions",
+        "items": [
+          {
+            "title": "RoboCity League · district round",
+            "detail": "your district · team of 3 · closes in 14 days",
+            "action": "Join"
+          },
+          {
+            "title": "ATL Marathon",
+            "detail": "National · idea stage",
+            "action": "View"
+          }
+        ]
+      },
+      {
+        "title": "Courses",
+        "items": [
+          {
+            "title": "Block coding to Arduino",
+            "detail": "6 sessions · Telugu / English",
+            "action": "Enrol"
+          },
+          {
+            "title": "Intro to AI for school",
+            "detail": "4 sessions · free",
+            "action": "Enrol"
+          }
+        ]
+      },
+      {
+        "title": "Kits available at your school",
+        "items": [
+          {
+            "title": "Arduino starter kit ×10",
+            "detail": "4 free this week",
+            "action": "Reserve"
+          },
+          {
+            "title": "3D printer",
+            "detail": "Booked till Thursday",
+            "action": "Wait-list"
+          }
+        ]
+      },
+      {
+        "title": "Team up",
+        "items": [
+          {
+            "title": "Looking for a coder",
+            "detail": "Team 'AgriBots', Class 9",
+            "action": "Ask"
+          },
+          {
+            "title": "Drone club starting",
+            "detail": "nearby town · open to all schools",
+            "action": "Join"
+          }
+        ]
+      }
+    ]
+  },
   "PA": {
     "kpis": [
       [

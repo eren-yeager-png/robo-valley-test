@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getDashboardContext } from "../../../lib/dashboardContext";
 import { deriveTasks, loadAccount } from "../../../lib/dashboardData";
-import { isStudentRole } from "../../../lib/student/access";
 import { ErrorState, UnauthorizedState } from "../states";
-import { studentNotificationsPage } from "../_student/pages";
 
 export const metadata: Metadata = { title: "Notifications | RoboValley" };
 
@@ -15,15 +13,6 @@ export default async function NotificationsPage() {
 
   const res = await loadAccount(ctx.user.id);
   if (!res.ok) return <ErrorState body="We couldn't load your notifications. Please try again in a moment." />;
-  // A student's notifications come from their own records (src/app/dashboard/_student); every other role keeps the page below.
-  if (isStudentRole(ctx.user.role)) {
-    try {
-      return await studentNotificationsPage(res.account);
-    } catch {
-      console.error("dashboard: the student's notifications could not be loaded");
-      return <ErrorState body="We couldn't load your notifications. Please try again in a moment." />;
-    }
-  }
   const tasks = deriveTasks(res.account);
 
   return (
