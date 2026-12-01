@@ -1,8 +1,9 @@
 <?php
 /**
  * RoboValley Contribution: "+ Contribute to this sector" on EVERY sector heading of the website (1.9.0: both sections, Robots by
- * Sector AND RoboValley Directory; each sector page's title, and each sector's heading on the pages that list sectors), and a
- * "Contribute to this sector" button on EVERY field (section) of the sector pages.
+ * Sector AND RoboValley Directory; each sector page's title, and each sector's heading on the pages that list sectors). 1.9.1: that
+ * is the ONLY one on a sector page: the fields (sections) of a sector page no longer get a button of their own (the script starts
+ * with fieldButtons: false).
  *
  * THE INJECTION HOOKS LIVE HERE. Do not remove them; nothing else adds these buttons and no page or field markup contains them:
  *   1. rv_contrib_sector_context()  which pages, decided on the server for the page being viewed (current AND future sectors):
@@ -20,17 +21,15 @@
  *      them anyway if another plugin dequeued them.
  * The script puts THE heading row (.rv-sector-headrow: the heading and its grey description on the left, the outlined
  * .rv-contribute-btn on the right, vertically centred; full width below on phones) on the page title of a sector page and on every
- * sector's heading of a list page, one sticky button on every field of a sector page, and puts them back after any change to the
- * page (MutationObserver), so sectors and fields added later (an approved "Suggest a field", a plugin, a re-render) get one without
- * any code for them.
- * A field: an element with data-rv-field="<id>" (the contract for plugins), a top-level section of the page content (Elementor
- * sections and containers, Gutenberg groups, <section>), or any selector added with the rv_contrib_field_selectors filter.
+ * sector's heading of a list page, and puts it back after any change to the page (MutationObserver), so sectors added later get one
+ * without any code for them. It adds nothing to the fields (1.9.1), so rv_contrib_field_selectors and the "Fields without the button"
+ * setting no longer change the website's pages (the app's own sector pages keep their field buttons).
  * Shown to every visitor and every role. The buttons go through the app's /contribute address (rv_contrib_route_url), which routes by
  * role on the server (1.9.0): administrators to Admin > Moderation (that sector and field), moderators to Moderation (their sectors),
  * members to the contribute flow that is live (the current form; "Share Your Idea" once switched over) with ?sector=<sector> (and
- * ?field=<field id>, and source=directory from a RoboValley Directory page) and the page to come back to; visitors sign in first.
- * The ONLY way to hide a field's button: Settings > Contribution workflow > "Fields without the button". A heading's button is never
- * hidden.
+ * source=directory from a RoboValley Directory page) and the page to come back to; visitors sign in first. The form opens with that
+ * sector chosen and more can be added (1.9.1).
+ * A heading's button is never hidden.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // The shared sector page (public/cw/js/sector.js): "+ Contribute to this sector" on EVERY sector heading (the heading row: heading and
-// grey description on the left, the button on the right) and the button on every field, the same component on the website (a theme's
-// page: title + content; a page that lists sectors: one row per sector heading; Robots by Sector and RoboValley Directory) and in the
-// app (a page it renders itself). The GUARDS: a sector page without its header button, a sector heading on a list page without its
-// button, or a rendered field without its button, fails here.
+// grey description on the left, the button on the right), the same component on the website (a theme's page: title + content; a page
+// that lists sectors: one row per sector heading; Robots by Sector and RoboValley Directory) and in the app (a page it renders itself).
+// The website's sector pages (plugin 1.9.1: fieldButtons false) have exactly ONE "Contribute to this sector", next to the heading, and
+// no field button ever (not after a re-render either); the app's pages keep a button on every field. The GUARDS: a sector page without
+// its header button or with a second "Contribute to this sector", a sector heading on a list page without its button, or an app field
+// without its button, fails here.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as S from "../public/cw/js/sector.js";
@@ -20,6 +22,16 @@ function assertSectorPage(opts = OPTS) {
   expect(h.searchParams.get("sector")).toBe(opts.sector);
   expect(F.missingButtons(document, opts), "fields without their button").toEqual([]);
 }
+/** The website's sector pages start the way the plugin's script starts them (1.9.1): the heading's button only. */
+const WEBSITE = { ...OPTS, fieldButtons: false };
+const contributeLinks = () => Array.from(document.querySelectorAll("a")).filter((a) => a.textContent!.includes("Contribute to this sector"));
+/** THE GUARD for a website sector page: exactly one "Contribute to this sector" (the heading's), and no field button at all. */
+function assertWebsitePage(opts: { sector: string } = WEBSITE) {
+  expect(headerButtons(), "the header button").toHaveLength(1);
+  expect(new URL((headerButtons()[0] as HTMLAnchorElement).href).searchParams.get("sector")).toBe(opts.sector);
+  expect(contributeLinks(), "every \"Contribute to this sector\" on the page").toHaveLength(1);
+  expect(document.querySelectorAll(".rv-contribute-btn--field, .rv-contribute-field"), "field buttons").toHaveLength(0);
+}
 const WP_PAGE = `<header class="site-header"><nav class="rv-sector-bar"><a class="rv-pill">Agriculture &amp; Dairy</a><a class="rv-pill rv-suggest">+ Suggest a field</a></nav></header>
 <main id="primary" class="site-main"><article class="page type-page">
   <header class="entry-header"><h1 class="entry-title">Agriculture and Dairy</h1></header>
@@ -33,11 +45,11 @@ beforeEach(() => { document.body.innerHTML = ""; });
 afterEach(() => { handle?.stop(); handle = null; });
 
 describe("on the website (a theme's page: its own title and content)", () => {
-  it("puts ONE header button in a row with the title (title left, button right), and a button on every field; tables scroll inside their card", async () => {
+  it("puts ONE header button in a row with the title (title left, button right), and no button on the fields; tables scroll inside their card", async () => {
     document.body.innerHTML = WP_PAGE;
-    handle = S.startSectorPage(OPTS, document);
+    handle = S.startSectorPage(WEBSITE, document);
     await settle();
-    assertSectorPage();
+    assertWebsitePage();
     const row = document.querySelector(".entry-header > .rv-sector-headrow")!; // inside the theme's own header block
     expect(row.firstElementChild!.className).toBe("rv-sector-headrow__text");
     expect(row.firstElementChild!.firstElementChild!.matches("h1.entry-title")).toBe(true); // the title on the left, the theme's styles still apply
@@ -48,45 +60,51 @@ describe("on the website (a theme's page: its own title and content)", () => {
     const back = new URL((headerButtons()[0] as HTMLAnchorElement).href).searchParams.get("return_to");
     expect(back).toBe(location.href); // the flow can bring the visitor back here
   });
-  it("is persistent: a removed header button or row comes back; a re-rendered page gets everything again", async () => {
+  it("is persistent: a removed header button or row comes back; a re-rendered page gets its ONE button again, and no field button comes back", async () => {
     document.body.innerHTML = WP_PAGE;
-    handle = S.startSectorPage(OPTS, document);
+    handle = S.startSectorPage(WEBSITE, document);
     document.querySelector(".rv-sector-headrow__cta")!.remove();
     await settle();
-    assertSectorPage();
+    assertWebsitePage();
     document.querySelector(".entry-header")!.innerHTML = `<h1 class="entry-title">Agriculture and Dairy</h1>`; // the theme re-renders its header
     await settle();
-    assertSectorPage();
-    document.querySelector(".rv-fields-root")!.innerHTML = `<section><h2>Re-rendered field</h2></section>`;
+    assertWebsitePage();
+    document.querySelector(".rv-fields-root")!.innerHTML = `<section><h2>Re-rendered field</h2><div class="rv-rt-callout"><strong>If you work in this field</strong></div></section>`;
     await settle();
-    assertSectorPage();
+    assertWebsitePage();
   });
-  it("a field added through \"Suggest a field\" (once approved) and a field from a plugin get their buttons with no code for them", async () => {
+  it("a field added later (an approved \"Suggest a field\", a plugin's section) gets no button: the page keeps its one", async () => {
     document.body.innerHTML = WP_PAGE;
-    handle = S.startSectorPage(OPTS, document);
+    handle = S.startSectorPage(WEBSITE, document);
     const root = document.querySelector(".rv-fields-root")!;
     root.insertAdjacentHTML("beforeend", `<section data-rv-field="greenhouse-robots"><h2>Greenhouse robots</h2><p>Approved.</p></section>`);
     root.insertAdjacentHTML("beforeend", `<div class="e-con e-parent acme-dealers"><h2>Local dealers</h2></div>`);
     await settle();
-    assertSectorPage();
-    expect(document.querySelectorAll(".rv-contribute-btn--field")).toHaveLength(4);
+    assertWebsitePage();
   });
   it("without a theme title (a page with its title switched off) the button still goes in a row above the content", async () => {
     document.body.innerHTML = `<main><article><div class="entry-content"><div class="rv-fields-root"><section><h2>Only field</h2></section></div></div></article></main>`;
-    handle = S.startSectorPage(OPTS, document);
+    handle = S.startSectorPage(WEBSITE, document);
     await settle();
-    assertSectorPage();
+    assertWebsitePage();
   });
 });
 
 describe("on a RoboValley Directory sector page", () => {
-  it("the same heading row; every button carries source=directory and the Directory as the place on the site", async () => {
+  it("the same heading row, its one button carrying source=directory; no field button", async () => {
+    document.body.innerHTML = WP_PAGE;
+    const opts = { ...WEBSITE, group: "directory", source: "directory" };
+    handle = S.startSectorPage(opts, document);
+    await settle();
+    assertWebsitePage(opts);
+    expect(new URL((headerButtons()[0] as HTMLAnchorElement).href).searchParams.get("source")).toBe("directory");
+  });
+  it("with field buttons on (the app's pages), a field button keeps carrying source=directory and the Directory as the place on the site", async () => {
     document.body.innerHTML = WP_PAGE;
     const opts = { ...OPTS, group: "directory", source: "directory" };
     handle = S.startSectorPage(opts, document);
     await settle();
     assertSectorPage(opts);
-    expect(new URL((headerButtons()[0] as HTMLAnchorElement).href).searchParams.get("source")).toBe("directory");
     const field = new URL((document.querySelector(".rv-contribute-btn--field") as HTMLAnchorElement).href);
     expect(field.searchParams.get("source")).toBe("directory");
     expect(field.searchParams.get("resource_path")).toMatch(/^RoboValley Directory › Agriculture and Dairy › /);

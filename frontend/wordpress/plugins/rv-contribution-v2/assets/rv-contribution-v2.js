@@ -25,6 +25,7 @@
 	var me = null, draftId = null, busy = false, photos = [];
 	var removedPhotos = [], wantSectors = null; // 0.1.5 Edit: saved photos the member removed; the saved sectors to tick once the list is loaded
 	var wantFixed = false; // 0.1.9 Edit: the item was started from a sector page, so its sector shows as fixed text
+	var openedFromSector = false; // 0.1.19: the page was opened from a sector page's link and that sector is chosen (sent as the origin)
 	var signOutHere = root.getAttribute( 'data-sign-out' ) !== 'no'; // 0.1.6: the Contribute page has no Sign Out (the header menu has it)
 	// 0.1.11 (P3): "Which robot is it about?" for each chosen sector that has robot types (the administrators' lists in the app's Sector
 	// forms, sent with the sector list). Optional, "Not sure" by default. From a robot card (?sector=<slug>&robot=<slug>) that robot is
@@ -357,13 +358,14 @@
 		return invalid( sectorSearch, text );
 	}
 	/* "Contribute to this sector" links add ?sector=slug: tick only sectors that really exist in the app's list (the app checks them
-	   again when the contribution is saved). Then the picker is replaced by one read-only line, "Sector · <name>" (0.1.8: no Change
-	   link, no list: a contribution started from a sector page is for that sector). The list appears only on the general Contribute
-	   page. A value that matches no sector leaves the normal list with nothing chosen. A hand-made ?sector=a,b shows both as text.
-	   The app is told where the contribution was started (fromSectorPage), so Edit can look the same way later.
+	   again when the contribution is saved). 0.1.19: the ticked sector shows as a chip in the normal list, which stays open for more
+	   (at least one, up to 20, searchable), so ONLY the originating sector is chosen and the member can add others. (0.1.8 to 0.1.18
+	   replaced the list with one read-only line.) A value that matches no sector leaves the list with nothing chosen.
+	   The app is told where the contribution was started (fromSectorPage, unchanged), so Edit can look the same way later.
 	   0.1.16: a sector in the link that is not open (archived, switched off, or unknown) is said plainly (sectorGone). */
 	function preselectSectors() {
 		var m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec( location.search ), ticked = [], missing = 0;
+		openedFromSector = false;
 		if ( m ) {
 			m[ 1 ].split( ',' ).slice( 0, 20 ).forEach( function ( slug ) {
 				var found = false;
@@ -381,11 +383,11 @@
 		}
 		sectorGone( missing > 0, ticked.length > 0 );
 		pageRobot = null;
+		showPicker();
 		if ( ! ticked.length ) {
-			showPicker();
 			return;
 		}
-		showFixed( ticked );
+		openedFromSector = true;
 		// 0.1.11: a robot card's link (?sector=<one sector>&robot=<slug>) fixes that robot too, if it really is one of that sector's
 		// robot types that are on. Anything else leaves the normal question.
 		var want = urlRobot(), list = ticked.length === 1 ? robotsBySector[ ticked[ 0 ].value ] || [] : [];
@@ -694,7 +696,7 @@
 		}
 		busy = true;
 		form.querySelector( 'button[type=submit]' ).disabled = true;
-		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && ! sectorFixed.hidden, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
+		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && openedFromSector, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
 		var first = draftId === null ? call( 'POST', '/api/contributions', payload ) : call( 'PATCH', '/api/contributions/' + draftId, payload );
 		first.then( function ( r ) {
 			if ( ! r.ok ) {
