@@ -68,8 +68,8 @@ describe("the ONE role -> portal map and the after-sign-in route map", () => {
 
   it("lists every member role once in AFTER_SIGN_IN (one line each); administrators and moderators keep their landings", () => {
     expect(Object.keys(AFTER_SIGN_IN).sort()).toEqual([...ROLE_CODES].sort());
-    for (const code of ["TC", "SA", "MG"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "PA", "ME", "TR", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["TC", "SA", "MG", "ME", "TR"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["ST", "PA", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 
   it("'What you get' opens only pages that exist: each line maps to one of the role's existing sections, or is plain text", () => {

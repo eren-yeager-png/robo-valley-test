@@ -6,4 +6,7 @@ export const GETS_LINKS: Record<string, Array<string | null>> = {
   TC: ["lessons", "mentors", "training", "competitions"],
   SA: ["people", "labs", "partners", "school"],
   MG: ["schools", "labs", "programmes"],
+  // phase 2: Expert portal
+  ME: ["requests", "availability", "feedback"],
+  TR: ["courses", "demand", "ratings"],
 };
