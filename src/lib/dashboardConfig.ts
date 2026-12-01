@@ -54,27 +54,7 @@ const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: 
     actions: [["Link your child", "/dashboard/children"], ["Compare courses", "/dashboard/courses"]],
   },
   // Phases 1-4: the role portals. Their sections are the modules in src/lib/portals/modules.ts (one list per role).
-  TC: portal("TC"), SA: portal("SA"), MG: portal("MG"),
-  ME: {
-    tiles: ["Requests waiting", "Sessions this month", "Average rating", "Hours offered"],
-    sections: [
-      s("requests", "Mentoring requests", "Requests matched to your subjects.", "mentor_requests and request-matching tables"),
-      s("availability", "Subjects & availability", "Your subjects, slots and monthly limits.", "mentor_subjects and mentor_availability tables (today only your self-declared subjects are in your profile)"),
-      s("sessions", "Upcoming sessions", "Your booked sessions.", "mentoring_sessions table"),
-      s("feedback", "Feedback & ratings", "Ratings from learners.", "session_ratings table with moderation"),
-    ],
-    actions: [["Set your subjects", "/dashboard/profile"], ["See requests", "/dashboard/requests"]],
-  },
-  TR: {
-    tiles: ["Enrolments", "Course rating", "School enquiries", "Courses listed"],
-    sections: [
-      s("courses", "Courses & workshops", "List and manage your courses.", "courses, schedules and fees tables"),
-      s("enquiries", "Enquiries", "Enquiries from schools and learners.", "enquiries table with an access rule limiting each trainer to their own"),
-      s("demand", "Demand by district & subject", "Where learners need courses.", "privacy-safe demand aggregates"),
-      s("ratings", "Ratings", "Ratings from verified learners.", "course_ratings table"),
-    ],
-    actions: [["List a course", "/dashboard/courses"], ["Check enquiries", "/dashboard/enquiries"]],
-  },
+  TC: portal("TC"), SA: portal("SA"), MG: portal("MG"), ME: portal("ME"), TR: portal("TR"),
   AR: {
     tiles: ["Craft portfolio items", "Heritage-tech projects", "Maker collaborations", "Opportunities"],
     sections: [

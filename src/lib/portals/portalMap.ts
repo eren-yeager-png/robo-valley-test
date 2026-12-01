@@ -34,7 +34,7 @@ export const SENSITIVE_ROLES = ["TC", "SA", "MG", "ME", "TR", "SP", "IP"] as con
 export const isSensitiveRole = (role: unknown) => (SENSITIVE_ROLES as readonly string[]).includes(String(role));
 
 /** The roles whose whole dashboard is the new role portal (phases 1-4). */
-export const NEW_PORTAL_ROLES = ["TC", "SA", "MG"] as const; // the roles built so far (phases 1-4 add the rest)
+export const NEW_PORTAL_ROLES = ["TC", "SA", "MG", "ME", "TR"] as const; // the roles built so far (phases 1-4 add the rest)
 export const isNewPortalRole = (role: unknown) => (NEW_PORTAL_ROLES as readonly string[]).includes(String(role));
 
 /**

@@ -73,6 +73,8 @@ describe("the ONE role -> portal map and the module config", () => {
     expect(labels("TC")).toEqual(["My classes", "Lab kits", "Lesson plans", "Mentors & trainers", "Teacher training", "Competitions"]);
     expect(labels("SA")).toEqual(["Register & invite", "Teachers & students", "Lab use & results", "Partners & sponsors", "School profile", "Progress reports"]);
     expect(labels("MG")).toEqual(["Schools & districts", "Idle labs", "Programme partners & CSR", "Reports"]);
+    expect(labels("ME")).toEqual(["Requests", "My slots & limits", "Sessions", "My learners", "Recognition & ratings"]);
+    expect(labels("TR")).toEqual(["My courses", "School enquiries", "Demand by district & subject", "Ratings"]);
     for (const code of NEW_PORTAL_ROLES) {
       const p = ROLE_PORTALS[code];
       expect(p.getsTarget.length, code).toBe(VALUE[code][1].length);
@@ -93,8 +95,8 @@ describe("the ONE role -> portal map and the module config", () => {
   });
 
   it("after sign-in: the role portals go to /dashboard; Student and Admin keep the website", () => {
-    for (const code of ["TC", "SA", "MG"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "PA", "ME", "TR", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["TC", "SA", "MG", "ME", "TR"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["ST", "PA", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 });
 

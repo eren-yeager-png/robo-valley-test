@@ -41,7 +41,7 @@ describe("dashboard config covers all 12 roles", () => {
     has("TC", "classes", "kits", "lessons", "mentors", "training", "competitions");
     has("SA", "invite", "people", "labs", "partners", "school", "reports");
     has("MG", "schools", "labs", "programmes", "reports");
-    has("ME", "requests", "availability", "sessions", "feedback");
+    has("ME", "requests", "availability", "sessions", "learners", "feedback");
     has("TR", "courses", "enquiries", "demand", "ratings");
     has("AR", "portfolio", "projects", "collaborations", "opportunities");
     has("KS", "catalogue", "demand", "matches", "lending", "faults");

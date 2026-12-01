@@ -60,6 +60,28 @@ export const ROLE_PORTALS: Record<string, RolePortal> = {
     tiles: ["Schools", "Districts", "Average lab use", "Idle labs"],
     aliases: { districts: "schools" },
   },
+  // ---- Phase 2: Expert portal -------------------------------------------------------------------------------------------------
+  ME: {
+    modules: [
+      m("requests", "Requests", "Requests matched to your subjects.", "Requests from learners in your subjects will appear here.", "mentor_requests (proposed)"),
+      m("availability", "My slots & limits", "Your own slots and limits.", "Set your free hours in your profile; your slots will appear here.", "mentor_availability (proposed)"),
+      m("sessions", "Sessions", "Past and upcoming sessions.", "Your sessions will appear here once a learner books one.", "mentoring_sessions (proposed)"),
+      m("learners", "My learners", "Only learners assigned to you.", "Learners assigned to you will appear here.", "student_mentors (migration 034 in the Student session), read from the mentor's side"),
+      m("feedback", "Recognition & ratings", "Mentor recognition and ratings.", "Ratings from your sessions will appear here.", "session_ratings (proposed)"),
+    ],
+    getsTarget: ["requests", "availability", "feedback"],
+    tiles: ["My learners", "Sessions this week", "Rating", "New requests"],
+  },
+  TR: {
+    modules: [
+      m("courses", "My courses", "Schools and learners discover your courses.", "Courses you list will appear here.", "courses, schedules and fees (proposed)"),
+      m("enquiries", "School enquiries", "Answer school enquiries.", "Enquiries from schools will appear here.", "enquiries limited to the trainer (proposed)"),
+      m("demand", "Demand by district & subject", "Where your courses are needed.", "Demand for your subjects will appear here once schools start asking.", "privacy-safe demand aggregates (proposed)"),
+      m("ratings", "Ratings", "Ratings that build trust.", "Ratings from your learners will appear here.", "course_ratings (proposed)"),
+    ],
+    getsTarget: ["courses", "demand", "ratings"],
+    tiles: ["Courses listed", "Open enquiries", "Learners trained", "Rating"],
+  },
 };
 
 /** The module of a role for a slug, or null. */

@@ -68,5 +68,28 @@ export const SAMPLES: Record<string, RoleSample> = {
       reports: [table("Reports", ["Report", "Period", ""], [["District participation", "Nov 2026", "!b:PDF"], ["Lab use by school", "Nov 2026", "!b:PDF"]])],
     },
   },
+  ME: {
+    home: { kpis: [["18", "My learners"], ["5", "Sessions this week"], ["4.8★", "Rating"], ["3", "New requests"]],
+      panels: [list("Upcoming sessions", [["Mon 4 pm · Grade 9 drone club", "~ok:Online"], ["Wed 11 am · ITI Robotics lab", "~info:On-site"], ["Fri 5 pm · 1:1 with Ananya", "~ok:Online"]]),
+        list("Requests matched to your subjects", [["Servo jitter in robotic arm · Electronics", "~warn:Reply"], ["Sensor calibration · Grade 8B", "~warn:Accept?"], ["PID for line follower", "~warn:Accept?"]])] },
+    modules: {
+      requests: [table("Requests", ["Request", "From", "Subject", "", ""], [["Servo jitter in robotic arm", "Ananya (Grade 9)", "Electronics", "!b:Accept", "!b:Decline"], ["Sensor calibration", "Grade 8B · Anita Sharma", "Sensors", "!b:Accept", "!b:Decline"], ["PID tuning", "Team Krishi Rover", "Control", "!b:Accept", "!b:Decline"]])],
+      availability: [table("My slots", ["Day", "Time", "Mode"], [["Monday", "4–6 pm", "Online"], ["Wednesday", "11 am–1 pm", "On-site"], ["Friday", "5–6 pm", "Online"]]), kpis(["6", "Max sessions / week"], ["45 min", "Session length"], ["Grades 8–12", "Who can book"]), actions("+ Add slot")],
+      sessions: [table("Sessions", ["When", "With", "Topic", "Status"], [["Mon 4 pm", "Grade 9 drone club", "Flight basics", "~info:Upcoming"], ["Fri 5 pm", "Ananya", "Line follower PID", "~info:Upcoming"], ["Last Fri", "Team Krishi Rover", "Motor drivers", "~ok:Done"]])],
+      learners: [table("My learners", ["Learner", "School", "Sessions", "Progress"], [["Ananya R.", "ZPHS Guntur", "4", "62%"], ["Team Krishi Rover (4)", "ZPHS Guntur", "3", "35%"], ["Kavya M.", "KV Vijayawada", "2", "48%"]])],
+      feedback: [kpis(["4.8★", "Average rating"], ["31", "Ratings"], ["Gold", "Mentor level"]), panels(list("Recent feedback", [["“Explained PID really simply”", "~ok:5★"], ["“Very patient”", "~ok:5★"], ["“Session started late”", "~warn:4★"]]))],
+    },
+  },
+  TR: {
+    home: { kpis: [["3", "Courses listed"], ["6", "Open enquiries"], ["142", "Learners trained"], ["4.7★", "Rating"]],
+      panels: [bars("Demand for your subjects", [["Drones · Guntur", 34], ["Arduino · Krishna", 28], ["AI basics · Guntur", 19], ["3D design · Prakasam", 11]]),
+        list("Latest school enquiries", [["ZPHS Guntur · 2-day drone workshop", "~warn:Quote"], ["KV Vijayawada · teacher training", "~warn:Quote"], ["Govt Poly · AI bootcamp", "~ok:Confirmed"]])] },
+    modules: {
+      courses: [actions("+ List a course"), table("My courses", ["Course", "Format", "Fee", "Enrolled", "Status"], [["2-day drone workshop", "On-site", "₹1,500", "64", "~ok:Live"], ["Arduino for teachers", "Online", "₹800", "42", "~ok:Live"], ["AI bootcamp", "Hybrid", "₹2,500", "36", "~info:Draft"]])],
+      enquiries: [table("School enquiries", ["School", "Need", "Learners", ""], [["ZPHS Guntur", "Drone workshop", "40", "!b:Send quote"], ["KV Vijayawada", "Teacher training", "15", "!b:Send quote"]])],
+      demand: [panels(bars("Requests in the last 30 days", [["Drones · Guntur", 34], ["Arduino · Krishna", 28], ["AI basics · Guntur", 19], ["3D design · Prakasam", 11], ["Coding · Krishna", 9]]))],
+      ratings: [kpis(["4.7★", "Average"], ["58", "Ratings"], ["96%", "Would recommend"])],
+    },
+  },
   // Phase 5: only the Parent's added modules (the Family portal's home and earlier sections are unchanged)
 };
