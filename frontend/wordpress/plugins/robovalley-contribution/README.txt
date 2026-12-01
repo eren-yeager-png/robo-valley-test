@@ -96,7 +96,9 @@ CHANGELOG
          of every field (the one inside "If you work in this field") is gone, and the script that keeps the heading's button in place
          no longer puts it back. That button opens the Contribute form with its sector chosen as a chip in the normal list, where
          more sectors can be added (the built-in form 0.1.19; it used to be one fixed line). "+ Contribution" in the sector bar opens
-         the form with no sector chosen. Where a contribution was started is still recorded. Needs the app with migration 036, which
+         the form with no sector chosen. Edit (Changes requested) shows the same list for every contribution, so a member can change
+         the sectors a moderator asked about (it used to be fixed text for one started on a sector page). Where a contribution was
+         started is still recorded. Needs the app with migration 036, which
          adds the website's other sectors (Healthcare, Automotive & Mobility, Manufacturing & Industrial) to the form's list.
   1.9.0  "+ Contribute to this sector" on EVERY sector heading, in Robots by Sector AND the RoboValley Directory: each sector page's
          title and each sector's heading on the pages that list sectors (current and future sectors), as one heading row (heading

@@ -82,15 +82,16 @@ describe("uninstall keeps everything by default", () => {
 
 describe("the current Contribute form (rv-contribution-v2) changes only as pinned", () => {
   // the files exactly as they are (plugin 0.1.19, built into robovalley-contribution 1.9.1): any other change to them fails here. 0.1.19
-  // opens the form from a sector page's link with that sector as a chip in the normal list (more can be added; it was one fixed line):
-  // its script, the version and the README changed. 0.1.17 kept the page heading and the form hidden until the form knew who was signed
+  // opens the form from a sector page's link with that sector as a chip in the normal list (more can be added; it was one fixed line),
+  // and Edit shows the same list for every contribution (it was fixed text for one started on a sector page): its script, the version
+  // and the README changed. 0.1.17 kept the page heading and the form hidden until the form knew who was signed
   // in (its markup, stylesheet and PHP changed then). 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css
   // is 0.1.14's. (0.1.18 is not used here: that number belongs to the header PR's form.)
   const PINNED: Record<string, string> = {
-    "README.txt": "84d40ec40ae95c3efcb6f6050fa17cd01533c1834b5a68887e9007f3bf6c68ee",
+    "README.txt": "e6db1f654d4640cef12419700bdf261f2a4a4c56e01c31e2d7b8af8f4a0ac350",
     "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
     "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
-    "assets/rv-contribution-v2.js": "7628d1d5cab29092946e85bfbca15b34901de6e0749b93262dfb6be62fdd76b2",
+    "assets/rv-contribution-v2.js": "63493f360bf65b280bd634e3fee9384d9662fefe85516c9ecba945ce488afa52",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
     "rv-contribution-v2.php": "d0e539596e5bccea80df0352dc28e3f675a25f372b7b5a4ac048bea168aa4d3d",
   };

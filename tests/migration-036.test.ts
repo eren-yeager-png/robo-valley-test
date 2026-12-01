@@ -25,7 +25,7 @@ const ADDED = [
   { slug: "manufacturing-industrial", name: "Manufacturing & Industrial", sort_order: 40, is_active: true, is_demo: false },
 ];
 
-/** A database with every migration but 036 (production's state before it: 016's Agriculture & Dairy is there). */
+/** A database with every migration but 036 (016's Agriculture & Dairy is there). */
 const before036 = () => migratedClone((id) => id !== "036");
 
 describe("migration 036", () => {
@@ -112,6 +112,18 @@ describe("rollback 036", () => {
     await pg.close();
   });
 
+  it("refuses while a field a WordPress plugin added (030 to 032) names one of them, on a database from before 033 dropped that table", async () => {
+    const { pg, name } = await migratedClone((id) => id <= "032");
+    await applyFile(runner(pg), name, read(UP));
+    await pg.exec("insert into plugins (plugin_key, name) values ('ward-tools', 'Ward tools')");
+    await pg.exec("insert into plugin_fields (plugin_key, sector_id, field_slug, field_name) select 'ward-tools', id, 'wards', 'Wards' from sectors where slug = 'healthcare'");
+    await expect(applyFile(runner(pg), name, read(DOWN))).rejects.toThrow(/plugin fields \(030 to 032\)/);
+    expect(await rows(pg, SECTORS)).toEqual([AGRI, ...ADDED]);
+    await pg.exec("delete from plugin_fields"); // nothing uses them any more: the rollback goes through on that older database too
+    await applyFile(runner(pg), name, read(DOWN));
+    expect(await rows(pg, SECTORS)).toEqual([AGRI]);
+    await pg.close();
+  });
   it("keeps a row an administrator changed since 036 added it (with a notice), and removes the others", async () => {
     const { pg, name } = await before036();
     await applyFile(runner(pg), name, read(UP));

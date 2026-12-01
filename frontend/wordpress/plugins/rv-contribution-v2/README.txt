@@ -162,8 +162,12 @@ NEW IN 0.1.19 (shipped inside RoboValley Contribution 1.9.1; this folder is the 
   * "Contribute to this sector" opens the form with that sector chosen as a chip in the normal sector list. The list stays open
     for more (at least one, up to 20, searchable), so only the sector the member came from is chosen and others can be added.
     Until 0.1.17 the list was replaced by one fixed line ("Sector · <name>").
-  * Where the contribution was started is still sent (fromSectorPage), as before. Edit still shows the sectors of a contribution
-    started from a sector page as fixed text (unchanged).
+  * Where the contribution was started is still sent (fromSectorPage), as before, and the app still records it once and never
+    changes it.
+  * Edit (Changes requested) shows the normal sector list for every contribution, with its saved sectors as chips and the same
+    rules (at least one, up to 20, searchable), so a member whom a moderator asked to fix the sector can change it. From 0.1.9 to
+    0.1.17, Edit showed the sectors of a contribution started from a sector page as fixed text with no list. A robot card's robot
+    still shows as fixed text while its sector is chosen.
   * A sector in the link that is not open keeps today's message; nothing else is chosen instead.
   * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.17.
 

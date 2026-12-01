@@ -581,51 +581,76 @@ describe("structured categories and Edit after changes are requested (0.1.5)", (
     (document.querySelector("#history button.rv-c2-edit") as HTMLButtonElement).click();
     await flush();
   };
-  it("Edit of an item started on a sector page: its saved sector as fixed text, no list (opened on the general page); the change keeps that sector", async () => {
+  // 0.1.19 (the owner's decision of 01-12-2026): Edit shows the normal list for every contribution, with the same rules as a new one
+  // (at least one, up to 20, searchable). Where the item was started is still recorded by the app and is never sent again on Edit.
+  it("a member asked by a moderator to fix the sector can change it in Edit: an item started on a sector page opens with the list, its saved sector as a chip; the member removes it, chooses another and sends it", async () => {
     await openEditOf({ fromSectorPage: true });
-    expect(q("#sector-fixed").hidden).toBe(false); expect(q("#sector-fixed").textContent).toBe("Sector · Education");
-    expect(q("#sector-picker").hidden).toBe(true);
-    expect(q("#sector-fixed").querySelector("button, a")).toBeNull();
-    field("title").value = "Solar milking robot, Guntur";
+    expect(q("#sector-picker").hidden).toBe(false); expect(q("#sector-fixed").hidden).toBe(true);
+    expect(q("#sector-chips").textContent).toBe("Education×");
+    (q("#sector-chips .chip button") as HTMLButtonElement).click(); // removes Education
+    expect(q("#sector-toggle").textContent).toBe("Choose sectors");
+    await submit(); // at least one sector, as for a new contribution
+    expect(q<HTMLInputElement>("#sector-search").validationMessage).toBe("Choose at least one sector.");
+    expect(q("#sector-panel").hidden).toBe(false);
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    const agri = q<HTMLInputElement>('#sector-choices input[value="agriculture-dairy"]');
+    agri.checked = true; agri.dispatchEvent(new Event("change"));
+    expect(q("#sector-chips").textContent).toBe("Agriculture & Dairy×");
+    expect(q<HTMLInputElement>("#sector-search").validationMessage).toBe("");
     await submit();
     const patch = calls.find((c) => c.method === "PATCH")!;
-    expect(patch.body.sectors).toEqual(["education"]);
-    expect(patch.body.fromSectorPage).toBe(false); // only a new contribution says where it was started; the app never changes it later
+    expect(patch.path).toBe("/api/contributions/55");
+    expect(patch.body.sectors).toEqual(["agriculture-dairy"]);
+    expect(patch.body.fromSectorPage).toBe(false); // only a new contribution says where it was started; the app keeps it (sector-page-origin.test.ts)
     expect(q("#message").textContent).toContain("sent for review");
     expect(q("#sector-picker").hidden).toBe(false); // after sending, the general page shows its list again
   });
-  it("Edit of an item started on a sector page, opened on another sector's page: the item's own sector as fixed text, not the page's; Cancel goes back to the page's (0.1.19: a chip in the list)", async () => {
+  it("Edit's list has the same rules as a new contribution: searchable, and at most 20 (after the 20th the rest cannot be ticked)", async () => {
+    const MANY = { success: true, sectors: Array.from({ length: 22 }, (_, i) => ({ slug: `sector-${i + 1}`, name: `Sector ${i + 1}` })) };
+    const saved = { success: true, contribution: { ...SAVED.contribution, fromSectorPage: true, sectors: Array.from({ length: 20 }, (_, i) => `sector-${i + 1}`) } };
+    await run(routes((c) => (c.path === "/api/contributions/sectors" ? reply(MANY) : c.path === "/api/contributions/mine" ? reply(WITH_CHANGES) : c.path === "/api/contributions/55" && c.method === "GET" ? reply(saved) : undefined)));
+    (document.querySelector("#history button.rv-c2-edit") as HTMLButtonElement).click();
+    await flush();
+    const box = (slug: string) => q<HTMLInputElement>(`#sector-choices input[value="${slug}"]`);
+    expect(q("#sector-picker").hidden).toBe(false); expect(q("#sector-toggle").textContent).toBe("20 sectors chosen");
+    expect(box("sector-21").disabled).toBe(true); expect(box("sector-1").disabled).toBe(false);
+    (document.querySelector("#sector-chips .chip button") as HTMLButtonElement).click(); // one removed: the others can be ticked again
+    expect(box("sector-21").disabled).toBe(false);
+    q<HTMLButtonElement>("#sector-toggle").click();
+    const search = q<HTMLInputElement>("#sector-search");
+    search.value = "sector 22"; search.dispatchEvent(new Event("input"));
+    expect(Array.from(document.querySelectorAll<HTMLLabelElement>("#sector-choices label")).filter((l) => !l.hidden).map((l) => l.textContent)).toEqual(["Sector 22"]);
+  });
+  it("Edit opened on another sector's page: the item's own saved sector as a chip in the list, not the page's; Cancel goes back to the page's (a chip)", async () => {
     history.replaceState(null, "", "/contribute-now/?sector=agriculture-dairy");
     try {
       await openEditOf({ fromSectorPage: true });
-      expect(q("#sector-fixed").textContent).toBe("Sector · Education"); expect(q("#sector-picker").hidden).toBe(true);
+      expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
       expect(Array.from(document.querySelectorAll<HTMLInputElement>("#sector-choices input")).filter((i) => i.checked).map((i) => i.value)).toEqual(["education"]);
       (Array.from(document.querySelectorAll<HTMLButtonElement>("#rv-c2-editing button")).find((b) => b.textContent === "Cancel editing"))!.click();
       expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
       expect(Array.from(document.querySelectorAll<HTMLInputElement>("#sector-choices input")).filter((i) => i.checked).map((i) => i.value)).toEqual(["agriculture-dairy"]);
     } finally { history.replaceState(null, "", "/"); }
   });
-  it("an item started on a sector page whose sector is no longer offered opens with the list (nothing to show as text)", async () => {
+  it("a saved sector that is no longer offered is not ticked: the list opens with nothing chosen, so the member chooses again", async () => {
     await openEditOf({ fromSectorPage: true, sectors: ["retired-sector"] });
     expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
     expect(Array.from(document.querySelectorAll<HTMLInputElement>("#sector-choices input")).some((i) => i.checked)).toBe(false);
   });
-  it("only exactly true counts as started on a sector page", async () => {
-    await openEditOf({ fromSectorPage: "true" });
-    expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
-  });
-  it("origin never recorded (sent before 0.1.9, or the app before migration 022): Edit shows the list with the saved sectors ticked, on the general page and even on that same sector's page", async () => {
+  it("every origin (started on a sector page, on the general page, never recorded, or not exactly true): Edit shows the list with the saved sectors ticked, on the general page and on that same sector's page", async () => {
     const listWithSaved = () => {
       expect(q("#sector-picker").hidden).toBe(false); expect(q("#sector-fixed").hidden).toBe(true);
       expect(Array.from(document.querySelectorAll<HTMLInputElement>("#sector-choices input")).filter((i) => i.checked).map((i) => i.value)).toEqual(["education"]);
     };
-    // the app before 022 answers fromSectorPage: false; an app without this change sends no fromSectorPage at all
-    await openEditOf({ fromSectorPage: false }); listWithSaved();
-    await openEditOf({ fromSectorPage: undefined }); listWithSaved();
+    // the app before 022 answers fromSectorPage: false; an app without that change sends no fromSectorPage at all
+    for (const fromSectorPage of [true, "true", false, undefined]) {
+      await openEditOf({ fromSectorPage }); listWithSaved();
+    }
     history.replaceState(null, "", "/contribute-now/?sector=education");
     try {
-      await openEditOf({ fromSectorPage: false }); listWithSaved();
-      await openEditOf({ fromSectorPage: undefined }); listWithSaved();
+      for (const fromSectorPage of [true, false, undefined]) {
+        await openEditOf({ fromSectorPage }); listWithSaved();
+      }
     } finally { history.replaceState(null, "", "/"); }
   });
   it("Cancel editing empties the form and leaves Edit; an item that is no longer waiting for changes is not opened", async () => {
@@ -898,7 +923,7 @@ describe("sectors: a searchable list, and the sector chosen from a sector page (
     const p = q<HTMLInputElement>('#choices input[value="Projects"]'); p.checked = true; p.dispatchEvent(new Event("change"));
     await submit();
     expect(calls.find((c) => c.method === "POST" && c.path === "/api/contributions")!.body.sectors).toEqual(["agriculture-dairy"]);
-    expect(calls.find((c) => c.method === "POST" && c.path === "/api/contributions")!.body.fromSectorPage).toBe(true); // so Edit looks the same later
+    expect(calls.find((c) => c.method === "POST" && c.path === "/api/contributions")!.body.fromSectorPage).toBe(true); // where it was started is recorded
     expect(q("#message").textContent).toContain("sent for review");
     expect(q("#sector-fixed").hidden).toBe(true); expect(box("agriculture-dairy").checked).toBe(true); // ready again: the same sector, as a chip
     expect(chipNames()).toEqual(["Agriculture & Dairy"]);
@@ -1054,14 +1079,27 @@ describe("0.1.11 (P3): which robot is it about", () => {
     expect(patch.body.robots).toEqual({ "agriculture-dairy": "old-milker", healthcare: "pharmacy-robots" });
     expect(patch.body.fromRobotPage).toBe(false); // only ever said when the item is created
   });
-  it("Edit of an item started from a robot card keeps the robot as fixed text, wherever Edit is opened", async () => {
+  it("Edit of an item started from a robot card: its sector is a chip in the list (0.1.19) and the robot stays fixed text while that sector is chosen, wherever Edit is opened", async () => {
     const one = { ...SAVED_R, sectors: ["agriculture-dairy"], fromSectorPage: true, fromRobotPage: true, robots: [{ sector: "agriculture-dairy", slug: "milking-robots", name: "Milking robots", active: true }] };
     await openEditOf(one, "?sector=healthcare");
-    expect(q("#sector-fixed").textContent).toBe("Sector · Agriculture & Dairy");
+    expect(q("#sector-fixed").hidden).toBe(true); expect(q("#sector-picker").hidden).toBe(false);
+    expect(q("#sector-chips").textContent).toBe("Agriculture & Dairy×");
     expect(q("#robot-fixed").textContent).toBe("Robot · Milking robots");
     expect(selects()).toEqual([]);
     await submit();
     expect(calls.find((c) => c.method === "PATCH")!.body.robots).toEqual({ "agriculture-dairy": "milking-robots" });
+  });
+  it("in Edit, moving a robot card's item to another sector drops the fixed robot and asks that sector's question instead", async () => {
+    const one = { ...SAVED_R, sectors: ["agriculture-dairy"], fromSectorPage: true, fromRobotPage: true, robots: [{ sector: "agriculture-dairy", slug: "milking-robots", name: "Milking robots", active: true }] };
+    await openEditOf(one);
+    (q("#sector-chips .chip button") as HTMLButtonElement).click(); // removes Agriculture & Dairy
+    tick("healthcare");
+    expect(q("#robot-fixed").hidden).toBe(true);
+    expect(selects()).toEqual([{ sector: "healthcare", label: "Healthcare", options: ["Not sure", "Pharmacy robots"], value: "" }]);
+    await submit();
+    const patch = calls.find((c) => c.method === "PATCH")!;
+    expect(patch.body.sectors).toEqual(["healthcare"]);
+    expect(patch.body.robots).toEqual({ healthcare: "" });
   });
   it("Cancel editing goes back to the page's own robot card", async () => {
     await openEditOf(SAVED_R, "?sector=agriculture-dairy&robot=drone-sprayers");

@@ -24,12 +24,11 @@
 	var typeBoxes = Array.prototype.slice.call( root.querySelectorAll( '#type-choices input[name="type"]' ) ), typeOlder = $( '#type-older' );
 	var me = null, draftId = null, busy = false, photos = [];
 	var removedPhotos = [], wantSectors = null; // 0.1.5 Edit: saved photos the member removed; the saved sectors to tick once the list is loaded
-	var wantFixed = false; // 0.1.9 Edit: the item was started from a sector page, so its sector shows as fixed text
 	var openedFromSector = false; // 0.1.19: the page was opened from a sector page's link and that sector is chosen (sent as the origin)
 	var signOutHere = root.getAttribute( 'data-sign-out' ) !== 'no'; // 0.1.6: the Contribute page has no Sign Out (the header menu has it)
 	// 0.1.11 (P3): "Which robot is it about?" for each chosen sector that has robot types (the administrators' lists in the app's Sector
 	// forms, sent with the sector list). Optional, "Not sure" by default. From a robot card (?sector=<slug>&robot=<slug>) that robot is
-	// fixed text, like the sector. The app stores the answers privately (migration 025); forms before 0.1.11 never send them.
+	// fixed text while its sector is chosen. The app stores the answers privately (migration 025); forms before 0.1.11 never send them.
 	var robotField = $( '#robot-field' ), robotChoices = $( '#robot-choices' ), robotFixedLine = $( '#robot-fixed' );
 	var robotsBySector = {}, sectorNames = {}, savedRobots = {}, pageRobot = null, editRobot = null;
 
@@ -228,7 +227,7 @@
 			} );
 			preselectSectors();
 			if ( wantSectors ) {
-				tickSectors( wantSectors, wantFixed );
+				tickSectors( wantSectors );
 			}
 			sectorsChanged();
 		} );
@@ -242,7 +241,7 @@
 		}
 	}
 	function showPicker() {
-		sectorFixed.hidden = true;
+		sectorFixed.hidden = true; // the old fixed-text line (0.1.8 to 0.1.17) stays in the markup, always hidden since 0.1.19
 		sectorPicker.hidden = false;
 	}
 	function sectorBoxes() {
@@ -350,10 +349,6 @@
 		}
 	} );
 	function sectorInvalid( text ) {
-		if ( ! sectorFixed.hidden ) { // the sector came from the sector page and cannot be changed here: just say what is wrong
-			say( text );
-			return false;
-		}
 		openPanel( true );
 		return invalid( sectorSearch, text );
 	}
@@ -361,7 +356,8 @@
 	   again when the contribution is saved). 0.1.19: the ticked sector shows as a chip in the normal list, which stays open for more
 	   (at least one, up to 20, searchable), so ONLY the originating sector is chosen and the member can add others. (0.1.8 to 0.1.17
 	   replaced the list with one read-only line; 0.1.18 is the header PR's number.) A robot card's robot counts only while its sector is chosen. A value that matches no sector leaves the list with nothing chosen.
-	   The app is told where the contribution was started (fromSectorPage, unchanged), so Edit can look the same way later.
+	   The app is told where the contribution was started (fromSectorPage, unchanged): it records that once, when the contribution is
+	   created, and never changes it.
 	   0.1.16: a sector in the link that is not open (archived, switched off, or unknown) is said plainly (sectorGone). */
 	function preselectSectors() {
 		var m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec( location.search ), ticked = [], missing = 0;
@@ -416,12 +412,6 @@
 			? 'One of the sectors in the link you followed is not open for contributions right now, so it is not included.'
 			: 'The sector in the link you followed is not open for contributions right now, so none is chosen. Please choose a sector below.';
 		note.hidden = ! show;
-	}
-	function showFixed( ticked ) {
-		$( '#sector-fixed-names' ).textContent = ticked.map( function ( b ) { return b.getAttribute( 'data-name' ) || b.value; } ).join( ', ' );
-		$( '#sector-fixed-label' ).textContent = ticked.length === 1 ? 'Sector' : 'Sectors';
-		sectorFixed.hidden = false;
-		sectorPicker.hidden = true;
 	}
 
 	/* ---------- My Contributions (from the app) ---------- */
@@ -662,7 +652,7 @@
 				el = form.elements[ FIELD[ k ] ];
 			} else if ( k === 'type' ) {
 				el = typeBoxes[ 0 ];
-			} else if ( k === 'sectors' && sectorFixed.hidden ) { // (a fixed sector has no field: the message below says it)
+			} else if ( k === 'sectors' ) {
 				openPanel( true );
 				el = sectorSearch;
 			} else if ( k === 'alt' || k === 'photo' ) {
@@ -768,7 +758,6 @@
 		photoCount();
 		removedPhotos = [];
 		wantSectors = null;
-		wantFixed = false;
 		savedRobots = {};
 		editRobot = null;
 		typeOlder.hidden = true;
@@ -785,28 +774,22 @@
 	}
 
 	/* ---------- 0.1.5: Edit an item that needs changes (the same form, filled in) ---------- */
-	/* Edit looks the way the contribution was started (0.1.9): started from a sector page, its saved sector as fixed text and no list;
-	   started from the general Contribute page, the list. This does not depend on the page Edit is opened on. A saved sector that is
-	   no longer offered leaves nothing to show as text: then the list, so the member can choose again. */
-	function tickSectors( slugs, fixed ) {
-		var boxes = sectorBox.querySelectorAll( 'input[name="sector"]' ), ticked = [];
+	/* 0.1.19: Edit shows the normal list for every contribution, with its saved sectors as chips (at least one, up to 20, searchable),
+	   the same as a new one, so a member whom a moderator asked to fix the sector can change it. (0.1.9 to 0.1.17 showed the sector of
+	   an item started from a sector page as fixed text with no list.) Where the item was started is still recorded by the app, which
+	   never changes it on Edit. This does not depend on the page Edit is opened on; a saved sector that is no longer offered is not
+	   ticked, so the member chooses again. */
+	function tickSectors( slugs ) {
+		var boxes = sectorBox.querySelectorAll( 'input[name="sector"]' );
 		wantSectors = slugs;
-		wantFixed = fixed;
 		if ( ! boxes.length ) {
 			return; // the list is still loading: ticked when it arrives
 		}
 		Array.prototype.forEach.call( boxes, function ( b ) {
 			b.checked = slugs.indexOf( b.value ) >= 0;
-			if ( b.checked ) {
-				ticked.push( b );
-			}
 		} );
 		wantSectors = null;
-		if ( fixed && ticked.length ) {
-			showFixed( ticked );
-		} else {
-			showPicker();
-		}
+		showPicker();
 		sectorsChanged();
 	}
 	function addSavedPhoto( p ) {
@@ -867,7 +850,7 @@
 			if ( c.fromRobotPage === true && c.fromSectorPage === true && Array.isArray( c.robots ) && c.robots.length === 1 ) {
 				editRobot = { sector: c.robots[ 0 ].sector, slug: c.robots[ 0 ].slug, name: c.robots[ 0 ].name };
 			}
-			tickSectors( Array.isArray( c.sectors ) ? c.sectors : [], c.fromSectorPage === true );
+			tickSectors( Array.isArray( c.sectors ) ? c.sectors : [] );
 			( Array.isArray( c.photos ) ? c.photos : [] ).slice( 0, L.photosMax ).forEach( addSavedPhoto );
 			photoCount();
 			form.elements.shareContact.checked = c.shareContact === true;

@@ -24,32 +24,48 @@ BEGIN
   IF EXISTS (SELECT 1 FROM contribution_scopes WHERE sector_id = ANY (ids)) THEN
     RAISE EXCEPTION 'One of the sectors 036 added has contributions, so it was not removed. Nothing was changed.';
   END IF;
-  -- the tables of migrations after 012: checked only where they exist (PL/pgSQL plans a statement only when it runs)
-  IF to_regclass('public.contribution_title_keys') IS NOT NULL AND EXISTS (SELECT 1 FROM contribution_title_keys WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has contribution title keys, so it was not removed. Nothing was changed.';
+  -- the tables of migrations after 012 (plugin_fields is dropped again by 033): checked only where they exist. Each check is its own
+  -- statement inside the IF on to_regclass, because PL/pgSQL plans a statement only when it runs; the same check in one condition
+  -- (to_regclass ... AND EXISTS ...) would be planned whole and fail where the table is missing.
+  IF to_regclass('public.contribution_title_keys') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM contribution_title_keys WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has contribution title keys, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.sector_robot_types') IS NOT NULL AND EXISTS (SELECT 1 FROM sector_robot_types WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has robot types, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.sector_robot_types') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM sector_robot_types WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has robot types, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.sector_questions') IS NOT NULL AND EXISTS (SELECT 1 FROM sector_questions WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has sector questions, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.sector_questions') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM sector_questions WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has sector questions, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.plugin_fields') IS NOT NULL AND EXISTS (SELECT 1 FROM plugin_fields WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has plugin fields (030 to 032), so it was not removed. Nothing was changed.';
+  IF to_regclass('public.plugin_fields') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM plugin_fields WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has plugin fields (030 to 032), so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.field_suggestions') IS NOT NULL AND EXISTS (SELECT 1 FROM field_suggestions WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has field suggestions, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.field_suggestions') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM field_suggestions WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has field suggestions, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.moderator_sectors') IS NOT NULL AND EXISTS (SELECT 1 FROM moderator_sectors WHERE sector_id = ANY (ids)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has moderators assigned, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.moderator_sectors') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM moderator_sectors WHERE sector_id = ANY (ids)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has moderators assigned, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.cw_contributions') IS NOT NULL AND EXISTS (
-       SELECT 1 FROM cw_contributions WHERE original->>'sector' = ANY (slugs) OR proposed->>'sector' = ANY (slugs)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has ideas in the contribution workflow, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.cw_contributions') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM cw_contributions WHERE original->>'sector' = ANY (slugs) OR proposed->>'sector' = ANY (slugs)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has ideas in the contribution workflow, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
-  IF to_regclass('public.cw_public_contributions') IS NOT NULL AND EXISTS (
-       SELECT 1 FROM cw_public_contributions WHERE sector_slug = ANY (slugs)) THEN
-    RAISE EXCEPTION 'One of the sectors 036 added has published ideas, so it was not removed. Nothing was changed.';
+  IF to_regclass('public.cw_public_contributions') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM cw_public_contributions WHERE sector_slug = ANY (slugs)) THEN
+      RAISE EXCEPTION 'One of the sectors 036 added has published ideas, so it was not removed. Nothing was changed.';
+    END IF;
   END IF;
 END $$;
 
