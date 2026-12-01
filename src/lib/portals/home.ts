@@ -1,0 +1,9 @@
+// "What you get" on a portal's Home: the lines of the role's "View value" (src/lib/roleValue.ts, the Join page's own text), each
+// opening the EXISTING page it is about: a section the role's sidebar already has (src/lib/dashboardConfig.ts). null = shown as plain
+// text, because no page for it exists. Nothing here makes a new page.
+export const GETS_LINKS: Record<string, Array<string | null>> = {
+  // phase 1: School portal
+  TC: ["lessons", "mentors", "training", "competitions"],
+  SA: ["people", "labs", "partners", "school"],
+  MG: ["schools", "labs", "programmes"],
+};

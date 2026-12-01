@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateReturnTo } from "./projectsReturnTo";
 import { validateContributeReturn } from "./contributeReturnTo";
 import { validateContributeRoute } from "./contributeRouting";
+import { portalLanding } from "./portals/portalMap";
 
 export const SESSION_COOKIE = "rv_session";
 export const SESSION_TTL_SECONDS = 12 * 60 * 60; // browser-session cookie, token valid 12 h
@@ -113,7 +114,13 @@ export function siteUrl(env: NodeJS.ProcessEnv = process.env): string {
   return "https://techytree.in/";
 }
 
-export const destinationFor = (_role: string, env: NodeJS.ProcessEnv = process.env) => siteUrl(env);
+/**
+ * Where a person lands RIGHT AFTER signing in (the sign-in API's redirectTo), by the role stored in the database: the role's line in
+ * AFTER_SIGN_IN (src/lib/portals/portalMap.ts) says its portal ("/dashboard" on this app) or the website, as before. Administrators and
+ * accounts without a member role keep the website; moderators are sent to their portal before this is asked (reviewerLanding).
+ * Someone who is already signed in and opens a page later is never sent here: /login and / send them to the website, as before.
+ */
+export const destinationFor = (role: string, env: NodeJS.ProcessEnv = process.env) => portalLanding(role) ?? siteUrl(env);
 
 /** The Projects page on the website, the only page "returnTo" may point at. PROJECTS_RETURN_PATH overrides the default. */
 export function projectsReturnPath(env: NodeJS.ProcessEnv = process.env): string {

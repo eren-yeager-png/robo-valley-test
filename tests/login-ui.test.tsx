@@ -90,13 +90,22 @@ describe("validation", () => {
 });
 
 describe("submitting", () => {
-  it("success: posts the credentials and moves to the normal website", async () => {
+  it("success: posts the credentials and moves to the role's landing (a Teacher: their portal, /dashboard)", async () => {
     const user = setup();
     await user.type(email(), "Asha@Example.com");
     await user.type(pw(), PASSWORD);
     await user.click(submit());
-    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("https://techytree.in/"));
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/dashboard")); // the School portal (src/lib/portals/portalMap.ts)
     expect(calls).toEqual([{ email: "Asha@Example.com", password: PASSWORD, remember: false }]);
+  });
+
+  it("success: an administrator moves to the normal website, as before", async () => {
+    await seedUser({ email: "boss@example.com", role: "admin" });
+    const user = setup();
+    await user.type(email(), "boss@example.com");
+    await user.type(pw(), PASSWORD);
+    await user.click(submit());
+    await waitFor(() => expect(h.replace).toHaveBeenCalledWith("https://techytree.in/"));
   });
 
   it("'Remember me' is sent to the server", async () => {

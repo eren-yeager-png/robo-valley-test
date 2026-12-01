@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Bricolage_Grotesque, Mulish } from "next/font/google";
 import { getCurrentUser } from "../../lib/currentUser";
 import { getDashboardContext } from "../../lib/dashboardContext";
-import { memberNavItems } from "../../lib/memberNav";
+import { shellFor } from "../../lib/portals/shell";
 import { reviewerOf } from "../../lib/moderators";
 import { pool } from "../../lib/db";
 import { siteUrl } from "../../lib/session";
@@ -13,6 +13,7 @@ import { UnauthorizedState } from "../dashboard/states";
 import "../join/join.css";
 import "../login/login.css";
 import "../dashboard/dashboard.css";
+import "../dashboard/_portals/portals.css";
 import "../admin/admin.css";
 import "../_cw/cw-portal.css";
 import "../../../public/cw/portal.css";
@@ -44,5 +45,7 @@ export default async function MyContributionsLayout({ children }: { children: Re
       </div></main></div>
     );
   }
-  return <DashboardShell userName={ctx.user.fullName} roleLabel={ctx.dash.label} items={memberNavItems(ctx.dash)} site={siteUrl()}>{children}</DashboardShell>;
+  const site = siteUrl();
+  const { items, website, portalName, counts, row } = await shellFor(ctx, site); // the same shell as the person's portal (src/lib/portals/shell.ts)
+  return <DashboardShell userName={ctx.user.fullName} roleLabel={ctx.dash.label} items={items} site={site} website={website} portalName={portalName} counts={counts} row={row}>{children}</DashboardShell>;
 }

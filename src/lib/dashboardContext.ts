@@ -4,11 +4,12 @@ import { getCurrentUser, type CurrentUser } from "./currentUser";
 import { getRoleDashboard, type RoleDashboard } from "./dashboardConfig";
 import { pool } from "./db";
 import { MODERATOR_ROLE, reviewerLanding } from "./reviewerHome";
+import { roleVerified } from "./portals/access";
 
 export type DashboardContext =
   | { status: "anonymous" } // not signed in -> redirect to /login
   | { status: "unknown-role"; user: CurrentUser } // signed in, but the role has no dashboard
-  | { status: "ok"; user: CurrentUser; dash: RoleDashboard };
+  | { status: "ok"; user: CurrentUser; dash: RoleDashboard; verified: boolean }; // verified: Role verification (src/lib/portals/access.ts)
 
 /**
  * The single entry point every dashboard page AND the layout must call. The role comes from the
@@ -28,5 +29,7 @@ export async function getDashboardContext(): Promise<DashboardContext> {
     if (landing) redirect(landing);
   }
   const dash = getRoleDashboard(user.role);
-  return dash ? { status: "ok", user, dash } : { status: "unknown-role", user };
+  if (!dash) return { status: "unknown-role", user };
+  // Role portals: has an administrator verified this role? Roles that need no check: always true. Fails closed (not verified).
+  return { status: "ok", user, dash, verified: await roleVerified(pool as never, user) };
 }

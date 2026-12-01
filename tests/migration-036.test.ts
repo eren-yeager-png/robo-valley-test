@@ -69,7 +69,7 @@ describe("migration 036", () => {
     await applyFile(runner(pg), name, read(UP));
     expect((await status()).status).toBe("applied");
     expect(MIGRATIONS.find((m) => m.id === "036")!.requires).toEqual(["012", "016"]);
-    expect(MIGRATIONS.map((m) => m.id)).not.toContain("035"); // 035 belongs to the role portals work and is not needed here
+    expect(MIGRATIONS.find((m) => m.id === "036")!.requires).not.toContain("035"); // 035 (the role portals work) exists now, and 036 does not need it
     await pg.close();
   });
 
