@@ -283,7 +283,7 @@ describe("the Audit Log and View as", () => {
     expect(v!.items.map((i) => i.title)).toEqual(expect.arrayContaining(["Seen by the Admin", "Pending old one"]));
     expect(v!.items.every((i) => i.editUrl === "")).toBe(true);
     expect((await viewAs(testDb().raw as never, Number(mod.id)))!.portal).toBe("moderator");
-    expect((await viewAs(testDb().raw as never, Number(mod.id)))!.nav).toEqual(["Moderation", "My Contributions"]);
+    expect((await viewAs(testDb().raw as never, Number(mod.id)))!.nav).toEqual(["Moderation", "My Contributions", "Community Ideas", "Replies & notes", "Work log"]); // role portals added the last three
     expect((await viewAs(testDb().raw as never, Number(admin.id)))!.portal).toBe("admin");
     expect(await viewAs(testDb().raw as never, 99999999)).toBeNull();
   });

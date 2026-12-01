@@ -106,7 +106,7 @@ describe("merged before migrations 027-029 and before the new plugin: what live 
   it("the admin navigation shows the new pages; the plain banner for the administrator, 027-029 in the schema check, no commands in Settings", async () => {
     expect(ADMIN_NAV.map((x) => x.href)).toEqual(expect.arrayContaining(["/admin/approvals", "/admin/moderation", "/admin/community-ideas", "/admin/audit-log"]));
     expect(ADMIN_NAV.map((x) => x.href)).not.toContain("/admin/workspace"); // merged into Moderation
-    expect(MODERATOR_NAV.map((x) => x.href)).toEqual(["/admin/moderation", "/my-contributions"]);
+    expect(MODERATOR_NAV.map((x) => x.href)).toEqual(["/admin/moderation", "/my-contributions", "/admin/review/ideas", "/admin/review/replies", "/admin/review/work-log"]); // role portals added the last three; nothing removed
     await signIn("boss@example.com", "correct horse");
     st.path = "/admin/settings";
     const h = renderToStaticMarkup(<>{await SettingsPage()}</>);

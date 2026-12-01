@@ -55,7 +55,7 @@ export const STORED_GROUPS: [string, string, string[]][] = [
   ["fields", "Field changes", ["field_add", "field_rename", "field_edit", "field_status", "field_archive", "field_restore", "field_delete", "field_reorder"]],
   ["suggestions", "Suggested fields", ["suggestion_approve", "suggestion_reject"]],
   ["sectors", "Sector changes", ["sector_add", "sector_rename", "sector_reorder", "sector_style", "sector_archive", "sector_restore"]],
-  ["roles", "Roles and sectors", ["moderator_sectors"]],
+  ["roles", "Roles and sectors", ["moderator_sectors", "role_verified"]], // + Role verification (035)
   ["migrated", "Data update", ["migrated"]],
 ];
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", moderator: "Moderator", contributor: "Contributor", plugin: "Plugin", system: "System" };
@@ -97,6 +97,7 @@ export function describeStored(action: string, m: Record<string, any>): string {
     case "sector_restore": return `Restored the sector ${q2(m.name)}.`;
     case "moderator_sectors": return m.all ? `${m.person ?? "A moderator"} reviews every sector.` : `${m.person ?? "A moderator"} reviews: ${list(m.sectors)}.`;
     case "migrated": return String(m.note ?? "Migrated from legacy data");
+    case "role_verified": return `Verified ${m.person ?? "a member"} as ${m.roleLabel ?? m.role}.`;
     default: return action.startsWith("plugin_") ? `Plugin ${q2(m.name ?? m.plugin)}: ${action.slice(7).replace(/_/g, " ")}${m.field ? ` (${m.field})` : ""}${m.note ? `. ${m.note}` : ""}.` : action;
   }
 }

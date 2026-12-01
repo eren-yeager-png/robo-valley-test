@@ -45,6 +45,8 @@ export default function AdminShell({ landingUrl, locked, role = "admin", childre
           )}
           <span className="adm-logo">RoboValley Admin</span>
           <h2 className="adm-title">{locked ? "Change your password" : titleFor(pathname)}</h2>
+          {/* role portals: "View website" in every portal's header (added; the website is never blocked for anyone) */}
+          <a className="btn adm-site-link" href={landingUrl} style={{ flex: "none", whiteSpace: "nowrap" }}>View website</a>
           <HeaderMenuSlot site={landingUrl} />
         </header>
         <main className="adm-main">{children}</main>

@@ -26,6 +26,8 @@ import DashboardLayout from "../src/app/dashboard/layout";
 import DashboardHome from "../src/app/dashboard/page";
 import SectionPage from "../src/app/dashboard/[section]/page";
 import LoginPage from "../src/app/login/page";
+import RoleVerificationPage from "../src/app/admin/role-verification/page";
+import { GET as queueRoute, POST as approveRoute } from "../src/app/api/admin/role-verification/route";
 import { ROLE_DASHBOARDS, sectionOf } from "../src/lib/dashboardConfig";
 import { memberNavItems } from "../src/lib/memberNav";
 import { GETS_LINKS } from "../src/lib/portals/home";
@@ -68,8 +70,8 @@ describe("the ONE role -> portal map and the after-sign-in route map", () => {
 
   it("lists every member role once in AFTER_SIGN_IN (one line each); administrators and moderators keep their landings", () => {
     expect(Object.keys(AFTER_SIGN_IN).sort()).toEqual([...ROLE_CODES].sort());
-    for (const code of ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "PA", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["ST", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 
   it("'What you get' opens only pages that exist: each line maps to one of the role's existing sections, or is plain text", () => {
@@ -143,6 +145,24 @@ describe("Role verification (the minimal gate)", () => {
     }
   });
 
+  it("the Admin approves it in Role verification, the Audit Log records it, and the full portal opens", async () => {
+    const t = await member("TC", false);
+    const parent = await seedUser({ role: "PA", email: "parent@example.com" });
+    const admin = await seedUser({ email: "boss@example.com", role: "admin" });
+    signIn(t.id, "TC");
+    expect((await approveRoute(post("/api/admin/role-verification", { userId: t.id }))).status).toBe(403); // not an admin
+    signIn(admin.id, "admin");
+    const q = await (await queueRoute(new Request("http://localhost/api/admin/role-verification"))).json();
+    expect(q.rows.map((r: { name: string; role: string }) => `${r.name}/${r.role}`)).toEqual(["Asha Rao/TC"]);
+    expect(await html(RoleVerificationPage())).toContain("Asha Rao");
+    expect((await approveRoute(post("/api/admin/role-verification", { userId: "999999" }))).status).toBe(404); // unknown person
+    expect((await approveRoute(post("/api/admin/role-verification", { userId: "1 or 1=1" }))).status).toBe(404); // malformed id
+    expect((await approveRoute(post("/api/admin/role-verification", { userId: parent.id }))).status).toBe(404); // a role that needs no check
+    expect((await approveRoute(post("/api/admin/role-verification", { userId: t.id }))).status).toBe(200);
+    expect((await testDb().raw.query("select action from audit_log where target_type = 'user'")).rows.map((r: any) => r.action)).toEqual(["role_verified"]);
+    signIn(t.id, "TC");
+    expect(await page()).toContain(">Lesson plans</a>");
+  });
 });
 
 describe("the landing page is never bounced to a dashboard after sign-in", () => {
@@ -167,6 +187,13 @@ describe("phones: the new portals' sidebar row; the Parent keeps main's Menu", (
     const out = await page();
     expect(out).toContain('<div class="rv dshell rvp-row">');
     expect(out).not.toContain("rvp-site-d");
+  });
+  it("the Parent keeps main's Menu and drawer (no row); on phones its 'View website' is in the drawer", async () => {
+    await member("PA");
+    const out = await page();
+    expect(out).toContain('<div class="rv dshell">');
+    expect(out).toContain('class="btn menu"');
+    expect(out).toContain(`<p class="rvp-site-d"><a href="${SITE}">View website</a></p>`);
   });
   it("the stylesheet hides Menu only under .rvp-row, and the header's 'View website' on phones only where the drawer has it", () => {
     const css = readFileSync("src/app/dashboard/_portals/portals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

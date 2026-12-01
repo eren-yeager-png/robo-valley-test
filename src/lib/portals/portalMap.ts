@@ -43,7 +43,7 @@ export const isNewPortalRole = (role: unknown) => (NEW_PORTAL_ROLES as readonly 
  * Roles whose Member portal gets the portal's pieces: "View website" in the header, the portal's name over the sidebar, "Contribute"
  * after the shared items and the count beside My Contributions. Parent from phase 5; the Student in phase 6 (not in this PR).
  */
-export const PORTAL_SHELL_ROLES = [...NEW_PORTAL_ROLES] as const; // the Parent joins in phase 5
+export const PORTAL_SHELL_ROLES = ["PA", ...NEW_PORTAL_ROLES] as const;
 export const hasPortalShell = (role: unknown) => (PORTAL_SHELL_ROLES as readonly string[]).includes(String(role));
 
 /** Roles whose Home ends with "Your first month" and "What you get" (from the Join page's "View value"). */
@@ -60,7 +60,7 @@ export const PORTAL_HOME = "/dashboard";
  */
 export const AFTER_SIGN_IN: Record<string, "portal" | "website"> = {
   ST: "website", // unchanged until phase 6 (not in this PR)
-  PA: "website", // phase 5: "portal"
+  PA: "portal", // phase 5
   TC: "portal",
   SA: "portal",
   MG: "portal",

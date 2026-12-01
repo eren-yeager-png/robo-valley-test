@@ -18,12 +18,18 @@ export const ADMIN_NAV = [
   { href: "/admin/login-activity", label: "Login Activity", icon: "⎆" },
   { href: "/admin/reports", label: "Reports & Analytics", icon: "◔" },
   { href: "/admin/settings", label: "Settings", icon: "⚙" },
+  // role portals (added at the end, nothing above moved): sensitive roles wait here until an administrator approves them
+  { href: "/admin/role-verification", label: "Role verification", icon: "✔" },
 ] as const;
 
 /** A moderator who is not an administrator: Moderation (the Moderator Workspace is merged into it) and My Contributions. */
 export const MODERATOR_NAV = [
   { href: "/admin/moderation", label: "Moderation", icon: "✓" },
   { href: "/my-contributions", label: "My Contributions", icon: "✉" }, // in every portal's navigation (shared page)
+  // role portals, phase 5 (added at the end, nothing above moved): read-only pages of the reviewer's own work
+  { href: "/admin/review/ideas", label: "Community Ideas", icon: "✦" },
+  { href: "/admin/review/replies", label: "Replies & notes", icon: "✎" },
+  { href: "/admin/review/work-log", label: "Work log", icon: "≣" },
 ] as const;
 
 /** Title shown in the top bar for a path (the longest matching nav entry). */
