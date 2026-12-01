@@ -76,7 +76,7 @@ describe("the four Admin pages on a database that has migrations 001-010 only (t
       expect.stringMatching(/^review portal: not set up \(missing: .*sectors/),
       'admin sector forms: database error 42P01 (relation "sectors" does not exist)',
       'admin sector counts: database error 42P01 (relation "sectors" does not exist)',
-      "not set up: Reviewing; this database lacks migrations 011 to 033 (docs/migrations.md)",
+      "not set up: Reviewing; this database lacks migrations 011 to 034 (docs/migrations.md)",
     ]));
     await pg.close();
   });
@@ -148,8 +148,8 @@ describe("the check when the server starts (src/instrumentation.ts)", () => {
   it("logs loudly when the database is behind (naming the database, listing each missing migration), quietly when it is not, never waits forever", async () => {
     const log = { error: vi.fn(), info: vi.fn() };
     const old = await upTo("029");
-    expect(await startupSchemaCheck(old.pg as never, log, 8000, LIVE)).toEqual(["030", "031", "032", "033"]);
-    expect(log.error).toHaveBeenCalledWith(`schema check: DATABASE BEHIND THE CODE: ${WHO} lacks 4 migrations (migrations 030 to 033): 030 contribution portal data, 031 plugin states, 032 service categories, 033 plugins module removed. The features that need them answer "not set up" until they are applied (docs/migrations.md).`);
+    expect(await startupSchemaCheck(old.pg as never, log, 8000, LIVE)).toEqual(["030", "031", "032", "033", "034"]);
+    expect(log.error).toHaveBeenCalledWith(`schema check: DATABASE BEHIND THE CODE: ${WHO} lacks 5 migrations (migrations 030 to 034): 030 contribution portal data, 031 plugin states, 032 service categories, 033 plugins module removed, 034 student dashboard. The features that need them answer "not set up" until they are applied (docs/migrations.md).`);
     for (const [line] of log.error.mock.calls) expect(String(line)).not.toMatch(/s3cret|app_user|sslmode/); // never the password or the user
     await old.pg.close();
     const now = await everyMigration();
@@ -176,7 +176,7 @@ describe("the check when the server starts (src/instrumentation.ts)", () => {
     expect(logged()).toEqual([]);
     vi.stubEnv("NEXT_PHASE", "phase-production-server");
     await register();
-    await vi.waitFor(() => expect(logged().some((l) => l.startsWith("schema check: DATABASE BEHIND THE CODE: database ") && l.includes("(migrations 030 to 033): 030 contribution portal data, 031 plugin states, 032 service categories, 033 plugins module removed"))).toBe(true), { timeout: 10000 });
+    await vi.waitFor(() => expect(logged().some((l) => l.startsWith("schema check: DATABASE BEHIND THE CODE: database ") && l.includes("(migrations 030 to 034): 030 contribution portal data, 031 plugin states, 032 service categories, 033 plugins module removed, 034 student dashboard"))).toBe(true), { timeout: 10000 });
     await old.pg.close();
   });
 });
