@@ -34,14 +34,14 @@ export const SENSITIVE_ROLES = ["TC", "SA", "MG", "ME", "TR", "SP", "IP"] as con
 export const isSensitiveRole = (role: unknown) => (SENSITIVE_ROLES as readonly string[]).includes(String(role));
 
 /** The roles whose whole dashboard is the new role portal (phases 1-4). */
-export const NEW_PORTAL_ROLES = ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"] as const; // the roles built so far (phases 1-4 add the rest)
+export const NEW_PORTAL_ROLES = ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"] as const;
 export const isNewPortalRole = (role: unknown) => (NEW_PORTAL_ROLES as readonly string[]).includes(String(role));
 
 /**
  * Roles whose Member portal gets the new portal pieces: the shared "Contribute" item, "View website" in the header and the role
  * switcher. The Student is NOT here until phase 6 (the Student Dashboard is built in another session and must stay exactly as it is).
  */
-export const PORTAL_SHELL_ROLES = [...NEW_PORTAL_ROLES] as const; // the Parent joins in phase 5
+export const PORTAL_SHELL_ROLES = ["PA", ...NEW_PORTAL_ROLES] as const;
 export const hasPortalShell = (role: unknown) => (PORTAL_SHELL_ROLES as readonly string[]).includes(String(role));
 
 /** Where the dashboard of a portal role lives. */

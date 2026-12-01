@@ -23,12 +23,14 @@ vi.mock("next/navigation", () => ({
 import DashboardLayout from "../src/app/dashboard/layout";
 import DashboardHome from "../src/app/dashboard/page";
 import SectionPage from "../src/app/dashboard/[section]/page";
+import RoleVerificationPage from "../src/app/admin/role-verification/page";
 import { POST as switchRoute } from "../src/app/api/portal/role/route";
 import { POST as checklistRoute } from "../src/app/api/portal/checklist/route";
+import { GET as queueRoute, POST as decideRoute } from "../src/app/api/admin/role-verification/route";
 import { POST as demoSignIn } from "../src/app/api/demo/sign-in/route";
 import { ROLE_DASHBOARDS } from "../src/lib/dashboardConfig";
 import { memberNavItems } from "../src/lib/memberNav";
-import { ROLE_PORTALS, portalModuleOf } from "../src/lib/portals/modules";
+import { ROLE_PORTALS, PARENT_ADDED, portalModuleOf } from "../src/lib/portals/modules";
 import { NEW_PORTAL_ROLES, PORTALS, portalOf, SENSITIVE_ROLES } from "../src/lib/portals/portalMap";
 import { demoPickerOn, samplesFor } from "../src/lib/portals/access";
 import { SAMPLES } from "../src/lib/portals/samples";
@@ -90,18 +92,20 @@ describe("the ONE role -> portal map and the module config", () => {
     }
   });
 
+  it("the Parent keeps its four earlier sections first, then the added Verified activities and Certificates", () => {
+    expect(ROLE_DASHBOARDS.PA.sections.map((s) => s.slug)).toEqual(["children", "events", "courses", "consent", ...PARENT_ADDED.map((x) => x.slug)]);
+  });
 
   it("the shared items keep their order; Contribute is added at the end for the role portals only, never for the Student", () => {
     const tail = ["Sectors", "My Contributions", "Notifications", "Profile & settings"];
     expect(memberNavItems(ROLE_DASHBOARDS.ST).map((n) => n.label).slice(-4)).toEqual(tail);
-    for (const code of NEW_PORTAL_ROLES) expect(memberNavItems(ROLE_DASHBOARDS[code]).map((n) => n.label).slice(-5), code).toEqual([...tail, "Contribute"]);
-    expect(memberNavItems(ROLE_DASHBOARDS.PA).map((n) => n.label).slice(-4)).toEqual(tail);
+    for (const code of ["PA", ...NEW_PORTAL_ROLES]) expect(memberNavItems(ROLE_DASHBOARDS[code]).map((n) => n.label).slice(-5), code).toEqual([...tail, "Contribute"]);
     expect(memberNavItems(ROLE_DASHBOARDS.TC, { limited: true }).map((n) => n.label)).toEqual(["Home", ...tail, "Contribute"]);
   });
 
   it("after sign-in: the role portals go to /dashboard; Student and Admin keep the website", () => {
-    for (const code of ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "PA", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["ST", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 });
 
@@ -160,6 +164,23 @@ describe("pending verification (sensitive roles)", () => {
     await expect(section("classes")).rejects.toThrow("REDIRECT:/dashboard");
   });
 
+  it("the Admin approves it in Role verification, and the full portal opens", async () => {
+    const t = await member("TC", {}, false);
+    const admin = await seedUser({ email: "boss@example.com", role: "admin" });
+    signIn(t.id, "TC");
+    expect((await decideRoute(post("/api/admin/role-verification", { userId: t.id, role: "TC", action: "approve" }))).status).toBe(403); // not an admin
+    signIn(admin.id, "admin");
+    const q = await (await queueRoute(new Request("http://localhost/api/admin/role-verification"))).json();
+    expect(q.rows.map((r: { name: string; role: string }) => `${r.name}/${r.role}`)).toEqual(["Asha Rao/TC"]);
+    expect(await html(RoleVerificationPage())).toContain("Asha Rao");
+    expect((await decideRoute(post("/api/admin/role-verification", { userId: "999999", role: "TC", action: "approve" }))).status).toBe(404); // unknown person
+    expect((await decideRoute(post("/api/admin/role-verification", { userId: t.id, role: "SA", action: "approve" }))).status).toBe(404); // a role they do not hold
+    const ok = await decideRoute(post("/api/admin/role-verification", { userId: t.id, role: "TC", action: "approve" }));
+    expect(ok.status).toBe(200);
+    expect((await testDb().raw.query("select action from audit_log where target_type = 'user'")).rows.map((r: any) => r.action)).toEqual(["role_verified"]);
+    signIn(t.id, "TC");
+    expect(await page()).toContain(">My classes</a>");
+  });
 
   it("non-sensitive roles never wait: Artisan, Kit maker and 3D printing open in full", async () => {
     for (const code of ["AR", "KS", "FS"]) {

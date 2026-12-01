@@ -153,4 +153,10 @@ export const SAMPLES: Record<string, RoleSample> = {
     },
   },
   // Phase 5: only the Parent's added modules (the Family portal's home and earlier sections are unchanged)
+  PA: {
+    modules: {
+      verified: [table("Verified activities", ["Activity", "Type", "Verified", "Cost", ""], [["Agri-Bots club", "Club", "~ok:Verified", "Free", "!b:Details"], ["Drone camp · MakerSkills", "Course", "~ok:Verified", "₹1,500", "!b:Details"], ["Ravi Kumar", "Mentor", "~ok:Verified", "Free", "!b:Details"]])],
+      certificates: [table("Certificates", ["Certificate", "Date", ""], [["District Robotics Meet · 2nd place", "12 Oct 2026", "!b:PDF"], ["First circuit badge", "2 Sep 2026", "!b:PDF"]])],
+    },
+  },
 };

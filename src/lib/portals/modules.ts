@@ -143,9 +143,16 @@ export const ROLE_PORTALS: Record<string, RolePortal> = {
   },
 };
 
-/** The module of a role for a slug, or null. */
+/** Phase 5, Parent: the modules the Family portal was missing. Its four earlier sections stay exactly as they are. */
+export const PARENT_ADDED: PortalModule[] = [
+  m("verified", "Verified activities", "Only verified clubs, mentors and courses are shown.", "Verified clubs, mentors and courses near you will appear here.", "verification of clubs, mentors and courses (proposed)"),
+  m("certificates", "Certificates", "Certificates your child has earned.", "Your child's certificates will appear here once your accounts are linked.", "certificates (migration 034 in the Student session) through a verified parent-child link (proposed)"),
+];
+
+/** The module of a role for a slug (a portal role's own module, or a Parent's added one), or null. */
 export function portalModuleOf(role: unknown, slug: string): PortalModule | null {
   const r = String(role);
+  if (r === "PA") return PARENT_ADDED.find((x) => x.slug === slug) ?? null;
   return ROLE_PORTALS[r]?.modules.find((x) => x.slug === slug) ?? null;
 }
 

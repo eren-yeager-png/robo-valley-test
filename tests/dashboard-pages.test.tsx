@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ROLE_DASHBOARDS } from "../src/lib/dashboardConfig";
 import { ROLE_CODES } from "../src/lib/roles";
+import { PARENT_ADDED } from "../src/lib/portals/modules";
 import { isNewPortalRole } from "../src/lib/portals/portalMap";
 import { createSessionToken } from "../src/lib/session";
 
@@ -67,7 +68,7 @@ beforeEach(() => {
 // portals (Teacher ... College partner) and the Parent's added modules are covered by tests/role-portals-pages.test.tsx.
 describe.each(ROLE_CODES.filter((c) => !isNewPortalRole(c)))("dashboard for role %s", (code) => {
   const dash = ROLE_DASHBOARDS[code];
-  const earlier = dash.sections;
+  const earlier = dash.sections.filter((s) => !PARENT_ADDED.some((x) => x.slug === s.slug));
   const others = ROLE_CODES.filter((c) => c !== code).map((c) => ROLE_DASHBOARDS[c]);
 
   it("shows this role's navigation, welcome and tiles", async () => {

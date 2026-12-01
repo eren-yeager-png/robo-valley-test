@@ -6,7 +6,7 @@
 
 import { GROUPS, ROLE_CODES, ROLES } from "./roles";
 import { VALUE } from "./roleValue";
-import { ROLE_PORTALS } from "./portals/modules";
+import { PARENT_ADDED, ROLE_PORTALS } from "./portals/modules";
 
 export type Section = { slug: string; label: string; description: string; needs: string };
 export type RoleDashboard = {
@@ -50,6 +50,8 @@ const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: 
       s("events", "Upcoming events", "Events and holiday camps near you.", "events and event_registrations tables"),
       s("courses", "Courses & fees", "Compare course fees and ratings.", "courses, course_fees and ratings tables"),
       s("consent", "Consent & controls", "See and manage the consent you have given for your child.", "guardian consent records linked to a parent user account, plus a real (non-test) consent workflow"),
+      // phase 5: the Family portal's missing modules (src/lib/portals/modules.ts PARENT_ADDED), after the four it already had
+      ...PARENT_ADDED.map((x) => s(x.slug, x.label, x.description, x.needs)),
     ],
     actions: [["Link your child", "/dashboard/children"], ["Compare courses", "/dashboard/courses"]],
   },

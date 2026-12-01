@@ -7,6 +7,7 @@ import ChangePasswordForm from "./ChangePasswordForm";
 import Chart from "../_components/ChartsLoader";
 import { DataTable, Notice, PageHeader, SetupNotice, StatCard, when } from "../_components/ui";
 import CwMount from "../../_cw/CwMount";
+import { waitingCount } from "../../../lib/portals/access";
 import "../../_cw/cw-portal.css"; // the notices' styles (cw-notice), as on the other portal pages
 import "../../../../public/cw/portal.css";
 
@@ -25,12 +26,13 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
   try {
     const [overview, perCategory, registrations, uploads] = await Promise.all([getOverview(pool), datasetsByCategory(pool), registrationsByDay(pool, days), uploadsByDay(pool, days)]);
     const logins = overview.setup.loginEvents ? await loginsByDay(pool, days) : null;
-    data = { overview, perCategory, registrations, uploads, logins };
+    const waiting = await waitingCount(pool as never).catch(() => null); // role portals (035): null = not set up yet
+    data = { overview, perCategory, registrations, uploads, logins, waiting };
   } catch {
     console.error("admin overview: could not read the data");
     return (<><PageHeader title="Admin dashboard" /><Notice kind="error" title="The overview could not be loaded">The database did not answer. Nothing was changed. Please try again in a moment.</Notice></>);
   }
-  const { overview: o, perCategory, registrations, uploads, logins } = data;
+  const { overview: o, perCategory, registrations, uploads, logins, waiting } = data;
 
   return (
     <>
@@ -45,6 +47,10 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         <StatCard label="Datasets" value={o.datasets} hint="Live and earlier versions" />
         <StatCard label="Uploaded files" value={o.uploads} hint="Accepted uploads" />
       </div>
+      {/* added for the role portals: how many sensitive roles wait for Role verification */}
+      <p className="muted adm-site-data-lead">
+        <a href="/admin/role-verification"><b>Awaiting role verification: {waiting === null ? "not set up yet" : waiting.toLocaleString("en-IN")}</b></a>
+      </p>
 
       <div className="adm-tabs" aria-label="Chart period">
         {RANGES.map((r) => <Link key={r} href={`/admin/dashboard?range=${r}`} aria-current={r === days ? "page" : undefined}>Last {r} days</Link>)}

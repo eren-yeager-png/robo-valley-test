@@ -8,6 +8,7 @@ import ModeratorToggle from "../_components/ModeratorToggle";
 import ModeratorSectors from "../_components/ModeratorSectors";
 import { moderatorSectorMap } from "../../../lib/reviewerSectors";
 import { DataTable, Notice, PageHeader, Pager, StatCard, when } from "../_components/ui";
+import { rolesOfUsers, type HeldRole } from "../../../lib/portals/access";
 
 export const metadata: Metadata = { title: "Users & Roles | RoboValley admin", robots: { index: false, follow: false } };
 
@@ -28,10 +29,12 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
   // Contribution Portal (migration 030): the sectors each moderator reviews; without 030 there is no per-sector control
   let perSector: { ready: boolean; map: Map<string, { slug: string; name: string }[]> } = { ready: false, map: new Map() };
   let sectorChoices: { slug: string; name: string }[] = [];
+  let held: { ready: boolean; map: Map<string, HeldRole[]> } = { ready: false, map: new Map() };
   try {
     [result, roles] = await Promise.all([listUsers(pool, { page, q, role }), usersByRole(pool)]);
     // Moderator flags are optional: without migration 015 the page works as before, with no moderator column.
     mods = await moderatorFlags(pool, result.rows.map((u) => u.id));
+    held = await rolesOfUsers(pool as never, result.rows.map((u) => ({ id: u.id, role: u.role }))).catch(() => held); // role portals (035)
     if (mods.ready) changes = await recentModeratorChanges(pool, 10);
     if (mods.ready) {
       perSector = await moderatorSectorMap(pool as never);
@@ -63,7 +66,7 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
         <button className="btn primary" type="submit">Filter</button>
         {(q || role) && <a className="btn" href="/admin/users">Clear</a>}
       </form>
-      <DataTable caption="Registered users" head={mods.ready ? ["Name", "Moderator", "Email", "Role", "Joined", ""] : ["Name", "Email", "Role", "Joined", ""]} empty="No accounts match."
+      <DataTable caption="Registered users" head={[...(mods.ready ? ["Name", "Moderator", "Email", "Role", "Joined", ""] : ["Name", "Email", "Role", "Joined", ""]), "All roles", "Verification"]} empty="No accounts match."
         rows={result.rows.map((u) => (
           <tr key={u.id}><td className="cell-wrap">{u.name}</td>
           {mods.ready && (
@@ -74,7 +77,8 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
                 <ModeratorSectors userId={u.id} name={u.name} sectors={sectorChoices} current={perSector.map.get(u.id) ?? []} />
               )}
             </td>
-          )}<td className="cell-wrap">{u.email}</td><td><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><td>{when(u.joined)}</td><td><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td></tr>
+          )}<td className="cell-wrap">{u.email}</td><td><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><td>{when(u.joined)}</td><td><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
+          <RoleColumns roles={held.map.get(u.id)} /></tr>
         ))} />
       {mods.ready && changes.length > 0 && (
         <section aria-labelledby="mod-changes">
@@ -86,6 +90,20 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
         </section>
       )}
       <Pager base="/admin/users" page={result.page} pages={result.pages} params={params} />
+    </>
+  );
+}
+
+const VERIFY_LABEL: Record<HeldRole["status"], string> = { verified: "Verified", pending: "Pending", documents_requested: "Documents asked" };
+
+/** Added for the role portals (two extra columns at the end; the columns before them are unchanged): every role the person holds and
+ *  its verification. Administrators and moderator accounts have no member role: "—". */
+function RoleColumns({ roles }: { roles: HeldRole[] | undefined }) {
+  if (!roles?.length) return <><td>—</td><td>—</td></>;
+  return (
+    <>
+      <td className="cell-wrap">{roles.map((r) => r.label).join(", ")}</td>
+      <td>{roles.map((r) => <span key={r.code} className={"adm-pill" + (r.status === "verified" ? "" : " warn")} title={r.label} style={{ marginRight: 4 }}>{VERIFY_LABEL[r.status]}</span>)}</td>
     </>
   );
 }
