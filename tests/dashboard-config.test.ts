@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { aliasOf } from "../src/lib/portals/modules";
 import {
   getRoleDashboard, isKnownSectionSlug, RESERVED_SLUGS, ROLE_DASHBOARDS, sectionOf,
 } from "../src/lib/dashboardConfig";
@@ -35,9 +36,11 @@ describe("dashboard config covers all 12 roles", () => {
     const has = (code: string, ...slugs: string[]) => slugs.forEach((s) => expect(sectionOf(code, s), `${code}/${s}`).not.toBeNull());
     has("ST", "projects", "mentors", "clubs", "competitions", "portfolio");
     has("PA", "children", "events", "courses", "consent");
-    has("TC", "lessons", "kits", "teams", "mentors", "training", "competitions");
-    has("SA", "school", "people", "labs", "reports", "partners");
-    has("MG", "schools", "districts", "labs", "programmes");
+    // the role portals (src/lib/portals/modules.ts): the reference demo's modules, on the earlier slugs where the page is the same one; an
+    // earlier slug with no page of its own any more is an alias that opens the module that replaced it (teams, districts, reports)
+    has("TC", "classes", "kits", "lessons", "mentors", "training", "competitions");
+    has("SA", "invite", "people", "labs", "partners", "school", "reports");
+    has("MG", "schools", "labs", "programmes", "reports");
     has("ME", "requests", "availability", "sessions", "feedback");
     has("TR", "courses", "enquiries", "demand", "ratings");
     has("AR", "portfolio", "projects", "collaborations", "opportunities");
@@ -45,6 +48,7 @@ describe("dashboard config covers all 12 roles", () => {
     has("FS", "services", "machines", "bookings", "ratings");
     has("SP", "needs", "funded", "outcomes", "reports");
     has("IP", "talent", "problems", "internships", "collaborations", "shortlist");
+    expect([aliasOf("TC", "teams"), aliasOf("MG", "districts")]).toEqual(["classes", "schools"]);
   });
 });
 

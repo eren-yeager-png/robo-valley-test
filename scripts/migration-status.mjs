@@ -251,6 +251,14 @@ export const MIGRATIONS = [
     { kind: "trigger-removed", table: "sector_robot_types", name: "sector_robot_types_keep_plugin" },
     { kind: "function-removed", name: "rv_field_keep_plugin", args: [] },
   ] },
+  { id: "035", title: "role portals", feature: "The role portals: extra roles per person with the administrator's verification (Role verification), the last role used, and each portal's \"Your first month\" ticks", requires: [], checks: [
+    { kind: "table", table: "user_roles" },
+    { kind: "constraint", name: "user_roles_role_ck" },
+    { kind: "constraint", name: "user_roles_status_ck" },
+    { kind: "index", name: "user_roles_waiting_idx" },
+    { kind: "table", table: "portal_checklist" },
+    { kind: "constraint", name: "portal_checklist_item_ck" },
+  ] },
 ];
 
 /** A plain-text description of a check, for messages. */

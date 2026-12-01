@@ -98,7 +98,7 @@ describe("the login page validates ?returnTo on the server", () => {
   const evil = ["//evil.com", "https://evil.com/projects/?project=1", "/\\evil.com", "%2F%2Fevil.com", "javascript:alert(1)", "data:text/html,x", "https://techytree.in@evil.com/projects/?project=1",
     "https://techytree.in.evil.com/projects/?project=1", "https://techytree.in/projects/?project=abc", "https://techytree.in/projects/?project=-1", "https://techytree.in/other/?project=1", " https://techytree.in/projects/?project=1", ""];
   it.each(evil)("a hostile returnTo (%j) is ignored: no trace in the form, login still goes to SITE_URL", async (value) => {
-    await seedUser();
+    await seedUser({ role: "ST" }); // a Student keeps the website after sign-in (role portals send the other roles to /dashboard)
     const { container } = render(await LoginPage(sp({ returnTo: value })));
     expect(signUpHref()).toBe("/join");
     expect(container.innerHTML).not.toContain("returnTo");
@@ -116,12 +116,19 @@ describe("the login page validates ?returnTo on the server", () => {
   });
 
   it("with no returnTo at all the page, the link and the login redirect are exactly what they were", async () => {
-    await seedUser();
+    await seedUser({ role: "ST" }); // a Student: the website, as before
     const { container } = render(await LoginPage());
     expect(signUpHref()).toBe("/join");
     expect(container.innerHTML).not.toContain("returnTo");
     await login();
     await waitFor(() => expect(h.nav).toHaveBeenCalledWith("https://techytree.in/"));
+  });
+
+  it("with no returnTo, a role portal's member (a Teacher) goes to their portal, /dashboard", async () => {
+    await seedUser(); // role TC
+    render(await LoginPage());
+    await login();
+    await waitFor(() => expect(h.nav).toHaveBeenCalledWith("/dashboard"));
   });
 
   it("honours SITE_URL / PROJECTS_RETURN_PATH for the local site", async () => {
@@ -137,9 +144,9 @@ describe("the login page validates ?returnTo on the server", () => {
 });
 
 describe("an already signed-in visitor on /login", () => {
-  const signedIn = async () => { const { id } = await seedUser(); h.cookie = createSessionToken({ id, role: "TC" }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token; };
+  const signedIn = async (role = "ST") => { const { id } = await seedUser({ role }); h.cookie = createSessionToken({ id, role }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token; };
 
-  it("is sent to a valid returnTo, to SITE_URL for an invalid one, and to SITE_URL with none (as before)", async () => {
+  it("is sent to a valid returnTo, to SITE_URL for an invalid one, and to SITE_URL with none (as before; a Student keeps the website)", async () => {
     await signedIn();
     await expect(LoginPage(sp({ returnTo: GOOD }))).rejects.toThrow("REDIRECT:" + GOOD);
     await expect(LoginPage(sp({ returnTo: "//evil.com" }))).rejects.toThrow("REDIRECT:https://techytree.in/");
@@ -147,8 +154,15 @@ describe("an already signed-in visitor on /login", () => {
     await expect(LoginPage()).rejects.toThrow("REDIRECT:https://techytree.in/");
   });
 
+  it("a role portal's member: a valid returnTo still wins; an invalid one or none goes to their portal (/dashboard)", async () => {
+    await signedIn("TC");
+    await expect(LoginPage(sp({ returnTo: GOOD }))).rejects.toThrow("REDIRECT:" + GOOD);
+    await expect(LoginPage(sp({ returnTo: "//evil.com" }))).rejects.toThrow("REDIRECT:/dashboard");
+    await expect(LoginPage()).rejects.toThrow("REDIRECT:/dashboard");
+  });
+
   it("never redirects to its own host (no loop), even with a returnTo", async () => {
-    await signedIn();
+    await signedIn("TC");
     vi.stubEnv("SITE_URL", "https://app.techytree.in/"); // the site is this very host
     const el = await LoginPage(sp({ returnTo: "https://app.techytree.in/projects/?project=5" }));
     expect(el).toBeTruthy(); // returned the form instead of redirecting

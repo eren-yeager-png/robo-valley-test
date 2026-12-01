@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ROLE_DASHBOARDS } from "../src/lib/dashboardConfig";
 import { ROLE_CODES } from "../src/lib/roles";
+import { isNewPortalRole } from "../src/lib/portals/portalMap";
 import { createSessionToken } from "../src/lib/session";
 
 const SECRET = "unit-test-secret-unit-test-secret-1234";
@@ -62,8 +63,11 @@ beforeEach(() => {
   st.cookie = undefined; st.user = null; st.guardian = null; st.failProfileQuery = false; st.queries = [];
 });
 
-describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
+// The Student and the Parent keep their earlier pages (the Student until phase 6; the Parent's four earlier sections). The ten role
+// portals (Teacher ... College partner) and the Parent's added modules are covered by tests/role-portals-pages.test.tsx.
+describe.each(ROLE_CODES.filter((c) => !isNewPortalRole(c)))("dashboard for role %s", (code) => {
   const dash = ROLE_DASHBOARDS[code];
+  const earlier = dash.sections;
   const others = ROLE_CODES.filter((c) => c !== code).map((c) => ROLE_DASHBOARDS[c]);
 
   it("shows this role's navigation, welcome and tiles", async () => {
@@ -104,7 +108,7 @@ describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
 
   it("each of its sections renders an empty state naming what is missing", async () => {
     signInAs(code);
-    for (const s of dash.sections) {
+    for (const s of earlier) {
       const out = await html(SectionPage({ params: Promise.resolve({ section: s.slug }) }));
       expect(out).toContain(`<h1>${esc(s.label)}</h1>`);
       expect(out).toContain("Nothing to show here yet");
@@ -224,16 +228,17 @@ describe("data isolation", () => {
 
 describe("real data on the dashboard", () => {
   it("shows profile completeness from the user's own answers and a task for missing required ones", async () => {
-    signInAs("TC", { profile: { school: "ZP High", subjects: ["Maths"] } }); // missing schoolCode
-    const out = await page("TC");
+    // the Parent's Home is the earlier dashboard (the ten role portals have their own Home: tests/role-portals-pages.test.tsx)
+    signInAs("PA", { profile: { childContact: "invite-123", wantToSee: ["Events near me"] } }); // missing the child's name
+    const out = await page("PA");
     expect(out).toContain("67%");
     expect(out).toContain("Complete your profile");
-    expect(out).toContain("School UDISE or ATL code");
+    expect(out).toContain("Your child&#x27;s name");
   });
 
   it("complete profile: 100% and no profile task", async () => {
-    signInAs("TC", { profile: { school: "ZP High", schoolCode: "1", subjects: ["Maths"] } });
-    const out = await page("TC");
+    signInAs("PA", { profile: { childName: "Ravi", childContact: "1", wantToSee: ["Events near me"] } });
+    const out = await page("PA");
     expect(out).toContain("100%");
     expect(out).toContain("You&#x27;re all caught up");
   });
@@ -304,7 +309,7 @@ describe("administrator on the role dashboards", () => {
   it("a demoted admin is no longer redirected: they get their ordinary role handling immediately", async () => {
     signInAs("admin");
     await expect(html(DashboardHome())).rejects.toThrow("REDIRECT:/admin/dashboard");
-    st.user = dbUser("TC");
+    st.user = dbUser("PA");
     expect(await html(DashboardHome())).toContain("Welcome, Asha!");
   });
 

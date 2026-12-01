@@ -47,7 +47,7 @@ describe("scripts/migrate.mjs (fails closed)", () => {
   it("dry run lists all migrations in order when no filter is given, and never the rollback file", () => {
     const r = run(["--expect-db", "never_connects"]);
     const order = [...r.out.matchAll(/(\d{3})_\w+\.sql/g)].map((m) => m[1]);
-    expect(order).toEqual(["001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033"]);
+    expect(order).toEqual(["001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "035"]);
     expect(r.out).not.toMatch(/down/);
   });
 
@@ -153,8 +153,8 @@ describe("the migrations folder (fails closed)", () => {
       expect(() => checkMigrationNames(["001_a.sql", bad]), bad).toThrow(new RegExp(`not named NNN_name\\.sql.*${bad.replace(/[.]/g, "\\.")}`));
     }
   });
-  it("the real folder passes, so every run still sees 001 to 033", () => {
-    expect(checkMigrationNames(readdirSync(MIGRATIONS_DIR))).toHaveLength(33);
+  it("the real folder passes, so every run still sees 001 to 033 and 035 (034 is the Student Dashboard's, in its own PR)", () => {
+    expect(checkMigrationNames(readdirSync(MIGRATIONS_DIR))).toHaveLength(34);
   });
   it("forwardMigrationName: a migration in db/migrations gives its name; a rollback gives null; anything else there is refused", () => {
     expect(forwardMigrationName("db/migrations/017_review_statuses.sql")).toBe("017_review_statuses.sql");

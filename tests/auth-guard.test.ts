@@ -86,9 +86,9 @@ describe("protected pages", () => {
     expect(text).toContain("Teacher / lab in-charge"); // role label from the database
   });
 
-  it("/login: an anonymous visitor gets the form; a signed-in user is redirected to the website", async () => {
+  it("/login: an anonymous visitor gets the form; a signed-in user is redirected to their landing (a role portal's member: /dashboard)", async () => {
     expect((await LoginPage()).props).toEqual({}); // plain form, no banner props
     m.cookie = tokenFor();
-    await expect(LoginPage()).rejects.toThrow("REDIRECT:https://techytree.in/");
+    await expect(LoginPage()).rejects.toThrow("REDIRECT:/dashboard"); // a Teacher's role portal (the Student and the Admin keep the website)
   });
 });

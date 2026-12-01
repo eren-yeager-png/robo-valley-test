@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { portalSectionPage } from "../_portals/pages";
 import { isKnownSectionSlug, sectionOf } from "../../../lib/dashboardConfig";
 import { getDashboardContext } from "../../../lib/dashboardContext";
 import { EmptyState, UnauthorizedState } from "../states";
@@ -14,6 +15,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   const ctx = await getDashboardContext();
   if (ctx.status === "anonymous") redirect("/login");
   if (ctx.status === "unknown-role") return <UnauthorizedState title="Your account has no dashboard yet" body="Your account's role isn't recognised." action="signout" />;
+  const portalPage = await portalSectionPage(ctx, slug); // a role portal's module (src/app/dashboard/_portals); null = the page below
+  if (portalPage) return portalPage;
 
   const section = sectionOf(ctx.user.role, slug);
   if (!section) {

@@ -86,10 +86,10 @@ describe("AC1 adult signup -> email OTP -> login -> dashboard", () => {
 
     const lr = await signIn("ASHA@example.com", "correct horse");
     expect(lr.status).toBe(200);
-    expect((await lr.json()).redirectTo).toBe("https://techytree.in/"); // the normal website, same for every role
+    expect((await lr.json()).redirectTo).toBe("/dashboard"); // a Teacher lands on their role portal (src/lib/portals/portalMap.ts)
 
     const page = await html(DashboardHome());
-    expect(page).toContain("Welcome, Asha!");
+    expect(page).toContain("Your account is being checked"); // a sensitive role waits for an administrator's verification
     expect(page).toContain("Teacher / lab in-charge");
   });
 
@@ -179,7 +179,7 @@ describe("AC5 sign-out", () => {
   it("expires the cookie, and every protected page and API then refuses access", async () => {
     await signUpAdult();
     await signIn("asha@example.com", "correct horse");
-    expect(await html(DashboardHome())).toContain("Welcome, Asha!"); // signed in
+    expect(await html(DashboardHome())).toContain("Your account is being checked"); // signed in (a Teacher's portal before verification)
 
     const out = await send(logout, {});
     expect(out.status).toBe(200);

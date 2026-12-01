@@ -35,6 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Searc
     const landing = await reviewerLanding(pool as never, Number(user.id), user.role); // a signed-in reviewer (not an administrator): the Admin Portal
     if (landing) redirect(landing);
     const to = returnTo ?? destinationFor(user.role);
+    if (/^\/(?!\/)/.test(to)) redirect(to); // a role portal on this app ("/dashboard", src/lib/portals/portalMap.ts): never this page, so no loop
     if (!isThisHost(to, (await headers()).get("host"))) redirect(to);
   }
   return <LoginForm returnTo={returnTo ?? undefined} />;

@@ -22,6 +22,7 @@ import LoginPage, { metadata as loginMetadata } from "../src/app/login/page";
 import DashboardHome from "../src/app/dashboard/page";
 import JoinFlow from "../src/app/join/JoinFlow";
 import { destinationFor } from "../src/lib/session";
+import { hasPortalShell } from "../src/lib/portals/portalMap";
 
 const row = (role: string) => ({
   id: "7", full_name: "Asha Rao", email: "asha@example.com", role, mobile: null, district: "Guntur", preferred_language: "English",
@@ -91,11 +92,12 @@ describe("no redirect loop", () => {
   });
 
   it.each(["ST", "PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP", "admin"])(
-    "a signed-in %s is redirected (server-side) from / and /login to the website: no form, no banner",
+    "a signed-in %s is redirected (server-side) from / and /login to their landing: no form, no banner",
     async (role) => {
       signInAs(role);
       const target = destinationFor(role);
-      expect(target).toBe("https://techytree.in/"); // the normal website, same for every role (SITE_URL unset)
+      // a role portal (src/lib/portals/portalMap.ts): its dashboard on this app; the Student (until phase 6) and the admin: the website
+      expect(target).toBe(hasPortalShell(role) ? "/dashboard" : "https://techytree.in/");
       await expect(RootPage()).rejects.toThrow("REDIRECT:" + target);
       await expect(LoginPage()).rejects.toThrow("REDIRECT:" + target);
     }

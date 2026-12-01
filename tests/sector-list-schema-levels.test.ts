@@ -93,7 +93,7 @@ describe("the schema check that names what is missing (the read-only status: --s
     const { pg } = await upTo("029");
     const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
     const rows = (await migrationStatus((sql: string) => pg.query(sql))) as { id: string; status: string; feature: string }[];
-    expect((pending(rows) as { id: string }[]).map((r) => r.id)).toEqual(["030", "031", "032", "033"]);
+    expect((pending(rows) as { id: string }[]).map((r) => r.id)).toEqual(["030", "031", "032", "033", "035"]);
     expect(rows.filter((r) => r.status === "applied")).toHaveLength(29);
     expect(rows.find((r) => r.id === "030")!.feature).toContain("moderators per sector and the Audit Log");
     const h = await asAdmin(pg);
@@ -104,7 +104,7 @@ describe("the schema check that names what is missing (the read-only status: --s
   it("on a 031 database only this release's 032 and 033 are missing; with every migration nothing is", async () => {
     const { pg } = await upTo("031");
     const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
-    expect((pending(await migrationStatus((sql: string) => pg.query(sql))) as { id: string }[]).map((r) => r.id)).toEqual(["032", "033"]);
+    expect((pending(await migrationStatus((sql: string) => pg.query(sql))) as { id: string }[]).map((r) => r.id)).toEqual(["032", "033", "035"]);
     await pg.close();
     const all = await upTo("999");
     expect(pending(await migrationStatus((sql: string) => all.pg.query(sql)))).toEqual([]);

@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateReturnTo } from "./projectsReturnTo";
 import { validateContributeReturn } from "./contributeReturnTo";
 import { validateContributeRoute } from "./contributeRouting";
+import { portalLanding } from "./portals/portalMap";
 
 export const SESSION_COOKIE = "rv_session";
 export const SESSION_TTL_SECONDS = 12 * 60 * 60; // browser-session cookie, token valid 12 h
@@ -113,7 +114,13 @@ export function siteUrl(env: NodeJS.ProcessEnv = process.env): string {
   return "https://techytree.in/";
 }
 
-export const destinationFor = (_role: string, env: NodeJS.ProcessEnv = process.env) => siteUrl(env);
+/**
+ * Where a person lands after signing in, by the role stored in the database: a role portal (src/lib/portals/portalMap.ts: Parent and
+ * the ten School, Expert, Provider and Partner roles) goes to its dashboard, "/dashboard" on this app. Everyone else keeps the website,
+ * as before: the Student (until the Student phase), administrators, and accounts without a member role. (Moderators are sent to their
+ * portal before this is asked: reviewerLanding.)
+ */
+export const destinationFor = (role: string, env: NodeJS.ProcessEnv = process.env) => portalLanding(role) ?? siteUrl(env);
 
 /** The Projects page on the website, the only page "returnTo" may point at. PROJECTS_RETURN_PATH overrides the default. */
 export function projectsReturnPath(env: NodeJS.ProcessEnv = process.env): string {

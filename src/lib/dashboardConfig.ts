@@ -6,6 +6,7 @@
 
 import { GROUPS, ROLE_CODES, ROLES } from "./roles";
 import { VALUE } from "./roleValue";
+import { ROLE_PORTALS } from "./portals/modules";
 
 export type Section = { slug: string; label: string; description: string; needs: string };
 export type RoleDashboard = {
@@ -22,6 +23,13 @@ export type RoleDashboard = {
 };
 
 const s = (slug: string, label: string, description: string, needs: string): Section => ({ slug, label, description, needs });
+
+/** A role portal's sections, headline tiles and quick actions, from its module list (src/lib/portals/modules.ts). */
+const portal = (code: string) => {
+  const p = ROLE_PORTALS[code];
+  return { tiles: p.tiles, sections: p.modules.map((x) => s(x.slug, x.label, x.description, x.needs)),
+    actions: p.modules.slice(0, 2).map((x) => [x.label, `/dashboard/${x.slug}`] as [string, string]) };
+};
 
 const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: Array<[string, string]> }> = {
   ST: {
@@ -45,39 +53,8 @@ const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: 
     ],
     actions: [["Link your child", "/dashboard/children"], ["Compare courses", "/dashboard/courses"]],
   },
-  TC: {
-    tiles: ["Students in your labs", "Lab hours used", "Teams registered", "Trainings due"],
-    sections: [
-      s("lessons", "Lesson plans", "Ready lessons matched to your lab's kits.", "lessons and lesson_kit_requirements tables"),
-      s("kits", "Lab kits", "Your lab's kits and their status; report faults.", "schools, labs, kit_inventory and fault_reports tables"),
-      s("teams", "Student teams", "Teams you coach and their progress.", "teams and team_members tables scoped to your school"),
-      s("mentors", "Mentor support", "Mentors and trainers who support your classes.", "mentor requests and session tables"),
-      s("training", "Teacher training", "Training courses and certificates.", "courses and enrolments tables"),
-      s("competitions", "Competitions", "Register your school's teams.", "competitions and team-registration tables"),
-    ],
-    actions: [["Add your lab's kits", "/dashboard/kits"], ["Plan a lesson", "/dashboard/lessons"]],
-  },
-  SA: {
-    tiles: ["Students joined", "Teachers active", "Lab utilisation", "Partner offers"],
-    sections: [
-      s("school", "School profile", "Your school's profile and verification status.", "schools and school_admins tables with a UDISE verification workflow (today the school name and UDISE code are only self-declared in your profile)"),
-      s("people", "Teachers & students", "Invite and manage the people at your school.", "school_members and bulk-invite tables restricted to your school"),
-      s("labs", "Lab utilisation", "How your labs are used.", "lab_sessions and lab_usage tables"),
-      s("reports", "Participation reports", "Participation and results you can share.", "participation aggregates scoped to your school"),
-      s("partners", "Partnerships", "CSR, trainer and partner offers for your school.", "partner_offers and sponsorship tables"),
-    ],
-    actions: [["Complete school details", "/dashboard/profile"], ["Invite teachers", "/dashboard/people"]],
-  },
-  MG: {
-    tiles: ["Schools onboarded", "Average lab use", "Idle labs", "Teachers trained"],
-    sections: [
-      s("schools", "Schools in scope", "The schools you are authorised to oversee.", "an org_scopes / school_assignments table that records which schools each official may see"),
-      s("districts", "District participation", "Participation by district.", "participation aggregates limited to your assigned scope"),
-      s("labs", "Lab utilisation", "Which labs are idle and why.", "lab_usage tables plus scope enforcement"),
-      s("programmes", "Programme progress", "Programme partners and CSR in one place.", "programmes and partner tables"),
-    ],
-    actions: [["Complete your office details", "/dashboard/profile"], ["See schools in scope", "/dashboard/schools"]],
-  },
+  // Phases 1-4: the role portals. Their sections are the modules in src/lib/portals/modules.ts (one list per role).
+  TC: portal("TC"), SA: portal("SA"), MG: portal("MG"),
   ME: {
     tiles: ["Requests waiting", "Sessions this month", "Average rating", "Hours offered"],
     sections: [

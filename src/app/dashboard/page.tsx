@@ -3,6 +3,7 @@
 // collapsed block clearly marked as sample data.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { portalHandlesHome, portalHomePage } from "./_portals/pages";
 import { getDashboardContext } from "../../lib/dashboardContext";
 import { deriveTasks, loadAccount, profileCompleteness } from "../../lib/dashboardData";
 import { ROLE_SAMPLES } from "../../lib/dashboardSamples";
@@ -17,6 +18,7 @@ export default async function DashboardHome() {
   if (ctx.status === "anonymous") redirect("/login");
   if (ctx.status === "unknown-role") return <UnauthorizedState title="Your account has no dashboard yet" body="Your account's role isn't recognised." action="signout" />;
   const { user, dash } = ctx;
+  if (portalHandlesHome(ctx)) return await portalHomePage(ctx); // the role portals' Home (src/app/dashboard/_portals)
 
   const res = await loadAccount(user.id);
   if (!res.ok) return <ErrorState body="We couldn't load your account details. Please try again in a moment." />;
