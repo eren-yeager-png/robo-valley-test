@@ -12,7 +12,8 @@ import { recordSuggestion } from "../fieldSuggestions";
 export type Q = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount?: number }> };
 export type Pool = Q & { connect: () => Promise<Q & { release: () => void }> };
 export type Actor = { userId: number; name: string; isAdmin: boolean };
-export type Fail = { ok: false; status: number; error: string; message: string };
+/** fieldErrors: the same problems said at each field of the form ({ title: "..." }), so the form can show them there. */
+export type Fail = { ok: false; status: number; error: string; message: string; fieldErrors?: Record<string, string> };
 
 export class NotSetUp extends Error {
   constructor() { super("The contribution workflow is not set up yet (migration 027 or 028)."); }

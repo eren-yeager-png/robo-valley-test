@@ -17,7 +17,7 @@
   "use strict";
   if (window.RVHeaderMenu && window.RVHeaderMenu.version) return; // the tag was added twice: the first copy does the work
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var BOOTSTRAP_FILE = "vendor/bootstrap-5.3.3/bootstrap.bundle.min.js";
   // techytree.in only: the account controls this menu replaces (checked against the live header HTML on 12-11-2026: the Astra
   // "HTML 1" element holds .rv-account-corner; robovalley-landing's script turns a header a.rv-signin into .rv-acct / .rv-acct-adminwrap).
@@ -29,8 +29,10 @@
   // /api/auth/menu shown next to it. enabled: false keeps an item ready but hidden; PR3 switches "Moderator dashboard" on here.
   var MENU = [
     { label: "My profile", role: "member", base: "app", path: "/dashboard/profile", enabled: true },
-    { label: "My contributions", role: "member", base: "site", path: "/contribute-now/#history-title", enabled: true, count: "myContributions" },
-    { label: "Contribute", role: "member", base: "site", path: "/contribute-now/", enabled: true },
+    // 1.1.0: "My contributions" opens the portal's My Contributions page (the sidebar's), "Contribute" the app's contribute route (which
+    // opens the member's form). The server sends these paths (links), so the menu and the sidebar can never differ; these are fallbacks.
+    { label: "My contributions", role: "member", base: "app", path: "/my-contributions", link: "myContributions", enabled: true, count: "myContributions" },
+    { label: "Contribute", role: "member", base: "app", path: "/contribute", link: "contribute", enabled: true },
     { label: "Moderator dashboard", role: "moderator", base: "app", path: "/moderation/dashboard", enabled: false },
     { label: "Review queue", role: "moderator", base: "app", path: "/moderation", enabled: true, count: "reviewQueue" },
     { label: "Admin portal", role: "admin", base: "app", path: "/admin/dashboard", enabled: true },
@@ -53,7 +55,8 @@
 
   var script = document.currentScript;
   var src = script && script.src ? script.src : "";
-  var appOrigin = trimSlash(attr(script, "data-app") || originOf(src) || location.origin);
+  // (an empty address would resolve to this page itself: only a real one counts)
+  var appOrigin = trimSlash(attr(script, "data-app") || (src ? originOf(src) : "") || (typeof window.RVHeaderMenuApp === "string" && window.RVHeaderMenuApp ? originOf(window.RVHeaderMenuApp) : "") || location.origin);
   var assetBase = src ? src.replace(/[^/?#]*([?#].*)?$/, "") : appOrigin + "/";
   var onApp = location.origin === appOrigin;
   var NS = "http://www.w3.org/2000/svg";
@@ -72,7 +75,12 @@
     var s = attr(slot, "data-site") || attr(script, "data-site");
     return trimSlash(s || (onApp ? "https://techytree.in" : location.origin));
   }
-  function urlFor(item) { return (item.base === "site" ? siteOrigin() : appOrigin) + item.path; }
+  // An app path the server sent for this item (answer.links), when it is a plain path of the app; else the item's own path.
+  function pathFor(item) {
+    var p = item.link && answer && answer.links ? answer.links[item.link] : null;
+    return typeof p === "string" && /^\/(?![/\\])[A-Za-z0-9/_\-]*$/.test(p) ? p : item.path;
+  }
+  function urlFor(item) { return (item.base === "site" ? siteOrigin() : appOrigin) + pathFor(item); }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -92,8 +100,14 @@
     var c = role === "admin" ? { cx: 22, cy: 22, r: 19, tx: 20.5, ty: 28.3, fs: 18 } : role === "moderator" ? { cx: 24, cy: 22, r: 20, tx: 22.4, ty: 28.6, fs: 19 } : { cx: 24, cy: 24, r: 22, tx: 24, ty: 31.3, fs: 21 };
     s.appendChild(svg("circle", { cx: c.cx, cy: c.cy, r: c.r, fill: LOOK[role].color, "class": "rv-hm-disc" }));
     var t = svg("text", { x: c.tx, y: c.ty, "font-size": c.fs, "font-weight": "700", fill: "#fff", "text-anchor": "middle", "font-family": "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" });
-    t.textContent = initial || "?";
-    s.appendChild(t);
+    if (initial) {
+      t.textContent = initial;
+      s.appendChild(t);
+    } else { // no name and no email to take a letter from: the old person icon, in the same circle
+      var g = svg("g", { transform: "translate(" + (c.cx - 11) + "," + (c.cy - 11) + ") scale(1.375)", fill: "#fff" });
+      g.appendChild(svg("path", { d: "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m-5 6s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1z" }));
+      s.appendChild(g);
+    }
     if (role === "moderator") { // gold shield with a check, bottom right
       var g = svg("g", { transform: "translate(39.6,36.4) scale(0.91)" });
       g.appendChild(svg("path", { d: "M0,-9 L8,-6 L8,1 C8,6 4,9 0,11 C-4,9 -8,6 -8,1 L-8,-6 Z", fill: "#f2b705", stroke: "#fff", "stroke-width": "1.5" }));
@@ -105,20 +119,15 @@
     }
     return s;
   }
-  function personIcon() { // Bootstrap Icons "person" (MIT), inline: no icon font is downloaded
-    var s = svg("svg", { viewBox: "0 0 16 16", width: 22, height: 22, fill: "currentColor", "aria-hidden": "true", focusable: "false" });
-    s.appendChild(svg("path", { d: "M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0m4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4m-1-.004c-.001-.246-.154-.986-.832-1.664C11.516 10.68 10.289 10 8 10s-3.516.68-4.168 1.332c-.678.678-.83 1.418-.832 1.664z" }));
-    return s;
-  }
 
   /* ---------- drawing one menu ---------- */
+  // 1.1.0: a "Sign In" button styled like the site's "Contact Us" button (rv-header-menu.css: .rv-signin-btn). It still opens the
+  // app's Sign In / Sign Up page, coming back to this page afterwards.
   function drawSignedOut(root) {
-    var a = el("a", "rv-hm-signin");
+    var a = el("a", "rv-signin-btn", "Sign In");
     var back = onApp ? "" : "?returnTo=" + encodeURIComponent(location.origin + location.pathname);
     a.href = appOrigin + "/login" + back;
     a.title = "Sign in / Join";
-    a.setAttribute("aria-label", "Sign in to RoboValley");
-    a.appendChild(personIcon());
     root.setAttribute("data-rv-role", "visitor");
     root.appendChild(a);
   }
@@ -126,6 +135,7 @@
   function drawSignedIn(root, d, bootstrapOk) {
     var role = LOOK[d.role] ? d.role : "member";
     var name = d.firstName || "your account";
+    var full = typeof d.name === "string" && d.name ? d.name : d.firstName || "";
     var id = "rv-hm-" + ++seq;
     root.setAttribute("data-rv-role", role);
     root.style.setProperty("--rv-hm-ring", LOOK[role].ring);
@@ -139,7 +149,8 @@
     btn.setAttribute("aria-haspopup", "menu");
     btn.setAttribute("aria-expanded", "false");
     btn.setAttribute("aria-controls", id + "-menu");
-    btn.setAttribute("aria-label", "Account menu for " + name);
+    btn.setAttribute("aria-label", "Account menu for " + (full || name));
+    if (full) btn.title = full;
     btn.appendChild(avatar(role, d.initial, 40));
 
     var menu = el("div", "dropdown-menu dropdown-menu-end rv-hm-menu");
@@ -307,6 +318,12 @@
     }
     return roots;
   }
+  function retireOldCorner() {
+    if (onApp) return;
+    Array.prototype.forEach.call(document.querySelectorAll(".rv-account-corner"), function (old) {
+      if (old.parentNode) old.parentNode.removeChild(old);
+    });
+  }
   function hideOldControls() {
     if (onApp || document.getElementById("rv-header-menu-hide")) return;
     var st = el("style");
@@ -331,7 +348,7 @@
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
     return fetch(appOrigin + "/api/auth/menu", { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : { authenticated: false }; })
-      .catch(function () { return { authenticated: false }; }) // the app could not be reached: show the Sign In icon, never a broken header
+      .catch(function () { return { authenticated: false }; }) // the app could not be reached: show the Sign In button, never a broken header
       .then(function (d) { if (timer) clearTimeout(timer); return d && typeof d === "object" ? d : { authenticated: false }; });
   }
   var signedIn = function (d) { return !!(d && d.authenticated === true && typeof d.role === "string"); };
@@ -369,6 +386,7 @@
     addStylesheet();
     hideOldControls();
     fill(findRoots());
+    retireOldCorner();
     // The app swaps page layouts without reloading: fill slots that appear later.
     if (typeof MutationObserver === "function" && document.body) {
       var queued = false;
@@ -376,7 +394,7 @@
         if (window.RVHeaderMenu !== api) { watcher.disconnect(); return; } // another copy of this script has taken over
         if (queued || !needsMenu(records)) return;
         queued = true;
-        setTimeout(function () { queued = false; fill(findRoots()); }, 50);
+        setTimeout(function () { queued = false; fill(findRoots()); retireOldCorner(); }, 50);
       });
       watcher.observe(document.body, { childList: true, subtree: true });
     }

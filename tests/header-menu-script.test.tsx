@@ -87,6 +87,9 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(document.getElementById("rv-header-menu-css")?.getAttribute("href")).toBe(`${APP}/rv-header-menu.css`);
     expect(document.getElementById("rv-header-menu-hide")?.textContent).toBe(".rv-account-corner,.site-header a.rv-signin,.site-header .rv-acct,.site-header .rv-acct-adminwrap{display:none!important}#rv-c2 #sign-out{display:none!important}");
     expect(document.querySelector("#rv-c2 .notice")?.textContent).toContain("Asha · Registered member"); // the text stays
+    // 1.1.0: the theme's old account widget (grey Sign In, grey user icon, its own Dashboard / My Profile / Logout menu) is taken out
+    expect(document.querySelector(".rv-account-corner")).toBeNull();
+    expect([...document.querySelectorAll("a")].filter((a) => /my profile/i.test(a.textContent ?? "") && !a.className)).toEqual([]);
   });
 
   it("puts the menu in the header row right after Astra's HTML 1 element (not inside it: the site hides it below 1140 px), and in the phone header before its menu button", async () => {
@@ -110,7 +113,7 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(btn.querySelector("text")?.textContent).toBe("P");
     expect(m.querySelector(".rv-hm-sub")?.textContent).toBe("Registered member · Student");
     expect(labels(m)).toEqual(["My profile", "My contributions", "Contribute", "Sign Out"]);
-    expect(items(m).map((i) => i.getAttribute("href"))).toEqual([`${APP}/dashboard/profile`, "https://techytree.in/contribute-now/#history-title", "https://techytree.in/contribute-now/", null]);
+    expect(items(m).map((i) => i.getAttribute("href"))).toEqual([`${APP}/dashboard/profile`, `${APP}/my-contributions`, `${APP}/contribute`, null]);
     expect(m.querySelector(".rv-hm-count")?.textContent).toBe("3");
     expect(items(m)[1].getAttribute("aria-label")).toBe("My contributions, 3 contributions");
     expect(items(m)[3].classList.contains("rv-hm-signout")).toBe(true);
@@ -141,13 +144,14 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(items(m).slice(6, 8).map((i) => i.getAttribute("href"))).toEqual(["https://techytree.in/", `${APP}/admin/settings#profile`]);
   });
 
-  it("signed out: the grey person icon links to Sign In and comes back to this page; tooltip and label as agreed", async () => {
+  it("signed out: the \"Sign In\" button links to Sign In and comes back to this page; tooltip and label as agreed", async () => {
     answerWith(ANSWERS.visitor);
     page(SITE_HTML); load(); await drawn();
-    const a = menus()[0].querySelector("a.rv-hm-signin")!;
+    const a = menus()[0].querySelector("a.rv-signin-btn")!;
     expect(a.getAttribute("href")).toBe(`${APP}/login?returnTo=${encodeURIComponent(SITE_PAGE)}`);
     expect(a.getAttribute("title")).toBe("Sign in / Join");
-    expect(a.getAttribute("aria-label")).toBe("Sign in to RoboValley");
+    expect(a.textContent).toBe("Sign In"); // its visible words are its name
+    expect(a.querySelector("svg")).toBeNull();
     expect(menus()[0].querySelector("button")).toBeNull();
   });
 
@@ -158,13 +162,13 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(document.querySelector(".rv-hm-count")).toBeNull();
   });
 
-  it("the app cannot be reached or answers with an error: the Sign In icon, never a broken header", async () => {
+  it("the app cannot be reached or answers with an error: the Sign In button, never a broken header", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("network"); }));
     page(SITE_HTML); load(); await drawn();
-    expect(menus()[0].querySelector("a.rv-hm-signin")).not.toBeNull();
+    expect(menus()[0].querySelector("a.rv-signin-btn")).not.toBeNull();
     answerWith({ authenticated: false, error: "SERVICE_UNAVAILABLE" }, 503);
     page(SITE_HTML); load(); await drawn();
-    expect(menus()[0].querySelector("a.rv-hm-signin")).not.toBeNull();
+    expect(menus()[0].querySelector("a.rv-signin-btn")).not.toBeNull();
   });
 
   it("Bootstrap's dropdown: a click opens it, Escape closes it and returns focus to the icon, a click outside closes it", async () => {
@@ -232,6 +236,62 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(menus()).toHaveLength(2); // one in the desktop header, one in the phone header
   });
 
+  it("1.1.0: the avatar button is named after the person's full name, which is also its tooltip", async () => {
+    answerWith({ ...ANSWERS.member, name: "Pilla Yasaswini" });
+    page(SITE_HTML); load(); await drawn();
+    const btn = menus()[0].querySelector("button.rv-hm-toggle")!;
+    expect(btn.getAttribute("aria-label")).toBe("Account menu for Pilla Yasaswini");
+    expect(btn.getAttribute("title")).toBe("Pilla Yasaswini");
+    expect(btn.querySelector("circle")?.getAttribute("fill")).toBe("#2f7d1f"); // the Student dashboard's avatar, the same code
+    expect(btn.querySelector("text")?.textContent).toBe("P");
+  });
+
+  it("1.1.0: no letter to show (no name, no email letter): the old person icon in the same circle", async () => {
+    answerWith({ ...ANSWERS.member, initial: null, name: "" });
+    page(SITE_HTML); load(); await drawn();
+    const btn = menus()[0].querySelector("button.rv-hm-toggle")!;
+    expect(btn.querySelector("text")).toBeNull();
+    expect(btn.querySelector("g path")).not.toBeNull();
+    expect(btn.getAttribute("aria-label")).toBe("Account menu for Pilla");
+  });
+
+  it("1.1.0: the paths the server sends for My contributions and Contribute are used; anything that is not a plain app path is ignored", async () => {
+    answerWith({ ...ANSWERS.member, links: { myContributions: "/my-contributions", contribute: "/contribute" } });
+    page(SITE_HTML); load(); await drawn();
+    expect(items(menus()[0]).slice(1, 3).map((i) => i.getAttribute("href"))).toEqual([`${APP}/my-contributions`, `${APP}/contribute`]);
+    for (const bad of ["//evil.example/x", "https://evil.example/", "javascript:alert(1)", "/a b", 42]) {
+      answerWith({ ...ANSWERS.member, links: { myContributions: bad, contribute: bad } });
+      page(SITE_HTML); load(); await drawn();
+      expect(items(menus()[0]).slice(1, 3).map((i) => i.getAttribute("href"))).toEqual([`${APP}/my-contributions`, `${APP}/contribute`]);
+    }
+  });
+
+  it("1.1.0: without its own address (an optimiser rewrote the tag) it uses the address the plugin set (window.RVHeaderMenuApp)", async () => {
+    page(SITE_HTML);
+    (window as unknown as { RVHeaderMenuApp?: string }).RVHeaderMenuApp = APP;
+    Object.defineProperty(document, "currentScript", { configurable: true, get: () => null });
+    window.eval(MENU_JS);
+    await drawn();
+    expect(fetchMock).toHaveBeenCalledWith(`${APP}/api/auth/menu`, expect.anything());
+    expect(document.getElementById("rv-header-menu-css")?.getAttribute("href")).toBe(`${APP}/rv-header-menu.css`);
+    delete (window as unknown as { RVHeaderMenuApp?: string }).RVHeaderMenuApp;
+  });
+
+  it("1.1.0: the Sign In button copies the site's Contact Us button (Astra button 1): border, corners, padding, font, hover, transition; a green focus ring", () => {
+    const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n");
+    const rule = (sel: string) => css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
+    const base = rule(".rv-header-menu a.rv-signin-btn");
+    for (const d of ["padding: 12px 24px;", "border: 2px solid var(--ast-global-color-0, #377a00);", "border-radius: 5px;", "background: #fff;",
+      "color: var(--ast-global-color-0, #377a00);", "font-size: 16px;", "font-weight: 500;", "line-height: 1.3;", "letter-spacing: 0;", "text-transform: capitalize;", "transition: all 0.2s linear;"]) expect(base, d).toContain(d);
+    // the theme's own declaration ('Rubik', sans-serif), fallback included: both buttons look the same even before Rubik has loaded
+    expect(base).toContain('font-family: "Rubik", sans-serif;');
+    const hover = rule(".rv-header-menu a.rv-signin-btn:hover");
+    for (const d of ["color: #fff;", "background: var(--ast-global-color-1, #2f6a00);", "border-color: var(--ast-global-color-1, #2f6a00);"]) expect(hover, d).toContain(d);
+    expect(rule(".rv-header-menu a.rv-signin-btn:focus-visible")).toMatch(/rgba\(55, 122, 0/);
+    expect(css).toContain("@media (max-width: 921px) { .rv-header-menu a.rv-signin-btn { padding: 10px 24px; font-size: 14px; } }");
+    expect(css).toContain("@media (max-width: 544px) { .rv-header-menu a.rv-signin-btn { padding: 10px 22px; font-size: 14px; } }");
+  });
+
   it("every rule in rv-header-menu.css is scoped under .rv-header-menu (it cannot restyle the theme or the app)", () => {
     const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(",")).map((s) => s.replace(/@media[^{]*$/, "").trim()).filter(Boolean);
@@ -256,7 +316,7 @@ describe("on the app's own pages", () => {
     expect(menus()).toHaveLength(1);
     expect(menus()[0].parentElement?.hasAttribute("data-rv-header-menu")).toBe(true);
     expect(document.getElementById("rv-header-menu-hide")).toBeNull();
-    expect(items(menus()[0])[1].getAttribute("href")).toBe("https://techytree.in/contribute-now/#history-title");
+    expect(items(menus()[0])[1].getAttribute("href")).toBe(`${APP}/my-contributions`); // the portal's own page, never the website's
     expect(fetchMock).toHaveBeenCalledWith(`${APP}/api/auth/menu`, expect.anything());
   });
 
