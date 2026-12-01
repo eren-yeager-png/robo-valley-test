@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution (v2)
  * Description: The new Contribute form for the Contribution and Contributor pages. It only renders the form and talks to the RoboValley app; it stores nothing in WordPress. Nothing changes until RV_CONTRIBUTION_V2 is set to true in wp-config.php.
- * Version: 0.1.19
+ * Version: 0.1.18
  * Requires PHP: 7.4
  * Author: RoboValley
  *
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_C2_VERSION = '0.1.19';
+const RV_C2_VERSION = '0.1.18';
 
 /** A WordPress administrator? They review contributions in the app, so the form and the buttons are hidden from them (display only). */
 function rv_c2_is_wp_admin() {
@@ -109,8 +109,12 @@ function rv_c2_markup( $sign_out = true ) {
 }
 
 function rv_c2_enqueue() {
-	wp_enqueue_style( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.css', __FILE__ ), array(), RV_C2_VERSION );
-	wp_enqueue_script( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.js', __FILE__ ), array(), RV_C2_VERSION, true );
+	// 0.1.18: every problem shown in red at its own field, with a list at the top: the ONE error display all Contribute forms share
+	// (rv-field-errors.js/.css, made from the app's public/cw/js/field-errors.js and public/cw/field-errors.css by the build script)
+	wp_enqueue_style( 'rv-field-errors', plugins_url( 'assets/rv-field-errors.css', __FILE__ ), array(), RV_C2_VERSION );
+	wp_enqueue_script( 'rv-field-errors', plugins_url( 'assets/rv-field-errors.js', __FILE__ ), array(), RV_C2_VERSION, true );
+	wp_enqueue_style( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.css', __FILE__ ), array( 'rv-field-errors' ), RV_C2_VERSION );
+	wp_enqueue_script( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.js', __FILE__ ), array( 'rv-field-errors' ), RV_C2_VERSION, true );
 	wp_add_inline_script(
 		'rv-contribution-v2',
 		'window.RoboValleyApi = window.RoboValleyApi || {}; if ( ! window.RoboValleyApi.base ) { window.RoboValleyApi.base = ' . wp_json_encode( rv_c2_app_url() ) . '; }',

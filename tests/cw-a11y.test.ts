@@ -49,9 +49,12 @@ describe("accessibility of every screen", () => {
     expect(trap.tabIndex).toBe(-1);
     (el.querySelector("form") as HTMLFormElement).dispatchEvent(new Event("submit", { cancelable: true }));
     await settle();
-    const err = el.querySelector(".rv-n-err") as HTMLElement;
+    const err = el.querySelector(".rv-err-summary") as HTMLElement; // the list of problems at the top (public/cw/js/field-errors.js)
     expect(err.getAttribute("role")).toBe("alert");
-    expect(document.activeElement).toBe(err); // focus moves to the errors
+    const first = el.querySelector("#rv-f-title") as HTMLElement;
+    expect(document.activeElement).toBe(first); // focus moves to the FIRST problem, which says what is wrong with it
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+    expect(el.querySelector("#" + first.getAttribute("aria-describedby")!.split(" ").pop())!.textContent).toBe("⚠ This field is not completed yet");
     expect(el.querySelector("[aria-live]")).not.toBeNull();
   });
   it("the Moderator Workspace: named list buttons and filters, labelled editing fields, a labelled modal reason dialog", async () => {
