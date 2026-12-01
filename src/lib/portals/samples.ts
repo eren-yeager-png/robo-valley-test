@@ -91,5 +91,41 @@ export const SAMPLES: Record<string, RoleSample> = {
       ratings: [kpis(["4.7★", "Average"], ["58", "Ratings"], ["96%", "Would recommend"])],
     },
   },
+  AR: {
+    home: { kpis: [["Kondapalli toys", "Your craft"], ["2", "Maker teams"], ["1", "Heritage-tech project"], ["37", "Profile views"]],
+      panels: [list("Heritage-tech project: Moving Kondapalli dancer", [["Motion: servo base", "~ok:Done"], ["Light: LED eyes", "~warn:In progress"], ["Sound: folk tune chip", "~info:Planned"]]),
+        list("Opportunities", [["Heritage-Tech Challenge 2027", "~ok:Open"], ["Craft fair buyers · Vijayawada", "~info:12 Jan"], ["Team Agri-Bots wants to partner", "~warn:Reply"]])] },
+    modules: {
+      portfolio: [panels(list("Kondapalli wooden toys", [["Craft", "Kondapalli toys (GI tag)"], ["Years of practice", "22"], ["Photos", "8 uploaded"]])), actions("Edit profile", "Add photos")],
+      collaborations: [table("Maker teams", ["Team", "Skills", "School", ""], [["Team Agri-Bots", "Servos, LEDs", "ZPHS Guntur", "!b:Meet"], ["Spark Girls", "Sound, Arduino", "KV Vijayawada", "!b:Meet"]])],
+      projects: [table("Heritage-tech projects", ["Project", "Team", "Stage"], [["Moving Kondapalli dancer", "Team Agri-Bots", "~warn:Light in progress"], ["Singing elephant toy", "Spark Girls", "~info:Planned"]]), actions("+ Start a project")],
+      opportunities: [table("Products", ["Product", "Price", "Enquiries"], [["Moving dancer (prototype)", "₹3,200", "6"], ["LED-eye horse", "₹1,800", "3"]])],
+      challenges: [table("Challenges", ["Challenge", "Deadline", "Status", ""], [["Heritage-Tech Challenge 2027", "15 Feb 2027", "~ok:Open", "!b:Apply"]])],
+    },
+  },
+  KS: {
+    home: { kpis: [["14", "Kits in catalogue"], ["9", "Linked to projects"], ["22", "Orders this month"], ["4.6★", "Rating"]],
+      panels: [bars("What schools are asking for", [["Line-follower kits", 38, "38 schools"], ["Soil-moisture sensors", 21, "21 schools"], ["Spare servos", 17, "17 schools"], ["Drone frames", 9, "9 schools"]]),
+        list("Latest enquiries", [["KV Guntur · 30 starter kits", "~warn:Quote"], ["Agri club · drip robot parts", "~warn:Quote"], ["Fault report · motor driver #KD-12", "~bad:Open"], ["Order #212 shipped", "~ok:Done"]])] },
+    modules: {
+      catalogue: [actions("+ Add kit"), table("Catalogue", ["Kit", "Price", "Stock", "Rating"], [["Line-follower starter", "₹1,450", "120", "4.6★"], ["Soil sensor pack", "₹680", "300", "4.7★"], ["Servo pack (10)", "₹950", "80", "4.4★"]])],
+      matches: [table("Kits and projects", ["Kit", "Linked projects", "Schools using"], [["Line-follower starter", "Line follower, Maze solver", "38"], ["Soil sensor pack", "Soil moisture alarm, Drip bot", "21"]]), actions("Link kit to project")],
+      demand: [panels(bars("Schools asking (last 30 days)", [["Line follower · Guntur", 22], ["Line follower · Krishna", 16], ["Soil sensors · Prakasam", 14], ["Servos · Guntur", 10]]))],
+      enquiries: [table("Enquiries and orders", ["From", "Need", "Qty", "Status", ""], [["KV Guntur", "Starter kits", "30", "~warn:Quote", "!b:Send quote"], ["Agri club", "Drip robot parts", "12", "~warn:Quote", "!b:Send quote"], ["ZPHS Guntur", "Servo packs", "5", "~ok:Shipped", "—"]])],
+      faults: [table("Fault reports", ["Report", "Kit", "School", "Status", ""], [["Motor driver overheats", "Line-follower starter", "MPUPS Tenali", "~bad:Open", "!b:Replace"], ["Loose jumper wires", "Sensor pack", "ZPHS Guntur", "~ok:Resolved", "—"]])],
+      lending: [table("Kit-sharing programmes", ["Programme", "Schools", "Kits", "Status"], [["Guntur cluster sharing", "5", "40", "~ok:Active"], ["Prakasam pilot", "3", "18", "~info:Starting"]])],
+    },
+  },
+  FS: {
+    home: { kpis: [["3", "Machines listed"], ["7", "Open requests"], ["31", "Orders this month"], ["4.8★", "Rating"]],
+      panels: [list("Requests", [["Student · robot chassis (PLA)", "~warn:Quote"], ["Agri-Bots club · 20 gear sets", "~warn:Quote"], ["Startup Krishi AI · sensor case", "~ok:Printing"]]),
+        bars("Machine usage this week", [["Prusa MK4", 82, "82%"], ["Bambu X1", 64, "64%"], ["Laser cutter", 35, "35%"]])] },
+    modules: {
+      services: [table("Services and machines", ["Machine", "Material", "Rate", "Status"], [["Prusa MK4", "PLA, PETG", "₹8 / g", "~ok:Available"], ["Bambu X1", "PLA, ABS", "₹10 / g", "~warn:Busy"], ["Laser cutter", "Acrylic, ply", "₹30 / min", "~ok:Available"]]), actions("+ Add machine")],
+      bookings: [table("Requests and orders", ["From", "Job", "Type", "Status", ""], [["Ananya (student)", "Robot chassis", "Student", "~warn:Quote", "!b:Quote"], ["Agri-Bots club", "20 gear sets", "Club", "~warn:Quote", "!b:Quote"], ["Krishi AI", "Sensor case", "Startup", "~ok:Printing", "—"]])],
+      machines: [table("Booking calendar", ["Day", "Machine", "Booked by", "Hours"], [["Mon", "Prusa MK4", "ZPHS Guntur", "3"], ["Tue", "Laser cutter", "Spark Girls", "1"], ["Thu", "Bambu X1", "Krishi AI", "5"]])],
+      ratings: [kpis(["4.8★", "Average"], ["44", "Ratings"], ["Shortlisted", "Best 3D Printing Service 2026"])],
+    },
+  },
   // Phase 5: only the Parent's added modules (the Family portal's home and earlier sections are unchanged)
 };

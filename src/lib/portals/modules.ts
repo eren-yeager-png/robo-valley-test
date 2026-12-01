@@ -82,6 +82,40 @@ export const ROLE_PORTALS: Record<string, RolePortal> = {
     getsTarget: ["courses", "demand", "ratings"],
     tiles: ["Courses listed", "Open enquiries", "Learners trained", "Rating"],
   },
+  // ---- Phase 3: Provider portal -------------------------------------------------------------------------------------------------
+  AR: {
+    modules: [
+      m("portfolio", "My craft profile", "Show your craft on your profile.", "Describe your craft in Profile & settings; it will appear here.", "portfolio_items with images (proposed)"),
+      m("collaborations", "Maker teams", "Partner with young makers to add motion, light and sound.", "Maker teams who want to work with you will appear here.", "collaboration requests (proposed)"),
+      m("projects", "Heritage-tech projects", "Projects that add technology to your craft.", "Your heritage-tech projects will appear here.", "projects and project_members (proposed)"),
+      m("opportunities", "Products & buyers", "New products, buyers and audiences for your art.", "Products and buyer enquiries will appear here.", "listings and enquiries (proposed)"),
+      m("challenges", "Challenges & awards", "Recognition through Heritage-Tech challenges.", "Heritage-Tech challenges will appear here when they open.", "challenges and applications (proposed)"),
+    ],
+    getsTarget: ["collaborations", "opportunities", "challenges"],
+    tiles: ["Your craft", "Maker teams", "Heritage-tech projects", "Profile views"],
+  },
+  KS: {
+    modules: [
+      m("catalogue", "Catalogue", "Your kits and components.", "Kits you add to your catalogue will appear here.", "products and product_specs (proposed)"),
+      m("matches", "Kits ↔ projects", "Your kits linked to ready projects.", "Links between your kits and ready projects will appear here.", "project_kit_links (proposed)"),
+      m("demand", "Demand from schools", "Demand by kit type and district.", "Demand from schools will appear here once schools start asking.", "privacy-safe demand aggregates (proposed)"),
+      m("enquiries", "Enquiries & orders", "Quotes and orders.", "Enquiries and orders will appear here.", "enquiries and orders limited to the supplier (proposed)"),
+      m("faults", "Ratings & fault reports", "Ratings and fault reports from schools.", "Ratings and fault reports about your kits will appear here.", "fault_reports visible only to the kit's supplier (proposed)"),
+      m("lending", "Kit-sharing programmes", "Share kits between nearby schools.", "Kit-sharing programmes will appear here.", "lending_programmes (proposed)"),
+    ],
+    getsTarget: ["demand", "matches", "faults"],
+    tiles: ["Kits in catalogue", "Linked to projects", "Orders this month", "Rating"],
+  },
+  FS: {
+    modules: [
+      m("services", "Services & machines", "Your machines listed for booking.", "Services and machines you list will appear here.", "services and machines (proposed)"),
+      m("bookings", "Requests & orders", "Requests from students, clubs and startups.", "Requests and orders will appear here.", "bookings limited to the provider (proposed)"),
+      m("machines", "Booking calendar", "Who booked which machine.", "Bookings of your machines will appear here.", "machine availability and bookings (proposed)"),
+      m("ratings", "Ratings & award", "Ratings and the Best 3D Printing Service award.", "Ratings from your customers will appear here.", "service_ratings (proposed)"),
+    ],
+    getsTarget: ["bookings", "services", "ratings"],
+    tiles: ["Machines listed", "Open requests", "Orders this month", "Rating"],
+  },
 };
 
 /** The module of a role for a slug, or null. */

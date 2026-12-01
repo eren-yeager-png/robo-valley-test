@@ -192,7 +192,7 @@ describe("the role comes from the database, never from the client", () => {
     expect(await page("ST")).toContain(">Projects</a>");
     st.user = dbUser("KS");
     const out = await page("KS");
-    expect(out).toContain(">Kit catalogue</a>");
+    expect(out).toContain(">Catalogue</a>"); // the Kit maker's role portal (src/lib/portals/modules.ts)
     expect(out).not.toContain(">Projects</a>");
   });
 });

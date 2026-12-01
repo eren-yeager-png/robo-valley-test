@@ -75,6 +75,9 @@ describe("the ONE role -> portal map and the module config", () => {
     expect(labels("MG")).toEqual(["Schools & districts", "Idle labs", "Programme partners & CSR", "Reports"]);
     expect(labels("ME")).toEqual(["Requests", "My slots & limits", "Sessions", "My learners", "Recognition & ratings"]);
     expect(labels("TR")).toEqual(["My courses", "School enquiries", "Demand by district & subject", "Ratings"]);
+    expect(labels("AR")).toEqual(["My craft profile", "Maker teams", "Heritage-tech projects", "Products & buyers", "Challenges & awards"]);
+    expect(labels("KS")).toEqual(["Catalogue", "Kits ↔ projects", "Demand from schools", "Enquiries & orders", "Ratings & fault reports", "Kit-sharing programmes"]);
+    expect(labels("FS")).toEqual(["Services & machines", "Requests & orders", "Booking calendar", "Ratings & award"]);
     for (const code of NEW_PORTAL_ROLES) {
       const p = ROLE_PORTALS[code];
       expect(p.getsTarget.length, code).toBe(VALUE[code][1].length);
@@ -95,8 +98,8 @@ describe("the ONE role -> portal map and the module config", () => {
   });
 
   it("after sign-in: the role portals go to /dashboard; Student and Admin keep the website", () => {
-    for (const code of ["TC", "SA", "MG", "ME", "TR"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "PA", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["ST", "PA", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 });
 
@@ -156,6 +159,13 @@ describe("pending verification (sensitive roles)", () => {
   });
 
 
+  it("non-sensitive roles never wait: Artisan, Kit maker and 3D printing open in full", async () => {
+    for (const code of ["AR", "KS", "FS"]) {
+      await testDb().raw.query("delete from users");
+      await member(code, {}, false);
+      expect(await page(), code).toContain("Welcome, Asha");
+    }
+  });
 });
 
 describe("more than one role: the switcher", () => {

@@ -76,8 +76,8 @@ describe("email verification policy", () => {
 
 describe("destination", () => {
   it("the role portals land on their dashboard; the Student (until phase 6) and the admin keep the normal website", () => {
-    for (const r of ["ST", "PA", "AR", "KS", "FS", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(r)).toBe("https://techytree.in/");
-    for (const r of ["TC", "SA", "MG", "ME", "TR"]) expect(destinationFor(r)).toBe("/dashboard");
+    for (const r of ["ST", "PA", "SP", "IP", "admin", "moderator", "XX"]) expect(destinationFor(r)).toBe("https://techytree.in/");
+    for (const r of ["TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS"]) expect(destinationFor(r)).toBe("/dashboard");
   });
 
   it("SITE_URL overrides the destination, and a bad value falls back to the default", () => {

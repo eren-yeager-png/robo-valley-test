@@ -213,7 +213,7 @@ describe("AC6 role-based access", () => {
     await signUpAdult({ role: "KS", fullName: "Kit Maker", email: "kits@example.com", profile: { company: "Kits Ltd", supplies: ["Robotics kits"] } });
     await signIn("kits@example.com", "correct horse");
     const out = await html(SectionPage({ params: Promise.resolve({ section: "faults" }) }));
-    expect(out).toContain("Fault reports");
+    expect(out).toContain("Ratings &amp; fault reports"); // the Kit maker's role portal module on the same address
     expect(out).not.toContain("Access denied");
   });
 

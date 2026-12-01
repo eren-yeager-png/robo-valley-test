@@ -55,37 +55,7 @@ const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: 
   },
   // Phases 1-4: the role portals. Their sections are the modules in src/lib/portals/modules.ts (one list per role).
   TC: portal("TC"), SA: portal("SA"), MG: portal("MG"), ME: portal("ME"), TR: portal("TR"),
-  AR: {
-    tiles: ["Craft portfolio items", "Heritage-tech projects", "Maker collaborations", "Opportunities"],
-    sections: [
-      s("portfolio", "Craft portfolio", "Show your craft or art form.", "portfolio_items table with image storage"),
-      s("projects", "Heritage-tech projects", "Projects that add motion, light or sound to a craft.", "projects and project_members tables"),
-      s("collaborations", "Maker collaborations", "Meet and work with maker teams.", "collaboration requests and team tables"),
-      s("opportunities", "Product opportunities", "New products, buyers and audiences.", "opportunities / listings tables"),
-    ],
-    actions: [["Describe your craft", "/dashboard/profile"], ["Show your portfolio", "/dashboard/portfolio"]],
-  },
-  KS: {
-    tiles: ["Schools using your kits", "Open fault reports", "Product rating", "Kits listed"],
-    sections: [
-      s("catalogue", "Kit catalogue", "Your kits and components.", "products and product_specs tables"),
-      s("demand", "School demand", "Demand by kit type and district.", "privacy-safe demand aggregates"),
-      s("matches", "Project matching", "Link your kits to ready projects.", "project_kit_links table"),
-      s("lending", "Lending & donations", "Kit lending, refurbishing and donation programmes.", "lending_programmes and donations tables"),
-      s("faults", "Fault reports", "Reports from schools about your kits.", "fault_reports table visible only to the supplier of the kit"),
-    ],
-    actions: [["Add your catalogue", "/dashboard/catalogue"], ["Check fault reports", "/dashboard/faults"]],
-  },
-  FS: {
-    tiles: ["Orders", "Machines listed", "Service rating", "Open requests"],
-    sections: [
-      s("services", "Services", "Printing, cutting and making services you offer.", "services table"),
-      s("machines", "Machines & availability", "Your machines and when they can be booked.", "machines and availability tables"),
-      s("bookings", "Bookings & orders", "Requests and orders from makers.", "bookings table with an access rule limiting each provider to their own"),
-      s("ratings", "Customer ratings", "Ratings from customers.", "service_ratings table"),
-    ],
-    actions: [["List your services", "/dashboard/profile"], ["Check bookings", "/dashboard/bookings"]],
-  },
+  AR: portal("AR"), KS: portal("KS"), FS: portal("FS"),
   SP: {
     tiles: ["Schools funded", "Learners reached", "Teams supported", "Open funding needs"],
     sections: [
