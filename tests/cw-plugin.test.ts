@@ -81,19 +81,21 @@ describe("uninstall keeps everything by default", () => {
 });
 
 describe("the current Contribute form (rv-contribution-v2) changes only as pinned", () => {
-  // the files exactly as they are (plugin 0.1.17, built into robovalley-contribution 1.9.0): any other change to them fails here. 0.1.17
-  // keeps the page heading and the form hidden until the form knows who is signed in and sends an administrator or a moderator on to
-  // Moderation (the whole page; a "Go to Moderation" note as the fallback): its script, markup, stylesheet, PHP (a body class) and
-  // README changed. 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css is 0.1.14's.
+  // the files exactly as they are (plugin 0.1.19, built into robovalley-contribution 1.9.1): any other change to them fails here. 0.1.19
+  // opens the form from a sector page's link with that sector as a chip in the normal list (more can be added; it was one fixed line),
+  // and Edit shows the same list for every contribution (it was fixed text for one started on a sector page): its script, the version
+  // and the README changed. 0.1.17 kept the page heading and the form hidden until the form knew who was signed
+  // in (its markup, stylesheet and PHP changed then). 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css
+  // is 0.1.14's. (0.1.18 is not used here: that number belongs to the header PR's form.)
   const PINNED: Record<string, string> = {
-    "README.txt": "a4299380923122925a8c870cdb18f471f09dccc92e6f79fd5c445c16143c9d9b",
+    "README.txt": "e6db1f654d4640cef12419700bdf261f2a4a4c56e01c31e2d7b8af8f4a0ac350",
     "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
     "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
-    "assets/rv-contribution-v2.js": "0e7f1aef79c76eb18a64ec81da3853f98b997d0c7f985d80ab71b9cb752532b1",
+    "assets/rv-contribution-v2.js": "63493f360bf65b280bd634e3fee9384d9662fefe85516c9ecba945ce488afa52",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "rv-contribution-v2.php": "d958e99ff233b1e6f70e64db40cbcf832d904189cf938edf464d081516257dae",
+    "rv-contribution-v2.php": "d0e539596e5bccea80df0352dc28e3f675a25f372b7b5a4ac048bea168aa4d3d",
   };
-  it("every file is byte-identical to its pinned 0.1.17 state", () => {
+  it("every file is byte-identical to its pinned 0.1.19 state", () => {
     for (const [f, sha] of Object.entries(PINNED)) {
       const raw = readFileSync("frontend/wordpress/plugins/rv-contribution-v2/" + f);
       expect(createHash("sha256").update(raw).digest("hex"), f).toBe(sha);
@@ -276,9 +278,9 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
     expect(fn).toContain("add_query_arg( array_merge( array( 'form' => rawurlencode( (string) $form ) ), $args ), $app . '/contribute' )");
     expect(fn).toContain("array_map( 'rawurlencode', array_filter( array_map( 'strval', (array) $args ), 'strlen' ) )");
   });
-  it("the sector bar's \"+ Contribution\" button (rv-contribute-button must-use plugin, unchanged) goes through it with its filter, with the page's sector (and source=directory on a Directory page)", () => {
+  it("the sector bar's \"+ Contribution\" button (rv-contribute-button must-use plugin, unchanged) goes through it with its filter: 1.9.1 WITHOUT the page's sector (the form opens with nothing chosen), still source=directory on a Directory page", () => {
     const f = code.slice(code.indexOf("'rv_contribute_button_url'"), code.indexOf("'do_shortcode_tag'"));
-    expect(f).toContain("$args['sector'] = $c['slug'];");
+    expect(f).not.toContain("$args['sector']");
     expect(f).toMatch(/if \( \$c && 'directory' === \$c\['group'\] \) \{\s*\$args\['source'\] = 'directory';/);
     expect(f).toContain("return rv_contrib_route_url( (string) $url, $args );");
     expect(read("wp-content-mu-plugins/rv-contribute-button.php")).toContain("apply_filters( 'rv_contribute_button_url', $url )"); // the hook it relies on

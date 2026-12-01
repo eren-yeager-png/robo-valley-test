@@ -29,7 +29,7 @@ describe("migration 034: the Student Dashboard's records", () => {
     expect((await statusOf(pg))["034"]).toBe("applied");
     const columnsAfter = await rows(pg, "select table_name, column_name, data_type from information_schema.columns where table_schema = current_schema() order by 1, 2");
     expect(columnsAfter.filter((c) => !TABLES.includes(c.table_name))).toEqual(columnsBefore); // every earlier table exactly as it was
-    expect(Object.values(await statusOf(pg)).every((s) => s === "applied")).toBe(true);
+    expect(Object.entries(await statusOf(pg)).filter(([id]) => id <= "034").every(([, s]) => s === "applied")).toBe(true); // 036 is later
     await pg.close();
   });
 

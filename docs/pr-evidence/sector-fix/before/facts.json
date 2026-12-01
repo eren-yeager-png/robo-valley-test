@@ -1,0 +1,59 @@
+{
+  "healthcarePage": {
+    "contributeLinks": 5,
+    "fieldButtons": 3,
+    "headingButton": true,
+    "plusContribution": null
+  },
+  "headingHref": "http://127.0.0.1:3041/contribute?form=http%3A%2F%2F127.0.0.1%3A8099%2Fcontribute-now%2F&sector=healthcare&return_to=http%3A%2F%2F127.0.0.1%3A8099%2Frobots-by-sector%2Fhealthcare%2F",
+  "fromHeading": {
+    "url": "/contribute-now/?sector=healthcare&return_to=…",
+    "pickerShown": false,
+    "fixedShown": true,
+    "fixedText": "Sector · Healthcare",
+    "chips": [
+      "Healthcare"
+    ],
+    "ticked": [
+      "healthcare"
+    ],
+    "listed": [
+      "agriculture-dairy",
+      "education",
+      "healthcare",
+      "manufacturing"
+    ],
+    "notOpen": null
+  },
+  "plusContributionHref": null,
+  "generalForm": {
+    "url": "/contribute-now/",
+    "pickerShown": true,
+    "fixedShown": false,
+    "fixedText": "Sector · ",
+    "chips": [],
+    "ticked": [],
+    "listed": [
+      "agriculture-dairy",
+      "education",
+      "healthcare",
+      "manufacturing"
+    ],
+    "notOpen": null
+  },
+  "closedSector": {
+    "url": "/contribute-now/?sector=construction-and-infrastructure&return_to=…",
+    "pickerShown": true,
+    "fixedShown": false,
+    "fixedText": "Sector · ",
+    "chips": [],
+    "ticked": [],
+    "listed": [
+      "agriculture-dairy",
+      "education",
+      "healthcare",
+      "manufacturing"
+    ],
+    "notOpen": "The sector in the link you followed is not open for contributions right now, so none is chosen. Please choose a sector below."
+  }
+}

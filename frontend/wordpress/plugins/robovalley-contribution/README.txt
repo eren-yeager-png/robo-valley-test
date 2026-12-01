@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.9.0
+RoboValley Contribution - WordPress plugin, version 1.9.1
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -26,7 +26,7 @@ WHAT IT DOES ON ACTIVATION (and whenever its version changes)
   * Its stylesheet and script load only on pages that hold its shortcodes, with ?ver=<plugin version>.
   * Its pages are never cached (DONOTCACHEPAGE and no-cache headers), so LiteSpeed and other caches always serve them fresh.
 
-"CONTRIBUTE TO THIS SECTOR" ON EVERY SECTOR HEADING AND EVERY FIELD (on as soon as the plugin is active)
+"CONTRIBUTE TO THIS SECTOR" ON EVERY SECTOR HEADING (on as soon as the plugin is active)
   Every sector heading shows "+ Contribute to this sector" (1.9.0), in BOTH sections: Robots by Sector and the RoboValley Directory.
     * Sector pages: a page the RV Sector Bar links a sector to (its tab decides the section), or any child page of a section's page
       (RV_CONTRIBUTION_SECTOR_PARENT, default robots-by-sector; RV_CONTRIBUTION_DIRECTORY_PARENT, default robovalley-directory). The
@@ -37,25 +37,23 @@ WHAT IT DOES ON ACTIVATION (and whenever its version changes)
     * Sectors published later are covered at once (decided on the server for each page; nothing to configure).
   THE heading row (one component, .rv-contribute-btn): the heading and its grey description on the left, the outlined button (white,
   green border, green bold text, a "+" icon, 8px corners, light green on hover) on the right, vertically centred; long names wrap;
-  on phones the button goes below the description at full width. Every field (section) of a sector page also shows a sticky
-  "Contribute to this sector" button (full width at the bottom of the field on phones). For every visitor and every role. The
-  buttons go through the app's /contribute address, which routes by role: administrators to Admin > Moderation (that sector and
-  field), moderators to Moderation (their sectors), members to the contribute flow that is live (the current form; "Share Your
-  Idea" once switched over) with the sector (and the field, and source=directory from the Directory) filled in, signed-out visitors
-  to sign in first; the visitor can come back to the page afterwards.
+  on phones the button goes below the description at full width. 1.9.1: it is the ONLY one on a sector page (the fields no longer
+  get a button of their own). For every visitor and every role. The button goes through the app's /contribute address, which
+  routes by role: administrators to Admin > Moderation (that sector), moderators to Moderation (their sectors), members to the
+  contribute flow that is live (the current form; "Share Your Idea" once switched over) with the sector chosen (source=directory
+  from the Directory), signed-out visitors to sign in first; the visitor can come back to the page afterwards. In the form the
+  sector is a chip in the normal list, so more sectors can be added (1.9.1, built-in form 0.1.19).
   WHERE IT LIVES (do not remove): sector-buttons.php (the_content at PHP_INT_MAX - 10, the script and stylesheet, a fallback that
   prints them if another plugin dequeued them) and assets/js/rv-sector.js + assets/css/rv-sector.css (generated from public/cw in the
-  app's repository). The script puts the buttons back after any change to the page (a MutationObserver), so new sectors and fields
+  app's repository). The script puts the heading's button back after any change to the page (a MutationObserver), so new sectors
   get theirs automatically.
-  A FIELD is: an element with data-rv-field="<id>" (the way for other plugins), a top-level section of the page content (Elementor
-  sections and containers, Gutenberg groups, <section>, .rv-rt blocks), or a selector added with the rv_contrib_field_selectors filter.
   Other pages can be made sector pages with the rv_contrib_sector_slug filter (rv_contrib_sector_group: their section), and the
   sectors a list page shows can be changed with rv_contrib_sector_list.
   THE SECTOR BAR (RV Sector Bar plugin): its "+ Contribution" button (the rv-contribute-button must-use plugin) and, since 1.9.0, its
   "+ Suggest a field" in each tab go through the app's /contribute too (a Suggestion, with the page's sector, and source=directory in
-  the RoboValley Directory tab). "+ Add new field" (the bar's own editor, for WordPress administrators) is not changed.
-  The ONLY way to hide a field's button: Settings > Contribution workflow > "Fields without the button" (one field id per line,
-  optionally <sector>/<field id>). The header button cannot be turned off. The current form's own header button (when it is on) is
+  the RoboValley Directory tab). 1.9.1: "+ Contribution" opens the form with no sector chosen. "+ Add new field" (the bar's own editor, for WordPress administrators) is not changed.
+  The header button cannot be turned off. (The "Fields without the button" setting no longer changes the website's pages: since
+  1.9.1 no field there has a button.) The current form's own header button (when it is on) is
   replaced by this one on these pages.
   Long words and addresses wrap inside the cards, and wide tables scroll sideways inside their card.
 
@@ -94,6 +92,14 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.9.1  A sector page has ONE "Contribute to this sector": the one next to its heading. The button the script added at the bottom
+         of every field (the one inside "If you work in this field") is gone, and the script that keeps the heading's button in place
+         no longer puts it back. That button opens the Contribute form with its sector chosen as a chip in the normal list, where
+         more sectors can be added (the built-in form 0.1.19; it used to be one fixed line). "+ Contribution" in the sector bar opens
+         the form with no sector chosen. Edit (Changes requested) shows the same list for every contribution, so a member can change
+         the sectors a moderator asked about (it used to be fixed text for one started on a sector page). Where a contribution was
+         started is still recorded. Needs the app with migration 036, which
+         adds the website's other sectors (Healthcare, Automotive & Mobility, Manufacturing & Industrial) to the form's list.
   1.9.0  "+ Contribute to this sector" on EVERY sector heading, in Robots by Sector AND the RoboValley Directory: each sector page's
          title and each sector's heading on the pages that list sectors (current and future sectors), as one heading row (heading
          and grey description left, the outlined button right, vertically centred; full width below on phones). Directory pages

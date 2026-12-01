@@ -1,6 +1,8 @@
 // Edit keeps the way a contribution was started (decision 2 of 16-11-2026, migration 022: contributions.from_sector_page).
 // The Contribute form says fromSectorPage: true when it was opened from a sector page; the app saves that once, when the contribution
-// is created, never changes it, and returns it to the owner for Edit. In-process database with the real migrations and routes.
+// is created, never changes it, and returns it to the owner for Edit. Since form 0.1.19 (01-12-2026) Edit shows the normal sector list
+// for every contribution, so the member can change the sectors; the origin stays recorded. In-process database with the real
+// migrations and routes.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedUser, testDb } from "./helpers";
 
@@ -13,6 +15,7 @@ vi.mock("../src/lib/currentUser", () => ({
 
 import * as create from "../src/app/api/contributions/route";
 import * as one from "../src/app/api/contributions/[id]/route";
+import * as submit from "../src/app/api/contributions/[id]/submit/route";
 import { readFromSectorPage } from "../src/lib/contributionApi";
 
 const q = (sql: string, p: unknown[] = []) => testDb().raw.query(sql, p as never);
@@ -65,6 +68,19 @@ describe("where a contribution was started", () => {
     await q("UPDATE contributions SET status = 'changes_requested', submitted_at = now() WHERE id = ANY($1::int[])", [[fromPage, general]]);
     expect((await one.PATCH(req("PATCH", draft({ fromSectorPage: false })), ctx(fromPage))).status).toBe(200);
     expect((await forEdit(fromPage)).fromSectorPage).toBe(true);
+  });
+  it("a member asked by a moderator to fix the sector can change it in Edit (01-12-2026): the new sectors are saved and sent for review, and where it was started stays recorded", async () => {
+    as(await user());
+    const id = await make({ fromSectorPage: true }); // started from Agriculture & Dairy's page
+    await q("UPDATE contributions SET status = 'changes_requested', submitted_at = now() WHERE id = $1", [id]); // a moderator sent it back
+    // the form never sends the origin on Edit; healthcare and manufacturing-industrial are two of the sectors migration 036 adds
+    const r = await one.PATCH(req("PATCH", draft({ sectors: ["healthcare", "manufacturing-industrial"], fromSectorPage: false })), ctx(id));
+    expect(r.status).toBe(200);
+    const back = await forEdit(id);
+    expect(back.sectors).toEqual(["healthcare", "manufacturing-industrial"]);
+    expect(back.fromSectorPage).toBe(true);
+    expect((await submit.POST(req("POST", {}), ctx(id))).status).toBe(200);
+    expect((await q("SELECT status, from_sector_page AS f FROM contributions WHERE id = $1", [id])).rows[0]).toEqual({ status: "pending_review", f: true });
   });
   it("nobody else can read it through Edit: another member gets 404, a visitor 401", async () => {
     const owner = await user();

@@ -197,3 +197,22 @@ Every catalogue-like row has `is_demo`. `npm run seed:student-demo` (sample acco
 clubs, competitions, sample certificates without files) and `npm run demo:student:remove` follow the rules of section 7, and sample
 rows never show while `VERCEL_ENV` is `production` unless `DEMO_MODE=1`. Undo: `db/rollback/034_down.sql` (refuses while any of the
 tables holds a real, non-sample row).
+
+## 10. Migration 036: the website's other sectors in the Contribute form (apply it right after the deploy)
+
+036 adds **data only**: three rows of `sectors`, each inserted only when its slug is missing (`healthcare`, `automotive-mobility`,
+`manufacturing-industrial`, open, not sample rows). Nothing else is changed, and an existing row is never touched (a sector an
+administrator switched off stays off). Running it twice changes nothing. 035 is reserved for the role portals work; 036 neither
+needs it nor touches what it adds, so either can be applied first.
+
+Why: every sector page's "Contribute to this sector" sends the page's own slug, and the Contribute form lists only the open sectors
+of this table. Before 036 only Agriculture & Dairy (016) was there, so the other sector pages' buttons said "The sector in the link
+you followed is not open for contributions right now".
+
+Take a fresh backup (section 5), `--status`, dry run, apply **036** (section 4), `--status` again. Because 036 adds rows, not
+objects, `scripts/migration-status.mjs` counts it as applied when the three sectors exist (its `sector` checks). Until it is
+applied, the start-up log line lists 036 as missing like any other migration, and those three pages' buttons keep the message
+above. No robot types and no sector questions are added: the form does not need them, and administrators add them in Sector forms.
+
+Undo: `db/rollback/036_down.sql`. It refuses (and changes nothing) while any of the three sectors is used anywhere, and it keeps a
+row an administrator has changed since.
