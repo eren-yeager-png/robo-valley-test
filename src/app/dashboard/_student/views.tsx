@@ -50,8 +50,11 @@ function CertificateRow({ c }: { c: CertificateView }) {
 // ---- Home ------------------------------------------------------------------------------------------------------------------------
 export type HomeProps = {
   role: string; firstName: string; tagline: string; tasks: Task[]; summary: HomeSummary;
-  /** A minor's parent or guardian consent (null for adults): granted or not, and who ("Mother: Lakshmi"; never a contact detail). */
-  consent: { granted: boolean; guardian: string } | null;
+  /**
+   * A minor's parent or guardian consent (null for adults): granted or not, and who ("Mother: Lakshmi"; never a contact detail; null
+   * when the minor has no guardian record, which shows as Pending without a name).
+   */
+  consent: { granted: boolean; guardian: string | null } | null;
   projects: ProjectView[]; timeline: ActivityEvent[]; heat: DayCell[]; steps: WeekPoint[]; activeDays: WeekPoint[]; today: string;
 };
 
@@ -68,7 +71,7 @@ export function StudentHomeView(p: HomeProps) {
         {s.includesSamples && <p className="st-note"><span className="st-sample">Sample</span> Some records here are made-up examples for this demo. Your real records replace them as soon as they exist.</p>}
       </header>
 
-      {p.consent && !p.consent.granted && (
+      {p.consent && !p.consent.granted && p.consent.guardian && ( // the same rule as before: the box needs a guardian record
         <div className="box warn" role="status"><b>{CONSENT}</b> ({p.consent.guardian}) Until it is confirmed you can browse projects but cannot chat, book mentors or join teams.</div>
       )}
 
@@ -104,7 +107,7 @@ export function StudentHomeView(p: HomeProps) {
           {p.consent && (
             <Link className="st-tile" href="/dashboard/profile">
               <span className="lab">Parent or guardian consent</span><span className="val">{p.consent.granted ? "Granted" : "Pending"}</span>
-              <span className="sub">{p.consent.guardian}</span>
+              {p.consent.guardian && <span className="sub">{p.consent.guardian}</span>}
             </Link>
           )}
         </div>

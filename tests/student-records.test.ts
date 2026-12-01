@@ -174,6 +174,44 @@ describe("mentors, clubs, competitions, certificates and the portfolio: only the
     expect((await R.loadCompetitions(db(), ref(w.asha), SHOW, [], "2026-11-01")).find((c) => c.name === "RoboCity League")?.status).toBe("ongoing");
   });
 
+  it("clubs: a membership whose last day is still ahead (recorded in advance) is current until then", async () => {
+    const w = await world();
+    const coding = Number((await one("INSERT INTO clubs (name) VALUES ('Coding Club') RETURNING id")).id);
+    await q("INSERT INTO club_members (club_id, user_id, role, joined_on, left_on) VALUES ($1, $2, 'member', '2026-10-15', '2026-12-20')", [coding, w.asha]);
+    await q("INSERT INTO club_activities (club_id, title, held_on) VALUES ($1, 'Hackathon', '2026-12-10'), ($1, 'After term', '2027-01-05')", [coding]);
+    const now = await R.loadClubs(db(), ref(w.asha), SHOW, [], "2026-12-01");
+    expect(now.map((c) => [c.name, c.current])).toEqual([["AgriBots", true], ["Coding Club", true], ["Drone Club", false]]);
+    expect(now[1]).toMatchObject({ leftOn: "2026-12-20" });
+    expect(now[1].activities.map((a) => [a.title, a.upcoming])).toEqual([["Hackathon", true]]); // nothing after the last day
+    expect((await R.loadClubs(db(), ref(w.asha), SHOW, [], "2026-12-20")).find((c) => c.name === "Coding Club")?.current).toBe(true); // the last day itself
+    const later = await R.loadClubs(db(), ref(w.asha), SHOW, [], "2026-12-21");
+    expect(later.map((c) => [c.name, c.current])).toEqual([["AgriBots", true], ["Coding Club", false], ["Drone Club", false]]);
+  });
+
+  it("competitions: a publish time still in the future is a scheduled release, so neither the result nor that time shows before it", async () => {
+    const w = await world();
+    const cup = Number((await one("INSERT INTO competitions (name, starts_on, results_published_at) VALUES ('Future Cup', '2026-11-25', now() + interval '1 day') RETURNING id")).id);
+    await q("INSERT INTO competition_entries (competition_id, user_id, team_name, result, achievement) VALUES ($1, $2, 'AgriBots', 'winner', 'Too early to tell')", [cup, w.asha]);
+    const before = (await R.loadCompetitions(db(), ref(w.asha), SHOW, [], "2026-12-01")).find((c) => c.name === "Future Cup")!;
+    expect([before.resultsPublished, before.resultsPublishedAt, before.result, before.achievement]).toEqual([false, null, null, ""]);
+    expect(JSON.stringify(before)).not.toContain("Too early");
+    await q("UPDATE competitions SET results_published_at = now() - interval '1 minute' WHERE id = $1", [cup]);
+    const after = (await R.loadCompetitions(db(), ref(w.asha), SHOW, [], "2026-12-01")).find((c) => c.name === "Future Cup")!;
+    expect([after.resultsPublished, after.result, after.achievement]).toEqual([true, "Winner", "Too early to tell"]);
+  });
+
+  it("recent activity: the student's real ideas replace sample ones, as on every other page", async () => {
+    const w = await world();
+    const idea = (title: string, demo: boolean) => q(
+      "INSERT INTO cw_contributions (user_id, contributor_name, contributor_type, kind, original, proposed, is_demo) VALUES ($1, 'Asha', 'ST', 'New idea', $2::jsonb, $2::jsonb, $3)",
+      [w.asha, JSON.stringify({ title }), demo]);
+    await idea("Sample idea", true);
+    expect((await R.loadContributionActivity(db(), ref(w.asha), SHOW)).map((x) => [x.title, x.isDemo])).toEqual([["Sample idea", true]]);
+    expect(await R.loadContributionActivity(db(), ref(w.asha), HIDE)).toEqual([]);
+    await idea("My real idea", false);
+    expect((await R.loadContributionActivity(db(), ref(w.asha), SHOW)).map((x) => [x.title, x.isDemo])).toEqual([["My real idea", false]]);
+  });
+
   it("certificates: the student's own, newest first, never the file; sample ones only without real ones and only where samples show", async () => {
     const w = await world();
     const list = await R.loadCertificates(db(), ref(w.asha), SHOW);

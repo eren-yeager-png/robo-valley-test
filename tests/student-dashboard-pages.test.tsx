@@ -92,6 +92,29 @@ describe("a student's pages show their own records (sample data on a preview cop
     expect(p).not.toMatch(/\.pdf"|data:application/);
   });
 
+  it("a minor: the consent tile says Pending, naming the guardian only when there is a guardian record (the box needs that record, as before)", async () => {
+    const id = ids["ananya.student"];
+    const BOX = 'class="box warn" role="status"><b>Parent or guardian consent is pending.</b>';
+    signIn("ananya.student");
+    await pg.query("UPDATE users SET age_category = 'minor' WHERE id = $1", [id]);
+    try {
+      let home = await html(DashboardHome());
+      expect(home).toContain('<span class="lab">Parent or guardian consent</span><span class="val">Pending</span></a>'); // no guardian line
+      expect(home).not.toContain(BOX);
+      await pg.query("INSERT INTO guardian_details (user_id, guardian_name, guardian_relationship, guardian_mobile) VALUES ($1, 'Lakshmi', 'Mother', '9000000000')", [id]);
+      home = await html(DashboardHome());
+      expect(home).toContain('<span class="val">Pending</span><span class="sub">Mother: Lakshmi</span>');
+      expect(home).toContain(BOX);
+      await pg.query("UPDATE guardian_details SET consent_status = 'granted' WHERE user_id = $1", [id]);
+      home = await html(DashboardHome());
+      expect(home).toContain('<span class="val">Granted</span><span class="sub">Mother: Lakshmi</span>');
+      expect(home).not.toContain(BOX);
+    } finally {
+      await pg.query("DELETE FROM guardian_details WHERE user_id = $1", [id]);
+      await pg.query("UPDATE users SET age_category = 'adult' WHERE id = $1", [id]);
+    }
+  });
+
   it("on production the sample rows are hidden (friendly empty states instead), unless DEMO_MODE=1", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
     signIn("ananya.student");

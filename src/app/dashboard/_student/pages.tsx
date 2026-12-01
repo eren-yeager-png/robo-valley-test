@@ -15,9 +15,12 @@ const db = () => pool as never;
 const refOf = (a: Account) => R.studentRefOf(Number(a.id), a.profile);
 const options = (): R.ReadOptions => ({ showSamples: sampleDataVisible() });
 const consentPending = (a: Account) => a.ageCategory === "minor" && Boolean(a.guardian) && a.guardian?.consentStatus !== "granted";
-/** A minor's consent, as the home page shows it (the same rule as before: only a grant recorded in the database counts). */
-const consentOf = (a: Account) => (a.ageCategory === "minor" && a.guardian
-  ? { granted: a.guardian.consentStatus === "granted", guardian: `${a.guardian.relationship}: ${a.guardian.guardianName}` } : null);
+/**
+ * A minor's consent, as the home page shows it (the same rules as before: only a grant recorded in the database counts, so a minor
+ * with no guardian record shows "Pending"; who the guardian is shows only when there is a record).
+ */
+const consentOf = (a: Account) => (a.ageCategory === "minor"
+  ? { granted: a.guardian?.consentStatus === "granted", guardian: a.guardian ? `${a.guardian.relationship}: ${a.guardian.guardianName}` : null } : null);
 
 /** Every record the home page and the notifications summarise, for this one student. */
 async function allRecords(a: Account, today: string): Promise<A.StudentRecords & { signIns: string[] }> {

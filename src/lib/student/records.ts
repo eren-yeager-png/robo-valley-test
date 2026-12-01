@@ -179,7 +179,10 @@ export type ClubView = {
   current: boolean; achievement: string; activities: ClubActivityView[]; certificates: CertificateView[]; isDemo: boolean;
 };
 
-/** The clubs and teams the student is or was in (the history), with the club's activities while they were a member. */
+/**
+ * The clubs and teams the student is or was in (the history), with the club's activities while they were a member. A membership is
+ * current until its "left on" date has passed (a teacher can record the last day in advance, e.g. the end of term).
+ */
 export async function loadClubs(db: Db, s: StudentRef, o: ReadOptions, certificates: CertificateView[] = [], today = todayInIndia()): Promise<ClubView[]> {
   const rows = await rowsOf(db, "clubs", `
     SELECT c.id, c.name, c.kind, c.description, c.is_demo, cm.role, cm.joined_on::text AS joined_on, cm.left_on::text AS left_on, cm.achievement
@@ -196,13 +199,14 @@ export async function loadClubs(db: Db, s: StudentRef, o: ReadOptions, certifica
      LIMIT 300`, [s.id]);
   return clubs.map((r): ClubView => ({
     id: Number(r.id), name: text(r.name), kind: r.kind === "team" ? "team" : "club", description: text(r.description),
-    role: r.role === "captain" ? "captain" : "member", joinedOn: text(r.joined_on), leftOn: r.left_on ? text(r.left_on) : null, current: !r.left_on,
+    role: r.role === "captain" ? "captain" : "member", joinedOn: text(r.joined_on), leftOn: r.left_on ? text(r.left_on) : null,
+    current: !r.left_on || text(r.left_on) >= today,
     achievement: text(r.achievement),
     activities: acts.filter((a) => Number(a.club_id) === Number(r.id)).map((a) => ({
       id: Number(a.id), title: text(a.title), heldOn: text(a.held_on), detail: text(a.detail), upcoming: text(a.held_on) > today,
     })),
     certificates: certificates.filter((c) => c.clubId === Number(r.id)), isDemo: r.is_demo === true,
-  }));
+  })).sort((a, b) => Number(b.current) - Number(a.current)); // current ones first; otherwise the order above (stable sort)
 }
 
 // ---- competitions -----------------------------------------------------------------------------------------------------------------
@@ -213,13 +217,16 @@ export type CompetitionView = {
 };
 export const RESULT_LABEL: Record<string, string> = { winner: "Winner", runner_up: "Runner-up", finalist: "Finalist", merit: "Merit award", participated: "Participated" };
 
-/** The competitions the student entered. A result and an achievement are only read once the results are published. */
+/**
+ * The competitions the student entered. A result and an achievement are only read once the results are published: the publish time
+ * is set AND has passed (a time in the future is a scheduled release, so nothing shows before it, not even that time).
+ */
 export async function loadCompetitions(db: Db, s: StudentRef, o: ReadOptions, certificates: CertificateView[] = [], today = todayInIndia()): Promise<CompetitionView[]> {
   const rows = await rowsOf(db, "competitions", `
     SELECT k.id, k.name, k.starts_on::text AS starts_on, k.ends_on::text AS ends_on, k.location, k.is_demo,
-           k.results_published_at, e.team_name, e.registered_at,
-           CASE WHEN k.results_published_at IS NOT NULL THEN e.result END AS result,
-           CASE WHEN k.results_published_at IS NOT NULL THEN e.achievement ELSE '' END AS achievement
+           CASE WHEN k.results_published_at <= now() THEN k.results_published_at END AS results_published_at, e.team_name, e.registered_at,
+           CASE WHEN k.results_published_at <= now() THEN e.result END AS result,
+           CASE WHEN k.results_published_at <= now() THEN e.achievement ELSE '' END AS achievement
       FROM competition_entries e JOIN competitions k ON k.id = e.competition_id
      WHERE e.user_id = $1
      ORDER BY k.starts_on DESC, k.id DESC`, [s.id]);
@@ -291,10 +298,10 @@ export async function loadContributionActivity(db: Db, s: StudentRef, o: ReadOpt
       FROM cw_contributions WHERE user_id = $1
      ORDER BY submitted_at DESC, id DESC
      LIMIT 200`, [s.id]);
-  return rows.map((r): ContributionActivity => ({
+  return realOrSample(rows.map((r): ContributionActivity => ({ // real ideas replace sample ones, as on every other page
     id: Number(r.id), title: text(r.title) || contributionCode(Number(r.id)), status: text(r.status), submittedAt: iso(r.submitted_at),
     publishedAt: r.status === "published" ? iso(r.published_at) : null, updatedAt: iso(r.updated_at), isDemo: r.is_demo === true,
-  })).filter((r) => o.showSamples || !r.isDemo);
+  })), o.showSamples);
 }
 
 /** The student's own successful sign-ins of the last 120 days (only their times, for the "days active" chart). */
