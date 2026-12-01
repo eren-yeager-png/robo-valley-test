@@ -409,7 +409,7 @@ add_action(
 function rv_contrib_fields_settings_html() {
 	$off = implode( "\n", rv_contrib_fields_off() );
 	return '<h2>' . esc_html__( '"Contribute to this sector" buttons', 'robovalley-contribution' ) . '</h2>'
-		. '<p>' . esc_html__( 'Every sector heading shows "+ Contribute to this sector" on its right, in Robots by Sector and in the RoboValley Directory (each sector page\'s title and each sector on the pages that list them), and every field (section) of a sector page shows a sticky "Contribute to this sector" button, also sectors and fields added later. All are on by default. To turn the button off for one field, list the field here: one per line, as <field id> (every sector) or <sector>/<field id>. The field id is shown in the page as data-rv-field-id.', 'robovalley-contribution' ) . '</p>'
-		. '<p><label for="rv-contrib-fields-off"><strong>' . esc_html__( 'Fields without the button', 'robovalley-contribution' ) . '</strong></label><br>'
+		. '<p>' . esc_html__( 'Every sector heading shows "+ Contribute to this sector" on its right, in Robots by Sector and in the RoboValley Directory (each sector page\'s title and each sector on the pages that list them), also sectors added later. Since 1.9.1 it is the only one on a sector page: the fields (sections) no longer get a button of their own, so the list below no longer changes the website\'s pages. It is kept as it is (one per line, <field id> or <sector>/<field id>).', 'robovalley-contribution' ) . '</p>'
+		. '<p><label for="rv-contrib-fields-off"><strong>' . esc_html__( 'Fields without the button (no effect on the website since 1.9.1)', 'robovalley-contribution' ) . '</strong></label><br>'
 		. '<textarea id="rv-contrib-fields-off" name="' . esc_attr( RV_CONTRIB_FIELDS_OFF ) . '" rows="5" cols="60">' . esc_textarea( $off ) . '</textarea></p>';
 }

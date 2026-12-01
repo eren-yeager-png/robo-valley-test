@@ -359,8 +359,8 @@
 	}
 	/* "Contribute to this sector" links add ?sector=slug: tick only sectors that really exist in the app's list (the app checks them
 	   again when the contribution is saved). 0.1.19: the ticked sector shows as a chip in the normal list, which stays open for more
-	   (at least one, up to 20, searchable), so ONLY the originating sector is chosen and the member can add others. (0.1.8 to 0.1.18
-	   replaced the list with one read-only line.) A value that matches no sector leaves the list with nothing chosen.
+	   (at least one, up to 20, searchable), so ONLY the originating sector is chosen and the member can add others. (0.1.8 to 0.1.17
+	   replaced the list with one read-only line; 0.1.18 is the header PR's number.) A robot card's robot counts only while its sector is chosen. A value that matches no sector leaves the list with nothing chosen.
 	   The app is told where the contribution was started (fromSectorPage, unchanged), so Edit can look the same way later.
 	   0.1.16: a sector in the link that is not open (archived, switched off, or unknown) is said plainly (sectorGone). */
 	function preselectSectors() {
@@ -696,7 +696,7 @@
 		}
 		busy = true;
 		form.querySelector( 'button[type=submit]' ).disabled = true;
-		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && openedFromSector, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
+		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && openedFromSector, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot && selectedSectors().indexOf( pageRobot.sector ) >= 0, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
 		var first = draftId === null ? call( 'POST', '/api/contributions', payload ) : call( 'PATCH', '/api/contributions/' + draftId, payload );
 		first.then( function ( r ) {
 			if ( ! r.ok ) {

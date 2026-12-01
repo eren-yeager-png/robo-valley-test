@@ -34,6 +34,9 @@ BEGIN
   IF to_regclass('public.sector_questions') IS NOT NULL AND EXISTS (SELECT 1 FROM sector_questions WHERE sector_id = ANY (ids)) THEN
     RAISE EXCEPTION 'One of the sectors 036 added has sector questions, so it was not removed. Nothing was changed.';
   END IF;
+  IF to_regclass('public.plugin_fields') IS NOT NULL AND EXISTS (SELECT 1 FROM plugin_fields WHERE sector_id = ANY (ids)) THEN
+    RAISE EXCEPTION 'One of the sectors 036 added has plugin fields (030 to 032), so it was not removed. Nothing was changed.';
+  END IF;
   IF to_regclass('public.field_suggestions') IS NOT NULL AND EXISTS (SELECT 1 FROM field_suggestions WHERE sector_id = ANY (ids)) THEN
     RAISE EXCEPTION 'One of the sectors 036 added has field suggestions, so it was not removed. Nothing was changed.';
   END IF;

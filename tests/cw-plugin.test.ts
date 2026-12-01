@@ -90,7 +90,7 @@ describe("the current Contribute form (rv-contribution-v2) changes only as pinne
     "README.txt": "84d40ec40ae95c3efcb6f6050fa17cd01533c1834b5a68887e9007f3bf6c68ee",
     "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
     "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
-    "assets/rv-contribution-v2.js": "b12fd7bedc36a579cf2c5830385b5addbd3373fd7ae03dcc6f2f11b262c96a8a",
+    "assets/rv-contribution-v2.js": "7628d1d5cab29092946e85bfbca15b34901de6e0749b93262dfb6be62fdd76b2",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
     "rv-contribution-v2.php": "d0e539596e5bccea80df0352dc28e3f675a25f372b7b5a4ac048bea168aa4d3d",
   };

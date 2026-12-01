@@ -1006,6 +1006,16 @@ describe("0.1.11 (P3): which robot is it about", () => {
     expect(create.body.fromRobotPage).toBe(true);
     expect(create.body.fromSectorPage).toBe(true);
   });
+  it("0.1.19: from a robot card, removing that sector's chip drops the fixed robot: no fromRobotPage, no answer for it", async () => {
+    await at("?sector=agriculture-dairy&robot=milking-robots", created);
+    fill(); tick("healthcare"); tick("agriculture-dairy", false);
+    expect(q("#robot-fixed").hidden).toBe(true);
+    await submit();
+    const create = calls.find((c) => c.path === "/api/contributions" && c.method === "POST")!;
+    expect(create.body.sectors).toEqual(["healthcare"]);
+    expect(create.body.robots).toEqual({ healthcare: "" });
+    expect(create.body.fromRobotPage).toBe(false); // the robot card's sector is no longer in it
+  });
   it("a robot that is not one of that sector's robots, a bad value, or several sectors: the normal question, nothing fixed", async () => {
     for (const s of ["?sector=agriculture-dairy&robot=pharmacy-robots", "?sector=agriculture-dairy&robot=Milking", "?sector=agriculture-dairy,healthcare&robot=milking-robots", "?robot=milking-robots"]) {
       await at(s);
