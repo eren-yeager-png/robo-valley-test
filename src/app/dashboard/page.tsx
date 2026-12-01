@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { getDashboardContext } from "../../lib/dashboardContext";
 import { deriveTasks, loadAccount, profileCompleteness } from "../../lib/dashboardData";
 import { ROLE_SAMPLES } from "../../lib/dashboardSamples";
+import { isStudentRole } from "../../lib/student/access";
 import { ErrorState, SamplePreview, UnauthorizedState } from "./states";
+import { studentHomePage } from "./_student/pages";
 
 export const metadata: Metadata = { title: "Dashboard | RoboValley" };
 
@@ -21,6 +23,15 @@ export default async function DashboardHome() {
   const res = await loadAccount(user.id);
   if (!res.ok) return <ErrorState body="We couldn't load your account details. Please try again in a moment." />;
   const a = res.account;
+  // A student's home is the Student Dashboard (summary, progress, activity); every other role keeps the page below.
+  if (isStudentRole(user.role)) {
+    try {
+      return await studentHomePage(a, dash);
+    } catch {
+      console.error("dashboard: the student home could not be loaded");
+      return <ErrorState body="We couldn't load your dashboard. Please try again in a moment." />;
+    }
+  }
   const comp = profileCompleteness(a.role, a.profile);
   const tasks = deriveTasks(a);
   const sample = ROLE_SAMPLES[a.role];

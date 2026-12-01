@@ -18,7 +18,9 @@
     "seed:sample": "node --env-file-if-exists=.env.local scripts/seed-sample-data.mjs",
     "build:contrib-demo": "node scripts/build-contrib-demo.mjs",
     "seed:contribution-demo": "node --env-file-if-exists=.env.local scripts/seed-contribution-demo.mjs",
-    "demo:remove": "node --env-file-if-exists=.env.local scripts/remove-demo-data.mjs"
+    "demo:remove": "node --env-file-if-exists=.env.local scripts/remove-demo-data.mjs",
+    "seed:student-demo": "node --env-file-if-exists=.env.local scripts/seed-student-demo.mjs",
+    "demo:student:remove": "node --env-file-if-exists=.env.local scripts/remove-student-demo.mjs"
   },
   "keywords": [],
   "author": "",

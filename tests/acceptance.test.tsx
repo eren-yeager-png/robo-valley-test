@@ -206,7 +206,9 @@ describe("AC6 role-based access", () => {
       expect(out, slug).toContain("Access denied");
       expect(out).not.toContain("Nothing to show here yet");
     }
-    expect(await html(SectionPage({ params: Promise.resolve({ section: "projects" }) }))).toContain("Nothing to show here yet");
+    const own = await html(SectionPage({ params: Promise.resolve({ section: "projects" }) })); // the Student Dashboard's Projects page
+    expect(own).toContain("No projects yet");
+    expect(own).not.toContain("Nothing to show here yet");
   });
 
   it("an authorised supplier (KS) can open /dashboard/faults", async () => {

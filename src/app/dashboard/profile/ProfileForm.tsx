@@ -9,8 +9,10 @@ type Initial = { fullName: string; district: string; language: string; profile: 
 
 // Only name, district, language and the role's own profile answers can be changed. The server
 // re-validates everything and decides what is allowed; role and email cannot be edited here.
-export default function ProfileForm({ fields, initial, readonly }: {
+export default function ProfileForm({ fields, initial, readonly, fieldsTitle = "About you" }: {
   fields: ProfileField[]; initial: Initial; readonly: { email: string; role: string; mobile: string; age: string };
+  /** The heading over the role's own questions (a student's class, school and UDISE code are their "Academic details"). */
+  fieldsTitle?: string;
 }) {
   const router = useRouter();
   const [f, setF] = useState<Initial>(initial);
@@ -66,7 +68,7 @@ export default function ProfileForm({ fields, initial, readonly }: {
 
       {fields.length > 0 && (
         <section className="dsec">
-          <h2>About you</h2>
+          <h2>{fieldsTitle}</h2>
           <div className="grid">
             {fields.map((q) => {
               const k = `profile.${q.key}`, v = f.profile[q.key];
