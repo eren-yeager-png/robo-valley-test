@@ -127,5 +127,30 @@ export const SAMPLES: Record<string, RoleSample> = {
       ratings: [kpis(["4.8★", "Average"], ["44", "Ratings"], ["Shortlisted", "Best 3D Printing Service 2026"])],
     },
   },
+  SP: {
+    home: { kpis: [["6", "Labs funded"], ["1,240", "Learners reached"], ["38", "Projects completed"], ["7", "Competition wins"]],
+      panels: [cols("Learners reached per quarter", [["Q1", 300], ["Q2", 450], ["Q3", 650], ["Q4", 1240]], "var(--rvp-violet)"),
+        list("Top funding needs in your regions", [["ZPHS Ongole · 10 starter kits", "~warn:₹45,000"], ["MPUPS Tenali · lab repair", "~warn:₹18,000"], ["Girls robotics team · travel", "~warn:₹12,000"]])] },
+    modules: {
+      focus: [{ k: "checks", title: "Regions", items: [["Guntur", true], ["Krishna", true], ["Prakasam", true]] }, { k: "checks", title: "Focus", items: [["Labs", true], ["Kits", true], ["Girls in STEM", true], ["Teacher training", false]] }, actions("Save focus")],
+      needs: [table("Funding needs", ["School", "District", "Need", "Amount", ""], [["ZPHS Ongole", "Prakasam", "10 starter kits", "₹45,000", "!b:Fund"], ["MPUPS Tenali", "Guntur", "Lab repair", "₹18,000", "!b:Fund"], ["Spark Girls team", "Krishna", "Competition travel", "₹12,000", "!b:Fund"]])],
+      funded: [table("My funded items", ["Item", "School", "Amount", "Status"], [["Robotics lab", "ZPHS Guntur", "₹3,20,000", "~ok:Running"], ["20 sensor kits", "KV Vijayawada", "₹13,600", "~ok:Delivered"]])],
+      outcomes: [kpis(["1,240", "Learners reached"], ["38", "Projects completed"], ["7", "Competition wins"], ["46%", "Girls"]), table("Impact reports", ["Report", "Period", ""], [["Q3 impact report", "Jul–Sep 2026", "!b:PDF"], ["Q4 impact report", "Oct–Dec 2026", "~warn:In Jan"]])],
+      visibility: [table("Events", ["Event", "Date", "Your visibility"], [["District Robotics Meet", "12 Jan 2027", "Logo on banners + award"], ["Smart Farm Hackathon", "5 Dec 2026", "Title sponsor"]])],
+    },
+  },
+  IP: {
+    home: { kpis: [["4", "Skills you need"], ["56", "Matching portfolios"], ["2", "Problem statements"], ["5", "Shortlisted"]],
+      panels: [bars("Portfolios by skill", [["Embedded C", 21], ["Computer vision", 14], ["CAD / 3D design", 12], ["Drones", 9]]),
+        list("Your problem statements", [["Low-cost milking sensor", "~ok:12 ideas"], ["Warehouse sorting bot", "~ok:5 ideas"], ["Internship: robotics intern", "~info:18 applied"]])] },
+    modules: {
+      skills: [table("Skills you need", ["Skill", "Level", "Openings"], [["Embedded C", "Intermediate", "3"], ["Computer vision", "Beginner", "2"], ["CAD / 3D design", "Intermediate", "2"], ["Drones", "Beginner", "1"]]), actions("+ Add skill")],
+      talent: [table("Talent by skill", ["Learner", "Skill", "Portfolio", "Level", ""], [["A. R. (Grade 9)", "Embedded C", "3 projects", "~ok:Strong", "!b:Shortlist"], ["K. M. (ITI)", "CAD / 3D design", "5 projects", "~ok:Strong", "!b:Shortlist"], ["S. R. (Polytechnic)", "Computer vision", "2 projects", "~info:Growing", "!b:Shortlist"]])],
+      problems: [actions("+ Post problem statement"), table("Problem statements", ["Problem", "Sector", "Ideas", "Status"], [["Low-cost milking sensor", "Agriculture & Dairy", "12", "~ok:Open"], ["Warehouse sorting bot", "Manufacturing & Industrial", "5", "~ok:Open"]])],
+      internships: [table("Internships", ["Internship", "Duration", "Applied", "Status"], [["Robotics intern", "8 weeks", "18", "~ok:Open"], ["CV intern", "6 weeks", "9", "~info:Draft"]])],
+      collaborations: [table("School outreach", ["School", "Distance", "Last contact", ""], [["ZPHS Guntur", "4 km", "Oct", "!b:Plan visit"], ["KV Vijayawada", "32 km", "—", "!b:Plan visit"]])],
+      shortlist: [table("Shortlist", ["Learner", "Skill", "Next step"], [["K. M. (ITI)", "CAD / 3D design", "Interview"], ["S. R. (Polytechnic)", "Computer vision", "Problem task"]])],
+    },
+  },
   // Phase 5: only the Parent's added modules (the Family portal's home and earlier sections are unchanged)
 };

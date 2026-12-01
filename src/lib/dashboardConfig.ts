@@ -55,28 +55,7 @@ const SECTIONS: Record<string, { tiles: string[]; sections: Section[]; actions: 
   },
   // Phases 1-4: the role portals. Their sections are the modules in src/lib/portals/modules.ts (one list per role).
   TC: portal("TC"), SA: portal("SA"), MG: portal("MG"), ME: portal("ME"), TR: portal("TR"),
-  AR: portal("AR"), KS: portal("KS"), FS: portal("FS"),
-  SP: {
-    tiles: ["Schools funded", "Learners reached", "Teams supported", "Open funding needs"],
-    sections: [
-      s("needs", "Funding needs", "School funding needs by district.", "funding_needs table with school verification"),
-      s("funded", "Supported projects", "What you have funded and its status.", "pledges and fulfilment tables"),
-      s("outcomes", "Outcomes", "Measurable results of what you funded.", "outcome metrics tied to funded items"),
-      s("reports", "Impact reports", "Reports you can share.", "report generation over verified outcome data"),
-    ],
-    actions: [["Set your CSR focus", "/dashboard/profile"], ["Browse funding needs", "/dashboard/needs"]],
-  },
-  IP: {
-    tiles: ["Portfolios matching your skills", "Problem statements live", "Applications", "Shortlisted"],
-    sections: [
-      s("talent", "Student portfolios & skills", "Verified student portfolios by skill.", "portfolio tables plus student opt-in consent for sharing with partners (and guardian consent for minors)"),
-      s("problems", "Problem statements", "Post problems for students to solve.", "problem_statements table"),
-      s("internships", "Internships", "Internships and applications.", "internships and applications tables"),
-      s("collaborations", "Collaborations", "Work with schools and colleges.", "collaboration tables"),
-      s("shortlist", "Talent shortlist", "Candidates you have shortlisted.", "shortlist table with consent checks"),
-    ],
-    actions: [["Describe what you need", "/dashboard/profile"], ["Post a problem", "/dashboard/problems"]],
-  },
+  AR: portal("AR"), KS: portal("KS"), FS: portal("FS"), SP: portal("SP"), IP: portal("IP"),
 };
 
 const groupOf = (code: string) => GROUPS.find(([, codes]) => codes.includes(code))?.[0] ?? "";

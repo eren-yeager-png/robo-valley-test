@@ -46,9 +46,9 @@ describe("dashboard config covers all 12 roles", () => {
     has("AR", "portfolio", "collaborations", "projects", "opportunities", "challenges");
     has("KS", "catalogue", "matches", "demand", "enquiries", "faults", "lending");
     has("FS", "services", "bookings", "machines", "ratings");
-    has("SP", "needs", "funded", "outcomes", "reports");
-    has("IP", "talent", "problems", "internships", "collaborations", "shortlist");
-    expect([aliasOf("TC", "teams"), aliasOf("MG", "districts")]).toEqual(["classes", "schools"]);
+    has("SP", "focus", "needs", "funded", "outcomes", "visibility");
+    has("IP", "skills", "talent", "problems", "internships", "collaborations", "shortlist");
+    expect([aliasOf("TC", "teams"), aliasOf("MG", "districts"), aliasOf("SP", "reports")]).toEqual(["classes", "schools", "outcomes"]);
   });
 });
 

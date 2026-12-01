@@ -116,6 +116,31 @@ export const ROLE_PORTALS: Record<string, RolePortal> = {
     getsTarget: ["bookings", "services", "ratings"],
     tiles: ["Machines listed", "Open requests", "Orders this month", "Rating"],
   },
+  // ---- Phase 4: Partner portal ------------------------------------------------------------------------------------------------
+  SP: {
+    modules: [
+      m("focus", "Focus & regions", "Set your focus and regions.", "Set your CSR focus in Profile & settings; your regions will appear here.", "sponsor focus and regions (proposed)"),
+      m("needs", "Funding needs", "Funding needs listed by school and district.", "Funding needs from verified schools will appear here.", "funding_needs with school verification (proposed)"),
+      m("funded", "My funded items", "What you funded.", "Items you fund will appear here.", "pledges and fulfilment (proposed)"),
+      m("outcomes", "Outcomes & impact reports", "Outcomes of what you funded (aggregated, anonymous).", "Outcomes of what you fund will appear here, as totals only.", "outcome aggregates (never names) (proposed)"),
+      m("visibility", "Events & visibility", "Visibility at events and competitions.", "Events where your support is shown will appear here.", "event sponsorships (proposed)"),
+    ],
+    getsTarget: ["needs", "outcomes", "visibility"],
+    tiles: ["Labs funded", "Learners reached", "Projects completed", "Competition wins"],
+    aliases: { reports: "outcomes" },
+  },
+  IP: {
+    modules: [
+      m("skills", "Skills you need", "Post the skills you need.", "Skills you are looking for will appear here.", "partner_skill_needs (proposed)"),
+      m("talent", "Talent by skill", "Student portfolios by skill, shown only with the student's consent. Minors' contact details are never shown.", "Portfolios that students agree to share will appear here.", "portfolio sharing consent (and guardian consent for minors) (proposed)"),
+      m("problems", "Problem statements", "Give students real problems to solve.", "Problem statements you post will appear here.", "problem_statements (proposed)"),
+      m("internships", "Internships", "Post internships.", "Internships you post will appear here.", "internships and applications (proposed)"),
+      m("collaborations", "School outreach", "Outreach to schools in your area.", "Schools near you will appear here.", "outreach visits (proposed)"),
+      m("shortlist", "Shortlist", "Talent you shortlisted.", "People you shortlist will appear here.", "shortlist with consent checks (proposed)"),
+    ],
+    getsTarget: ["talent", "problems", "collaborations"],
+    tiles: ["Skills you need", "Matching portfolios", "Problem statements", "Shortlisted"],
+  },
 };
 
 /** The module of a role for a slug, or null. */
