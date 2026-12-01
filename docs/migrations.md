@@ -166,3 +166,34 @@ What they do:
 
 After 033: remove `RV_PLUGIN_SYNC_SECRET` from the app's environment (Vercel), and `RV_CONTRIBUTION_SYNC_SECRET` /
 `RV_CONTRIBUTION_SYNC_URL` from `wp-config.php` if they are set. Nothing reads them any more.
+
+## 9. Migration 034: the Student Dashboard (apply it before or after the deploy)
+
+034 only **adds** tables, so the code before and after the release both work with it: apply it first (then the admin banner never
+shows) or right after the deploy. Take a fresh backup (section 5), `--status`, dry run, apply **034** (section 4), `--status` again.
+
+What it adds, for the Student Dashboard's pages (Projects, Mentors, Clubs & teams, Competitions, Portfolio & certificates; Home and
+Notifications summarise them):
+
+- `school_kits` (a school's kits, by its 11-digit UDISE code), `projects` (title, summary, the classes it suits, the kits it needs,
+  optionally the same project's id in the website's RoboValley Projects catalogue), `project_steps`, and
+  `student_project_progress` (one row per step a student ticked; the only table a student writes, through
+  `POST /api/student/progress`);
+- `student_mentors` (mentors are users with role ME), `clubs`, `club_members` (joined/left = the history, role, achievement),
+  `club_activities`, `competitions` (results stay hidden until `results_published_at` is set) and `competition_entries`;
+- `certificates` and `portfolio_items`: files kept in their original format and downloaded only through
+  `/api/student/certificates/<id>`, `/api/student/portfolio/<id>` and `/api/student/attachments/<id>`, which check that the signed-in
+  student owns the row (anything else is a plain 404).
+
+It reuses what exists instead of copying it: students, mentors and their profiles (`users`), sign-ins (`login_events`, for "days
+active"), and the student's own published ideas and their attachments (`cw_contributions`, `cw_contribution_attachments`, read only).
+Notifications are worked out from these records; there is no notifications table.
+
+Until 034 is applied, the student pages show their friendly empty states and the server log says once per area
+`student dashboard: the <area> records are not set up in this database yet (migration 034, ...)`; the start-up log line lists 034 as
+missing like any other migration.
+
+Every catalogue-like row has `is_demo`. `npm run seed:student-demo` (sample accounts at `@demo.robovalley.test`, projects, kits,
+clubs, competitions, sample certificates without files) and `npm run demo:student:remove` follow the rules of section 7, and sample
+rows never show while `VERCEL_ENV` is `production` unless `DEMO_MODE=1`. Undo: `db/rollback/034_down.sql` (refuses while any of the
+tables holds a real, non-sample row).

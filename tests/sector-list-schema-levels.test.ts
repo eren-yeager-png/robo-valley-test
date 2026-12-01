@@ -89,11 +89,11 @@ describe("the schema check that names what is missing (the read-only status: --s
     m.cookie = createSessionToken({ id, role: "admin" }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
     return renderToStaticMarkup((await SettingsPage())!);
   };
-  it("on a 029 database it finds 030 to 033 missing (and what they enable); Settings shows no developer block", async () => {
+  it("on a 029 database it finds 030 to 034 missing (and what they enable); Settings shows no developer block", async () => {
     const { pg } = await upTo("029");
     const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
     const rows = (await migrationStatus((sql: string) => pg.query(sql))) as { id: string; status: string; feature: string }[];
-    expect((pending(rows) as { id: string }[]).map((r) => r.id)).toEqual(["030", "031", "032", "033"]);
+    expect((pending(rows) as { id: string }[]).map((r) => r.id)).toEqual(["030", "031", "032", "033", "034"]);
     expect(rows.filter((r) => r.status === "applied")).toHaveLength(29);
     expect(rows.find((r) => r.id === "030")!.feature).toContain("moderators per sector and the Audit Log");
     const h = await asAdmin(pg);
@@ -101,10 +101,10 @@ describe("the schema check that names what is missing (the read-only status: --s
     expect(h).not.toMatch(/relation|syntax error|SELECT |pg_/i);
     await pg.close();
   });
-  it("on a 031 database only this release's 032 and 033 are missing; with every migration nothing is", async () => {
+  it("on a 031 database only the later 032 to 034 are missing; with every migration nothing is", async () => {
     const { pg } = await upTo("031");
     const { migrationStatus, pending } = await import("../scripts/migration-status.mjs");
-    expect((pending(await migrationStatus((sql: string) => pg.query(sql))) as { id: string }[]).map((r) => r.id)).toEqual(["032", "033"]);
+    expect((pending(await migrationStatus((sql: string) => pg.query(sql))) as { id: string }[]).map((r) => r.id)).toEqual(["032", "033", "034"]);
     await pg.close();
     const all = await upTo("999");
     expect(pending(await migrationStatus((sql: string) => all.pg.query(sql)))).toEqual([]);

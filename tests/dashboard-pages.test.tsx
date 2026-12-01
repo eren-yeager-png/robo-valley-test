@@ -75,7 +75,8 @@ describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
     expect(out).toContain(">Notifications</a>");
     expect(out).toContain(">Profile &amp; settings</a>");
     expect(out).toContain("Sign out");
-    for (const t of dash.tiles) expect(out).toContain(`<span class="cap">${esc(t)}</span>`);
+    // the Student Dashboard's home shows its summary cards with these labels (src/app/dashboard/_student); the others their placeholder tiles
+    for (const t of dash.tiles) expect(out).toContain(code === "ST" ? `<span class="lab">${esc(t)}</span>` : `<span class="cap">${esc(t)}</span>`);
   });
 
   it("never shows another role's sections or tiles", async () => {
@@ -89,7 +90,7 @@ describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
     }
   });
 
-  it("labels placeholders honestly: no numeric metrics, sample data only inside a labelled block", async () => {
+  it.runIf(code !== "ST")("labels placeholders honestly: no numeric metrics, sample data only inside a labelled block", async () => {
     signInAs(code);
     const out = await page(code);
     expect(out).toContain("Not available yet");
@@ -102,7 +103,7 @@ describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
     }
   });
 
-  it("each of its sections renders an empty state naming what is missing", async () => {
+  it.runIf(code !== "ST")("each of its sections renders an empty state naming what is missing", async () => {
     signInAs(code);
     for (const s of dash.sections) {
       const out = await html(SectionPage({ params: Promise.resolve({ section: s.slug }) }));
@@ -124,6 +125,43 @@ describe.each(ROLE_CODES)("dashboard for role %s", (code) => {
       expect(out).not.toContain(esc(s.needs));
       expect(out).not.toContain(esc(s.description));
     }
+  });
+});
+
+describe("the Student Dashboard (role ST) has no placeholders and no developer wording", () => {
+  const DEV = [/not connected to live data/i, /What it needs/, /Not available yet/i, /Nothing to show here yet/, /_progress|project_steps|school_kits|student_mentors|club_members|competition_entries|portfolio_items/, /migration/i, /Sample data, not your data/];
+  it("home: summary, progress and activity sections; no tile is \"not available\"; no prototype sample block", async () => {
+    signInAs("ST", { profile: { class: "Class 9–10", school: "GHS" } });
+    const out = await page("ST");
+    for (const h of ["Your summary", "Your progress", "Recent activity", "Quick links"]) expect(out).toContain(h);
+    for (const re of DEV) expect(out).not.toMatch(re);
+    expect(out).not.toContain("<details class=\"sample\"");
+  });
+
+  it.each(ROLE_DASHBOARDS.ST.sections.map((s) => [s.slug, s]))("%s: its heading and a friendly empty state", async (_slug, s) => {
+    signInAs("ST", { profile: { class: "Class 9–10", school: "GHS" } });
+    const out = await html(SectionPage({ params: Promise.resolve({ section: s.slug }) }));
+    expect(out).toContain(`<h1>${esc(s.label)}</h1>`);
+    expect(out).toContain(esc(s.description));
+    for (const re of DEV) expect(out).not.toMatch(re);
+    expect(out).not.toContain(esc(s.needs));
+    expect(out).not.toContain("Access denied");
+  });
+
+  it("notifications: coming up, updates and account notices; no developer wording", async () => {
+    signInAs("ST", { email_verification: "mock" });
+    const out = await html(NotificationsPage());
+    for (const h of ["Coming up", "Updates", "Your account", "verified in test mode"]) expect(out).toContain(h);
+    for (const re of DEV) expect(out).not.toMatch(re);
+  });
+
+  it("profile: the student's class, school and UDISE code are their \"Academic details\"; other roles keep \"About you\"", async () => {
+    signInAs("ST", { profile: { class: "Class 9–10", school: "GHS" } });
+    expect(await html(ProfilePage())).toContain("<h2>Academic details</h2>");
+    signInAs("TC");
+    const tc = await html(ProfilePage());
+    expect(tc).toContain("<h2>About you</h2>");
+    expect(tc).not.toContain("Academic details");
   });
 });
 
@@ -243,8 +281,7 @@ describe("real data on the dashboard", () => {
     st.guardian = { guardian_name: "Lakshmi", guardian_relationship: "Mother", consent_status: "pending", consent_mode: "test", consent_recorded_at: null };
     const out = await page("ST");
     expect(out).toContain("Parent or guardian consent is pending");
-    expect(out).toContain(">Pending<");
-    expect(out).toContain("Mother: Lakshmi");
+    expect(out).toContain("(Mother: Lakshmi)"); // the Student Dashboard's notice names the guardian (relationship and name only)
     expect(out).not.toMatch(/9988776655|lakshmi@/);
     expect(out).not.toContain(">Granted<");
   });
