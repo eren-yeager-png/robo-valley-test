@@ -1,0 +1,23 @@
+{
+  "side": "before",
+  "contribution": {
+    "id": 24,
+    "title": "Ward pharmacy queue (before 02273)",
+    "startedFromSectorPage": true,
+    "sectors": [
+      "healthcare"
+    ]
+  },
+  "editOpened": {
+    "editing": "Editing “Ward pharmacy queue (before 02273)”: make the changes the moderator asked for, then press Submit for Review. Cancel editing",
+    "pickerShown": false,
+    "fixedShown": true,
+    "fixedText": "Sector · Healthcare",
+    "chips": [
+      "Healthcare"
+    ],
+    "ticked": [
+      "healthcare"
+    ]
+  }
+}
