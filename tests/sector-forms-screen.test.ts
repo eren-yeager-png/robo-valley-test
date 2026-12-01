@@ -8,9 +8,9 @@ import { ApiError } from "../public/cw/js/api.js";
 
 const settle = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
 const FIELDS = [
-  { id: 1, slug: "milking-robots", name: "Milking robots", active: true, order: 1, source: "admin", pluginName: "", contributions: 0 },
-  { id: 2, slug: "drone-sprayers", name: "Drone sprayers", active: false, order: 2, source: "admin", pluginName: "", contributions: 2 },
-  { id: 3, slug: "weeding-robots", name: "Weeding robots", active: true, order: 3, source: "admin", pluginName: "", contributions: 0 },
+  { id: 1, slug: "milking-robots", name: "Milking robots", active: true, order: 1, source: "admin", contributions: 0 },
+  { id: 2, slug: "drone-sprayers", name: "Drone sprayers", active: false, order: 2, source: "admin", contributions: 2 },
+  { id: 3, slug: "weeding-robots", name: "Weeding robots", active: true, order: 3, source: "admin", contributions: 0 },
 ];
 let el: HTMLElement, calls: any[], loads: number, refuse: Error | null, hold: Promise<void> | null;
 function adapter() {

@@ -29,7 +29,7 @@ describe("status probes", () => {
   it("covers exactly the migration files, in order", () => {
     const files = pickFiles().map((f) => f.split(/[\\/]/).pop()!.slice(0, 3));
     expect(MIGRATIONS.map((m) => m.id)).toEqual(files);
-    expect(files).toEqual(["001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031"]);
+    expect(files).toEqual(["001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033"]);
   });
 
   it("reports every migration applied on a fully migrated database", async () => {
@@ -167,7 +167,8 @@ describe("constraints that must keep holding", () => {
     await ds(u, "atl-labs", "superseded", 4);
     await ds(u, "atl-labs", "staged", 5);
     await expect(ds(u, "atl-labs", "active", 6)).rejects.toThrow(/service_datasets_one_active_per_category|duplicate key/);
-    await expect(ds(u, "not-a-category", "staged", 7)).rejects.toThrow(/service_datasets_category_check/);
+    // since 032 the categories are rows of service_categories: its trigger refuses a slug that is not one (007's fixed list is gone)
+    await expect(ds(u, "not-a-category", "staged", 7)).rejects.toThrow(/Unknown service category "not-a-category"/);
   });
 
   it("keeps the foreign keys on the new tables", async () => {
@@ -185,10 +186,13 @@ describe("constraints that must keep holding", () => {
     await ds(u, "atl-labs", "active", 1);
     const before = (await q("select original_filename, status from service_datasets")).rows;
     const run = runnerFor(testDb().raw as unknown as PGlite);
+    await applyFile(run, await dbName(), rollback("032")); // 032 builds on 007's column (its trigger names it): undone first, redone last
     await applyFile(run, await dbName(), rollback("007"));
-    try { expect(byId(await status(), "007").status).toBe("missing"); } finally { await reapply("007"); }
+    try { expect(byId(await status(), "007").status).toBe("missing"); } finally { await reapply("007"); await reapply("032"); }
     expect(byId(await status(), "007").status).toBe("applied");
+    expect(byId(await status(), "032").status).toBe("applied");
     expect((await q("select original_filename, status from service_datasets")).rows).toEqual(before);
+    expect((await q("select category from service_datasets")).rows).toEqual([{ category: "atl-labs" }]);
   });
 });
 

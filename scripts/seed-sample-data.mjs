@@ -1,5 +1,7 @@
-// Sample data for LOCAL DEVELOPMENT ONLY: users, the six categories' datasets (history, live, staged), login activity,
-// upload history and real downloadable files, so the admin dashboard and its charts have something to show.
+// Sample data for LOCAL DEVELOPMENT ONLY: users, every category's datasets (history, live, staged), login activity,
+// upload history and real downloadable files, so the admin dashboard and its charts have something to show. The categories are
+// read from the database (service_categories, migration 032: the one place they are kept), so a category an administrator added
+// gets sample data too.
 //
 //   npm run seed:sample -- --expect-db robovalley_dev                        # dry run: shows what would be added, connects to nothing
 //   npm run seed:sample -- --expect-db robovalley_dev --apply                # add it (safe to repeat: nothing is duplicated)
@@ -79,28 +81,36 @@ export function userPlan(now = new Date()) {
 }
 export const ADMIN_EMAIL = `admin@${SAMPLE_DOMAIN}`;
 
-const CAT = (slug, label, versions) => ({ slug, label, versions });
-export const DATASET_PLAN = [
-  CAT("atl-labs", "ATL Lab", [["2023", "superseded", 80], ["2024", "superseded", 45], ["2025", "active", 12], ["draft", "staged", 0.08]]),
-  CAT("robotics-labs", "Robotics Lab", [["v1", "superseded", 60], ["v2", "active", 20]]),
-  CAT("stem-labs", "STEM Lab", [["v1", "superseded", 70], ["v2", "active", 25], ["draft", "staged", 0.08], ["old-draft", "staged", 3]]),
-  CAT("3d-printing-facilities", "3D Printing Facility", [["v1", "active", 30]]),
-  CAT("robotics-training-centres", "Robotics Training Centre", [["v1", "superseded", 50], ["v2", "active", 15]]),
-  CAT("innovation-centres", "Innovation Centre", [["v1", "active", 10]]),
+// The version history (key, status, days ago) each category gets, by its place in the list of categories (service_categories in the
+// public order: sort_order, then name). A category after the sixth (one an administrator added) gets the last history again.
+export const VERSION_PLAN = [
+  [["2023", "superseded", 80], ["2024", "superseded", 45], ["2025", "active", 12], ["draft", "staged", 0.08]],
+  [["v1", "superseded", 60], ["v2", "active", 20]],
+  [["v1", "superseded", 70], ["v2", "active", 25], ["draft", "staged", 0.08], ["old-draft", "staged", 3]],
+  [["v1", "active", 30]],
+  [["v1", "superseded", 50], ["v2", "active", 15]],
+  [["v1", "active", 10]],
 ];
+const versionsOf = (i) => VERSION_PLAN[Math.min(i, VERSION_PLAN.length - 1)];
 const PLACES = [["Andhra Pradesh", "Guntur", "522001"], ["Andhra Pradesh", "Visakhapatnam", "530001"], ["Andhra Pradesh", "Krishna", "521001"], ["Andhra Pradesh", "Chittoor", "517001"], ["Andhra Pradesh", "Kurnool", "518001"], ["Andhra Pradesh", "Nellore", "524001"], ["Telangana", "Hyderabad", "500001"], ["Telangana", "Warangal", "506001"]];
 
-/** Every dataset to create, with deterministic ids, file names and rows. */
-export function datasetPlan(now = new Date()) {
+/** The active categories, in the public order, from the database: the same table and order the app reads (src/lib/serviceCategories.ts). */
+export async function readCategories(db) {
+  return (await db.query("SELECT slug, name FROM service_categories WHERE is_active ORDER BY sort_order, lower(name), id")).rows
+    .map((r) => ({ slug: String(r.slug), name: String(r.name) }));
+}
+
+/** Every dataset to create for these categories ({ slug, name }, in order), with deterministic ids, file names and rows. */
+export function datasetPlan(now, categories) {
   let n = 0;
   const out = [];
-  for (const c of DATASET_PLAN) {
-    for (const [key, status, daysAgo] of c.versions) {
+  for (const [ci, c] of categories.entries()) {
+    for (const [key, status, daysAgo] of versionsOf(ci)) {
       n++;
       const filename = `sample-${c.slug}-${key}.xlsx`;
       const rows = Array.from({ length: 6 }, (_, i) => {
         const [state, district, pincode] = PLACES[(n + i) % PLACES.length];
-        return { rowNumber: i + 2, schoolName: `Sample ${c.label} ${n}-${i + 1}, ${district}`, state, district, pincode, udise: `99${String(n).padStart(3, "0")}${String(i).padStart(6, "0")}`.slice(0, 11) };
+        return { rowNumber: i + 2, schoolName: `Sample ${c.name} ${n}-${i + 1}, ${district}`, state, district, pincode, udise: `99${String(n).padStart(3, "0")}${String(i).padStart(6, "0")}`.slice(0, 11) };
       });
       out.push({
         id: ID_BASE + 1000 + n, category: c.slug, key, status, filename, sha256: sha(filename), rows,
@@ -174,8 +184,11 @@ export function eventPlan(now, userIds) {
   return ev.map((e, i) => ({ ...e, id: ID_BASE + 100_000 + i }));
 }
 
+// The dry run connects to nothing, so it counts the datasets for the six categories every database starts with (migration 032);
+// each category an administrator added gets one more (the last history).
+const SIX = VERSION_PLAN.reduce((n, v) => n + v.length, 0);
 export const summary = () => ({
-  users: userPlan().length + 1, datasets: datasetPlan().length, datasetRows: datasetPlan().reduce((n, d) => n + d.rows.length, 0),
+  users: userPlan().length + 1, datasets: SIX, datasetRows: SIX * 6, categories: "read from the database (one more dataset per category an administrator added)",
   attachments: 7, loginEvents: "about 600 over the last 90 days",
 });
 
@@ -208,7 +221,7 @@ export async function seed(db, { now = new Date(), withAdmin = false, rounds = 1
   // datasets (a real live dataset is never displaced)
   const realLive = new Set((await db.query("SELECT category FROM service_datasets WHERE status = 'active' AND NOT (id BETWEEN $1 AND $2)", [ID_BASE, ID_END])).rows.map((r) => r.category));
   const cols = JSON.stringify([{ label: "School name" }, { label: "State" }, { label: "District" }, { label: "PIN code" }]);
-  const dsPlan = datasetPlan(now);
+  const dsPlan = datasetPlan(now, await readCategories(db));
   for (const d of dsPlan) {
     let status = d.status;
     if (status === "active" && realLive.has(d.category)) { status = "superseded"; report.realLiveKept.push(d.category); }

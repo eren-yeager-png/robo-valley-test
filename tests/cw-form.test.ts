@@ -125,6 +125,55 @@ describe("the form", () => {
   });
 });
 
+describe("1.9.0: administrators and moderators never see the member form", () => {
+  const SITE = { protocol: "https:", origin: "https://site.example", pathname: "/share-your-idea/", search: "", href: "https://site.example/share-your-idea/" };
+  const reviewer = (base: string) => ({ base, me: async () => ({ signedIn: true, reviewer: true, name: "M", type: "T" }), formConfig: async () => ({ sectors: SECTORS }), loginUrl: () => "#" });
+  it("nothing of the form shows; the whole page is sent on to the app's /contribute (it opens Moderation), with the link's context", async () => {
+    document.body.className = "rv-contrib-checking";
+    el = document.createElement("div"); document.body.appendChild(el);
+    const went: string[] = [];
+    const query = new URLSearchParams("sector=agriculture-dairy&field=milking-robots&source=directory&return_to=https%3A%2F%2Fsite.example%2Frobovalley-directory%2Fagriculture%2F");
+    await mount(el, { adapter: reviewer("https://app.example/") as never, location: SITE, query, navigate: (u: string) => went.push(u), fallbackMs: 60 } as never);
+    expect(went).toHaveLength(1);
+    const to = new URL(went[0]);
+    expect(to.origin + to.pathname).toBe("https://app.example/contribute");
+    expect(Object.fromEntries(to.searchParams)).toEqual({ sector: "agriculture-dairy", field: "milking-robots", source: "directory", return_to: "https://site.example/robovalley-directory/agriculture/", form: "https://site.example/share-your-idea/" });
+    expect(el.textContent!.trim()).toBe(""); // no heading, no frame, no message while the browser leaves
+    expect(el.querySelector("form, h2")).toBeNull();
+    expect(document.body.classList.contains("rv-contrib-checking")).toBe(true); // the page's own heading stays hidden too
+    // the last resort, only if the browser stayed: the note, with "Go to Moderation"
+    await new Promise((r) => setTimeout(r, 90));
+    expect(el.textContent).toContain(MESSAGES.reviewerCannot);
+    expect((Array.from(el.querySelectorAll("a")).find((a) => a.textContent === "Go to Moderation") as HTMLAnchorElement).href).toBe("https://app.example/admin/moderation");
+    expect(document.body.classList.contains("rv-contrib-checking")).toBe(false);
+    document.body.className = "";
+  });
+  it("while the browser is already leaving for Moderation (a slow answer), the fallback note never shows: nothing of the form is painted", async () => {
+    document.body.className = "rv-contrib-checking";
+    el = document.createElement("div"); document.body.appendChild(el);
+    await mount(el, { adapter: reviewer("https://app.example/") as never, location: SITE, query: new URLSearchParams("sector=agriculture-dairy"),
+      navigate: () => window.dispatchEvent(new Event("beforeunload")), fallbackMs: 40 } as never);
+    await new Promise((r) => setTimeout(r, 90));
+    expect(el.textContent!.trim()).toBe("");
+    expect(document.body.classList.contains("rv-contrib-checking")).toBe(true);
+    expect(document.body.classList.contains("rv-contrib-leaving")).toBe(true); // the stylesheet's 5-second safety reveal never comes
+    document.body.className = "";
+  });
+  it("a member: the page is shown at once (rv-contrib-checking removed) and nothing is redirected", async () => {
+    document.body.className = "rv-contrib-checking";
+    await open({ location: SITE, navigate: () => { throw new Error("must not navigate"); } });
+    expect(el.querySelector("form")).not.toBeNull();
+    expect(document.body.classList.contains("rv-contrib-checking")).toBe(false);
+    document.body.className = "";
+  });
+  it("without an app address (the standalone demo) the note shows at once, without a link to a Moderation that does not exist", async () => {
+    el = document.createElement("div"); document.body.appendChild(el);
+    await mount(el, { adapter: reviewer("") as never, query: new URLSearchParams(""), navigate: () => { throw new Error("must not navigate"); } } as never);
+    expect(el.textContent).toContain(MESSAGES.reviewerCannot);
+    expect(Array.from(el.querySelectorAll("a")).some((a) => a.textContent === "Go to Moderation")).toBe(false);
+  });
+});
+
 describe("signing in from a sector page's button, and coming back", () => {
   const SITE = "http://127.0.0.1:8099";
   const FROM = `${SITE}/robots-by-sector/agriculture-dairy/`;

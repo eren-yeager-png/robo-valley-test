@@ -40,7 +40,7 @@
 .rv-contribute-field .rv-contribute-btn svg { flex: none; }
 .rv-contribute-field .rv-contribute-btn.rv-contribute-btn--field { box-shadow: 0 4px 14px rgba(16, 70, 52, .16); }
 
-/* ---- the header: title on the left, the button on the right, sticky top-right while the page scrolls ---- */
+/* ---- the header (the app's pages): title on the left, the button on the right ---- */
 .rv-sector-title { margin: 0; font-size: 2rem; line-height: 1.2; font-weight: 700; color: #1F2937; overflow-wrap: anywhere; }
 .rv-sector-sub { margin: 6px 0 0; color: var(--muted, #4B5563); }
 .rv-sector-cta { visibility: visible !important; opacity: 1 !important; display: block !important; }
@@ -55,27 +55,35 @@
 /* the reviewer screens: one bar with the title and the button, sticky at the top */
 .rv-sector-headbar { position: -webkit-sticky; position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 0; margin: 0 0 16px; background: var(--rv-sector-bar-bg, #FFFFFF); }
 .rv-sector-headbar__text { flex: 1 1 320px; min-width: 0; }
-/* a page laid out by the theme (the website): a zero-height rail in the top-right of the article holds the button */
-.rv-has-sector-rail > .rv-sector-rail {
-  position: -webkit-sticky !important;
-  position: sticky !important;
-  top: calc(var(--wp-admin--admin-bar--height, 0px) + 16px) !important;
-  float: right !important;
-  width: 0 !important;
-  height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  z-index: 30 !important;
-  display: block !important;
+/* ---- THE heading row (sector.js attachHeading), one component for EVERY sector heading on the website: a sector page's title and
+   each sector's heading on a page that lists sectors, in Robots by Sector and in the RoboValley Directory. The heading and its grey
+   description on the left, the button on the right, vertically centred; long names wrap; on phones the button goes below the
+   description at full width (the media query at the end). ---- */
+.rv-sector-headrow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px 24px;
+  box-sizing: border-box;
+  width: 100%; /* also inside a theme's header that shrinks to its title (a flex or inline-block parent) */
+  flex: 1 1 100%;
+  max-width: 100%;
+  min-width: 0;
   visibility: visible !important;
   opacity: 1 !important;
 }
-.rv-sector-rail > .rv-sector-cta { position: absolute !important; top: 0 !important; right: 0 !important; }
-.rv-has-sector-rail .rv-sector-head,
-.rv-has-sector-rail .rv-fields-root { margin-right: calc(var(--rv-cta-width, 250px) + 24px); } /* the cards never go under the button */
+.rv-sector-headrow__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rv-sector-headrow__text > :first-child { margin-top: 0; }
+.rv-sector-headrow__text > :first-child:not(:last-child) { margin-bottom: 0; } /* the description sits right under its heading */
+.rv-sector-headrow__text > :last-child { margin-bottom: 0; }
+/* on a page that lists sectors, each sector's row is its own block, clear of the next one */
+.rv-sector-list-root .rv-sector-headrow { margin: 28px 0; }
+.rv-sector-headrow__text > :not(:first-child) { margin: 6px 0 0; color: var(--muted, #6B7280); }
+.rv-sector-headrow__cta { flex: 0 0 auto; max-width: 100%; }
 
 /* the current form's own header button (rv-contribution-v2, when it is on) would be a second one: this page's header button replaces it */
-.rv-has-sector-rail .rv-c2-sector-cta { display: none !important; }
+.rv-has-sector-heading .rv-c2-sector-cta { display: none !important; }
 
 /* ---- the content cards and long content ---- */
 /* the page's own colours when it has them (the app's light and dark themes: --surface, --line, --fg, --muted, --teal), else white cards */
@@ -119,7 +127,8 @@
 .rv-cf-clip-x { overflow-x: clip !important; }
 .rv-cf-clip-y { overflow-y: clip !important; }
 
-/* ---- phones and tablets: the button below the title at full width; the field buttons full width at the bottom of their field ---- */
+/* ---- phones and tablets: the button below the title (and its description) at full width; the field buttons full width at the bottom
+   of their field ---- */
 @media (max-width: 921px) {
   .rv-sector-grid { grid-template-columns: minmax(0, 1fr); }
   .rv-sector-aside { position: static; order: -1; }
@@ -127,14 +136,10 @@
   .rv-sector-grid > .rv-sector-main > .rv-sector-head { order: -2; }
   .rv-sector-aside .rv-contribute-btn.rv-contribute-btn--header,
   .rv-sector-headbar .rv-contribute-btn.rv-contribute-btn--header,
-  .rv-sector-rail .rv-contribute-btn.rv-contribute-btn--header { width: 100% !important; }
+  .rv-sector-headrow .rv-contribute-btn.rv-contribute-btn--header { width: 100% !important; white-space: normal; }
   .rv-sector-headbar .rv-sector-cta { flex: 1 1 100%; }
-  .rv-has-sector-rail { display: flex !important; flex-direction: column !important; }
-  .rv-has-sector-rail > * { order: 3; }
-  .rv-has-sector-rail > .rv-sector-head, .rv-has-sector-rail > .entry-header { order: 1; }
-  .rv-has-sector-rail > .rv-sector-rail { order: 2; position: static !important; float: none !important; width: auto !important; height: auto !important; margin: 0 0 16px !important; }
-  .rv-sector-rail > .rv-sector-cta { position: static !important; }
-  .rv-has-sector-rail .rv-sector-head, .rv-has-sector-rail .rv-fields-root { margin-right: 0; }
+  .rv-sector-headrow { flex-direction: column !important; align-items: stretch !important; }
+  .rv-sector-headrow__cta { flex: 1 1 auto; width: 100%; }
   .rv-contribute-field { bottom: 0 !important; }
   .rv-contribute-field .rv-contribute-btn.rv-contribute-btn--field { width: 100% !important; border-radius: 10px !important; }
 }

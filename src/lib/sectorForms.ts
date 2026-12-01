@@ -5,10 +5,10 @@
 //   * Switching a robot type off hides it from the Contribute form (P3), but a contribution that already chose it keeps showing it.
 //   * Contribution Portal (migration 030): a robot type is a sector's "field", with a status (active, hidden = switched off, archived =
 //     kept for its contributions and out of every list members see), a description, an icon and a source (admin, member = from a
-//     member's suggestion, plugin = registered by a WordPress plugin). A field can be DELETED only when no contribution uses it
-//     (any status, the current form or Share Your Idea) and no plugin manages it; otherwise Archive is offered. The database refuses
-//     both too (025's link, 030's link and trigger). Every change writes an Audit Log row. Before 030 the new parts answer
-//     NOT_SET_UP and the rest works as before.
+//     member's suggestion). A field can be DELETED only when no contribution uses it (any status, the current form or Share Your
+//     Idea); otherwise Archive is offered. The database refuses it too (025's and 030's links). Every change writes an Audit Log row.
+//     Before 030 the new parts answer NOT_SET_UP and the rest works as before. (Fields a WordPress plugin once added are normal
+//     fields since migration 033: the admin Plugins module was removed.)
 //   * The name is what the robot card on the sector page says (P4 matches card headings to these names). It is unique within its
 //     sector, ignoring capitals and extra spaces. The slug (the ?robot= link code from P3) is made from the name once, when the
 //     robot is added, and never changes, so links keep working when a name is corrected.
@@ -38,13 +38,13 @@ const NO_ROBOT = (): Fail => fail(404, "NOT_FOUND", "We could not find that robo
 /** archived, icon, color: migration 030 (false / "" before it). */
 export type SectorFormRow = { slug: string; name: string; active: boolean; robots: number; activeRobots: number; archived: boolean; icon: string; color: string };
 export type FieldStatus = "active" | "hidden" | "archived";
-export type FieldSource = "admin" | "member" | "plugin";
+export type FieldSource = "admin" | "member";
 export const FIELD_STATUSES: readonly FieldStatus[] = ["active", "hidden", "archived"];
 export const FIELD_DESCRIPTION_MAX = 500;
 export type RobotType = {
   id: number; slug: string; name: string; active: boolean; order: number; updatedAt: string;
-  /** migration 030 (before it: status from active, source "admin", no plugin, description or icon) */
-  status: FieldStatus; source: FieldSource; pluginKey: string | null; description: string; icon: string;
+  /** migration 030 (before it: status from active, source "admin", no description or icon) */
+  status: FieldStatus; source: FieldSource; description: string; icon: string;
 };
 export type SectorForm = { sector: { slug: string; name: string; active: boolean }; robots: RobotType[]; robotsReady: boolean };
 
@@ -79,11 +79,11 @@ const toRobot = (r: any): RobotType => ({
   id: Number(r.id), slug: r.slug, name: r.name, active: r.is_active === true, order: Number(r.sort_order),
   updatedAt: new Date(r.updated_at).toISOString(),
   status: (FIELD_STATUSES as readonly string[]).includes(r.status) ? r.status : r.is_active === true ? "active" : "hidden",
-  source: r.source === "member" || r.source === "plugin" ? r.source : "admin", pluginKey: r.plugin_key ?? null,
+  source: r.source === "member" ? "member" : "admin", // a field a plugin once added (before migration 033) is a normal field
   description: String(r.description ?? ""), icon: String(r.icon ?? ""),
 });
 const COLS = "id, slug, name, is_active, sort_order, updated_at";
-const COLS_030 = `${COLS}, status, source, plugin_key, description, icon`;
+const COLS_030 = `${COLS}, status, source, description, icon`;
 
 /** A sector's robot types in order, with 030's columns when they are there. */
 async function readRobots(db: Db, sectorId: number): Promise<RobotType[]> {
@@ -396,48 +396,24 @@ export async function insertSuggestedField(c: Db, o: { sectorId: number; name: s
   return { ok: true, id, slug };
 }
 
-/**
- * Contribution Portal, Phase C (pluginRegistry.ts, inside its transaction): adds a field a WordPress plugin registered, at the end of the
- * sector's list, with the source "plugin" and the plugin's key. Never duplicates and never takes an admin's field: when the sector already
- * has a field with that link code or that name, nothing is created and the clash is answered (the plugin's field is then "skipped").
- */
-export async function insertPluginField(c: Db, o: { sectorId: number; slug: string; name: string; description: string; pluginKey: string; active: boolean }):
-  Promise<{ ok: true; id: number } | { ok: false; clash: "slug" | "name" | "limit"; with: string }> {
-  const have = (await c.query("SELECT id, slug, name, sort_order FROM sector_robot_types WHERE sector_id = $1 FOR UPDATE", [o.sectorId])).rows;
-  const key = (n: string) => n.replace(/\s+/g, " ").toLowerCase();
-  const bySlug = have.find((r) => r.slug === o.slug);
-  if (bySlug) return { ok: false, clash: "slug", with: String(bySlug.name) };
-  const byName = have.find((r) => key(r.name) === key(o.name));
-  if (byName) return { ok: false, clash: "name", with: String(byName.name) };
-  if (have.length >= ROBOTS_PER_SECTOR) return { ok: false, clash: "limit", with: "" };
-  const order = have.reduce((m, r) => Math.max(m, Number(r.sort_order)), 0) + 10;
-  const id = Number((await c.query(
-    "INSERT INTO sector_robot_types (sector_id, slug, name, sort_order, description, source, plugin_key, status) VALUES ($1, $2, $3, $4, $5, 'plugin', $6, $7) RETURNING id",
-    [o.sectorId, o.slug, o.name, order, o.description || null, o.pluginKey, o.active ? "active" : "hidden"])).rows[0].id);
-  return { ok: true, id };
-}
-
-/** Phase C: switches these fields from one status to another (only the ones still in `from`); answers the ids it changed. */
-export async function setFieldsStatus(c: Db, ids: number[], from: FieldStatus[], to: FieldStatus): Promise<number[]> {
-  if (!ids.length) return [];
-  const { rows } = await c.query(
-    "UPDATE sector_robot_types SET status = $3, updated_at = now() WHERE id = ANY($1::int[]) AND status = ANY($2::varchar[]) RETURNING id", [ids, from, to]);
-  return rows.map((r) => Number(r.id));
-}
-
-/** Phase C: the name, link code and status of these fields (id -> details), for the Plugins page and the sync. */
-export async function fieldDetails(db: Db, ids: number[]): Promise<Map<number, { name: string; slug: string; status: FieldStatus }>> {
-  const out = new Map<number, { name: string; slug: string; status: FieldStatus }>();
+/** The field (robot type link code) each of these items sent with the current form chose (contribution_scopes, migration 025):
+ *  item id -> slug, for Moderation's Field filter. A database without those tables answers an empty map. */
+export async function fieldSlugsOfContributions(db: Db, ids: number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
   if (!ids.length) return out;
-  for (const r of (await db.query("SELECT id, name, slug, status FROM sector_robot_types WHERE id = ANY($1::int[])", [ids])).rows) {
-    out.set(Number(r.id), { name: String(r.name), slug: String(r.slug), status: r.status as FieldStatus });
+  try {
+    const { rows } = await db.query(
+      "SELECT cs.contribution_id, rt.slug FROM contribution_scopes cs JOIN sector_robot_types rt ON rt.id = cs.robot_type_id WHERE cs.contribution_id = ANY($1::bigint[])", [ids]);
+    for (const r of rows) out.set(Number(r.contribution_id), String(r.slug));
+  } catch (e) {
+    if (code(e) !== "42P01" && code(e) !== "42703") throw e;
   }
   return out;
 }
 
 /**
- * Deletes one field (robot type) of a sector, only when no contribution of any status uses it and no plugin manages it; otherwise it
- * answers why and offers Archive. The database refuses both cases too. Writes an Audit Log row (030).
+ * Deletes one field (robot type) of a sector, only when no contribution of any status uses it; otherwise it answers why and offers
+ * Archive. The database refuses it too. Writes an Audit Log row (030).
  */
 export async function deleteRobotType(db: Db, adminId: number, sectorSlug: string, robotId: number, adminName = ""): Promise<{ ok: true; robots: RobotType[] } | Fail> {
   try {
@@ -446,13 +422,13 @@ export async function deleteRobotType(db: Db, adminId: number, sectorSlug: strin
     const list = await readRobots(db, s.id);
     const cur = list.find((r) => r.id === robotId);
     if (!cur) return NO_ROBOT();
-    if (cur.source === "plugin") return fail(409, "PLUGIN_MANAGED", `"${cur.name}" is managed by a plugin (${cur.pluginKey ?? "plugin"}) and cannot be deleted. Hide or archive it instead.`);
     const uses = await fieldUses(db, s, cur);
     if (uses > 0) return fail(409, "IN_USE", `Can't delete "${cur.name}": ${uses} contribution${uses === 1 ? " uses" : "s use"} this field. Archive it instead.`);
     try {
       await db.query("DELETE FROM sector_robot_types WHERE id = $1 AND sector_id = $2", [robotId, s.id]);
     } catch (e) {
-      // a contribution or a plugin claimed it in the meantime: the database refused (025's / 030's link, 030's trigger)
+      // a contribution claimed it in the meantime: the database refused (025's / 030's link; before migration 033 also the old
+      // rule that kept a plugin's field)
       if (code(e) === "23503" || code(e) === "23514") return fail(409, "IN_USE", `Can't delete "${cur.name}" now: something uses it. Archive it instead.`);
       throw e;
     }

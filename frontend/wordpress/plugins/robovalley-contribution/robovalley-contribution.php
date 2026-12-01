@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.8.0
+ * Version: 1.9.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -29,17 +29,18 @@
  * the contribute flow that is live (the current form, or "Share Your Idea" once switched over) with the sector (and the field) filled
  * in. A per-field off switch on the settings page is the only way to hide a field's button.
  *
- * EVERY "CONTRIBUTE" BUTTON GOES THROUGH THE APP (1.8.0): the sector header button, the field buttons, the current form's own
- * "Contribute to this sector" button and the "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin,
- * through its rv_contribute_button_url filter; that file is not changed) link to the app's /contribute address with the form they
- * open (?form=) and their sector and field. The app reads the visitor's sign-in on the server: administrators land on Admin >
- * Sector Forms (that sector and field), moderators on Moderation (that sector), members on the same form as before, and signed-out
- * visitors sign in first and are then routed the same way. Without the app address the buttons keep pointing at the form.
+ * EVERY "CONTRIBUTE" BUTTON GOES THROUGH THE APP (1.8.0, routing 1.9.0): the sector header button, the field buttons, the current
+ * form's own "Contribute to this sector" button, the "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin,
+ * through its rv_contribute_button_url filter; that file is not changed) and the sector bar's "+ Suggest a field" link to the app's
+ * /contribute address with the form they open (?form=) and their sector and field (and source=directory on a RoboValley Directory
+ * page). The app reads the visitor's sign-in on the server: administrators land on Admin > Moderation (that sector and field, or every
+ * sector when the button has none), moderators on Moderation (that sector, within the sectors they review), members on the same form
+ * as before with the sector (and field) filled in, and signed-out visitors sign in first and are then routed the same way. Without the
+ * app address the buttons keep pointing at the form.
  *
- * FIELDS ADDED BY OTHER PLUGINS (1.6.0, plugin-fields.php): another plugin registers its fields per sector with
- * rv_contribution_register_fields() (or the rv_contribution_plugin_fields filter); this plugin sends the list to the RoboValley app,
- * signed with RV_CONTRIBUTION_SYNC_SECRET (wp-config.php), and the portal's Plugins page shows them. Deactivating that plugin hides its
- * fields from members, deleting it archives them; contributions always keep their fields. A plugin can never publish or moderate.
+ * FIELDS ADDED BY OTHER PLUGINS get Contribute buttons like every field (sector-buttons.php, the data-rv-field contract). 1.6.0-1.8.0
+ * also reported those plugins and their state to the app's admin Plugins page; that page and the reporting were removed in 1.9.0
+ * (rv_contribution_register_fields() stays, doing nothing, so a plugin that still calls it keeps working).
  *
  * UPGRADES: the settings this plugin keeps are versioned (option rvd_db_version). rv_contrib_upgrade() brings them up to date on
  * activation and, when the stored version is older than this file's, on plugins_loaded: nothing to run by hand. The plugin has no
@@ -51,14 +52,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.8.0';
+const RV_CONTRIB_VERSION = '1.9.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
-const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: 1.6.0, plugin fields)
+const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
 const RV_CONTRIB_DB_OPTION  = 'rvd_db_version';
 
 require_once __DIR__ . '/sector-buttons.php'; // the header button and the field buttons of the sector pages: the one injection hook
-require_once __DIR__ . '/plugin-fields.php';  // fields that other plugins add to sectors (1.6.0)
+
+if ( ! function_exists( 'rv_contribution_register_fields' ) ) {
+	/**
+	 * Kept so that a plugin which still calls it keeps working. 1.6.0-1.8.0 sent the fields registered here to the app's admin Plugins
+	 * page, which was removed in 1.9.0: it does nothing now. A plugin's sections on a sector page get their Contribute buttons from
+	 * sector-buttons.php like every other field.
+	 *
+	 * @param string $plugin_key Unused.
+	 * @param array  $args       Unused.
+	 * @return bool  Always false (nothing is registered).
+	 */
+	function rv_contribution_register_fields( $plugin_key = '', $args = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- kept for callers
+		return false;
+	}
+}
 
 /*
  * THE CONTRIBUTE FORM, BUILT IN (1.7.0). The former separate plugin "RoboValley Contribution (v2)" ships in this plugin's
@@ -133,10 +148,9 @@ add_action(
 function rv_contrib_upgrade() {
 	$from = (int) get_option( RV_CONTRIB_DB_OPTION, '1' );
 	if ( $from < 2 ) {
-		// 1.6.0: the plugin field registry's own state (the last sync, which plugin file registered which key, deleted plugins to report)
-		add_option( 'rv_contrib_plugin_sync', array(), '', false );
-		add_option( 'rv_contrib_plugin_files', array(), '', false );
-		add_option( 'rv_contrib_uninstalled', array(), '', false );
+		// 1.6.0-1.8.0 added the state of the plugin field reporting here (rv_contrib_plugin_sync, rv_contrib_plugin_files,
+		// rv_contrib_uninstalled). 1.9.0 removed that reporting, so nothing is added any more; a site that has those options keeps
+		// them untouched (this step only ever adds) and uninstall.php deletes them.
 	}
 	if ( (string) get_option( RV_CONTRIB_DB_OPTION, '' ) !== RV_CONTRIB_DB_VERSION ) {
 		update_option( RV_CONTRIB_DB_OPTION, RV_CONTRIB_DB_VERSION, false );
@@ -160,8 +174,9 @@ function rv_contrib_app_url() {
 
 /**
  * A "contribute" button's address (1.8.0): the app's /contribute with the form the button opens (?form=) and the button's context
- * (?sector=, ...), so the app routes by role on the server: administrators to Sector Forms, moderators to Moderation, members to
- * $form exactly as before. Without the app address: $form itself, with the same context. Values are encoded here.
+ * (?sector=, ?field=, ?kind=, ?source=, ...), so the app routes by role on the server (1.9.0): administrators to Admin > Moderation,
+ * moderators to Moderation (their sectors), members to $form exactly as before, visitors to sign in first. Without the app address:
+ * $form itself, with the same context. Values are encoded here. THE one helper for every contribute button of the website.
  */
 function rv_contrib_route_url( $form, $args = array() ) {
 	$args = array_map( 'rawurlencode', array_filter( array_map( 'strval', (array) $args ), 'strlen' ) );
@@ -173,14 +188,57 @@ function rv_contrib_route_url( $form, $args = array() ) {
 }
 
 /* The "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin) goes through the app too (1.8.0): its own
-   address stays the form members open, and on a Robots by Sector page the button carries that sector. */
+   address stays the form members open; on a sector page the button carries that sector, and on a RoboValley Directory page
+   source=directory (1.9.0). */
 add_filter(
 	'rv_contribute_button_url',
 	function ( $url ) {
-		$sector = function_exists( 'rv_contrib_fields_page_slug' ) ? rv_contrib_fields_page_slug() : '';
-		return rv_contrib_route_url( (string) $url, '' !== $sector ? array( 'sector' => $sector ) : array() );
+		$c    = function_exists( 'rv_contrib_sector_context' ) ? rv_contrib_sector_context() : null;
+		$args = array();
+		if ( $c && 'page' === $c['kind'] && '' !== $c['slug'] ) {
+			$args['sector'] = $c['slug'];
+		}
+		if ( $c && 'directory' === $c['group'] ) {
+			$args['source'] = 'directory';
+		}
+		return rv_contrib_route_url( (string) $url, $args );
 	},
 	20
+);
+
+/* "+ Suggest a field" in the sector bar goes through the app like every contribute button (1.9.0). The RV Sector Bar prints it once
+   in each tab: a sign-in link for visitors, or a button that opens the bar's own suggestion form for members. Both become one link to
+   the app's /contribute with kind=Suggestion, the page's sector, source=directory in the RoboValley Directory tab and the page to come
+   back to; the app then routes by role (administrators and moderators to Moderation, members to the form as a Suggestion, visitors to
+   sign in first). "+ Add new field" (the bar's own editor, for WordPress administrators) is left as it is, and without the app address
+   the bar keeps its own behaviour. Priority 30: after the must-use plugin adds "+ Contribution" (20). */
+add_filter(
+	'do_shortcode_tag',
+	function ( $output, $tag ) {
+		if ( 'rv_sector_bar' !== $tag || '' === rv_contrib_app_url() || false === strpos( (string) $output, 'rv-suggest' ) ) {
+			return $output;
+		}
+		$c      = function_exists( 'rv_contrib_sector_context' ) ? rv_contrib_sector_context() : null;
+		$sector = ( $c && 'page' === $c['kind'] ) ? $c['slug'] : '';
+		$back   = home_url( add_query_arg( array() ) );
+		return (string) preg_replace_callback(
+			'#(<div class="rv-group"[^>]*\sdata-group="([a-z0-9_-]+)"[^>]*>)(.*?)(</div>)#s',
+			function ( $m ) use ( $sector, $back ) {
+				$args = array(
+					'kind'      => 'Suggestion',
+					'sector'    => $sector,
+					'source'    => 'directory' === $m[2] ? 'directory' : '',
+					'return_to' => esc_url_raw( $back ),
+				);
+				$link = '<a class="rv-pill rv-suggest" href="' . esc_url( rv_contrib_route_url( rv_contrib_fields_form_url(), $args ) ) . '" data-group="' . esc_attr( $m[2] ) . '" data-rv-routed="1">+ Suggest a field</a>';
+				$body = preg_replace( '#<a class="rv-pill rv-suggest" href="[^"]*">\+ Suggest a field</a>|<button type="button" class="rv-pill rv-suggest"[^>]*>\+ Suggest a field</button>#', $link, $m[3], 1 );
+				return $m[1] . $body . $m[4];
+			},
+			(string) $output
+		);
+	},
+	30,
+	2
 );
 
 /** The ONE switch-over setting. Off unless an administrator turned it on. */
@@ -271,6 +329,37 @@ function rv_contrib_on_our_page() {
 	$post = get_post();
 	return $post && ( has_shortcode( $post->post_content, 'rv_contribution_form' ) || has_shortcode( $post->post_content, 'rv_community_ideas' ) );
 }
+
+/* 1.9.0: the "Share Your Idea" page carries rv-contrib-checking until the form knows who is signed in, so the page's own heading is
+   hidden with the form: an administrator or moderator is sent on (to the app's /contribute, which opens Moderation) before seeing
+   any of it; the form's script removes the class for everyone else. The rule that hides it is printed in that page's head only (the
+   plugin's stylesheet never restyles the theme: every rule of it is scoped under .rv-app), and shows the heading after 5 seconds
+   anyway if the script never runs. */
+function rv_contrib_is_form_page() {
+	if ( ! is_singular() ) {
+		return false;
+	}
+	$post = get_post();
+	return $post && has_shortcode( $post->post_content, 'rv_contribution_form' );
+}
+add_filter(
+	'body_class',
+	function ( $classes ) {
+		if ( rv_contrib_is_form_page() ) {
+			$classes[] = 'rv-contrib-checking';
+		}
+		return $classes;
+	}
+);
+add_action(
+	'wp_head',
+	function () {
+		if ( rv_contrib_is_form_page() ) {
+			// rv-contrib-leaving: a reviewer is on the way to Moderation, so the 5-second reveal never comes
+			echo '<style id="rv-contrib-checking-css">body.rv-contrib-checking .entry-header,body.rv-contrib-checking .entry-title{visibility:hidden;animation:rv-contrib-reveal 0s 5s forwards}@keyframes rv-contrib-reveal{to{visibility:visible}}body.rv-contrib-leaving .entry-header,body.rv-contrib-leaving .entry-title{visibility:hidden!important;animation:none!important}</style>' . "\n";
+		}
+	}
+);
 
 /* Our pages are personal (the form) or live (published ideas): never cached by WordPress caches or LiteSpeed. */
 add_action(
@@ -393,6 +482,14 @@ add_action(
 				$to = add_query_arg( $arg, rawurlencode( $u ), $to );
 			}
 		}
+		// 1.9.0: the kind ("+ Suggest a field" opens a Suggestion) and source=directory (a RoboValley Directory page), exact values only
+		$kind = isset( $_GET['kind'] ) ? (string) wp_unslash( $_GET['kind'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with a fixed list
+		if ( in_array( $kind, array( 'New idea', 'Modification', 'Suggestion', 'Enhancement of existing feature' ), true ) ) {
+			$to = add_query_arg( 'kind', rawurlencode( $kind ), $to );
+		}
+		if ( isset( $_GET['source'] ) && 'directory' === (string) wp_unslash( $_GET['source'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with one value
+			$to = add_query_arg( 'source', 'directory', $to );
+		}
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
@@ -473,6 +570,5 @@ function rv_contrib_settings_page() {
 	echo rv_contrib_fields_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
 	submit_button();
 	echo '</form>';
-	echo rv_contrib_plugin_fields_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts
 	echo '</div>';
 }

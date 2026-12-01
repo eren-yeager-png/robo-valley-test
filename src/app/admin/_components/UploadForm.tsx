@@ -1,8 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { byCategoryName } from "../../../lib/categoryName";
 import ActivateButton from "./ActivateButton";
+import AddCategoryDialog from "./AddCategoryDialog";
 
 type Category = { slug: string; name: string };
 type Mode = "dataset" | "file";
@@ -19,6 +21,7 @@ const DATASET_EXT = [".xlsx", ".csv"];
 const FILE_EXT = [".xlsx", ".csv", ".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt"];
 const DATASET_MAX = 4 * 1024 * 1024; // keep equal to MAX_FILE_BYTES in src/lib/spreadsheet/parse.ts (Vercel refuses bodies over 4.5 MB) // the server enforces the real limits; these only give instant feedback
 const FILE_MAX = 4 * 1024 * 1024;
+const NEED_CATEGORY = "Choose which category this data belongs to.";
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(n < 1048576 ? 2 : 1)} MB`;
 
@@ -49,11 +52,20 @@ function UploadReport({ report: r }: { report: Report }) {
   );
 }
 
+/**
+ * `categories` are the active categories, alphabetical (the page reads them from service_categories, sorted with byCategoryName). The
+ * page is for administrators only, so the "+ Add Category" button beside the dropdown is too; a category added there joins the dropdown
+ * at once, in its alphabetical place, and is chosen.
+ */
 export default function UploadForm({ categories, initialCategory, filesReady }: { categories: Category[]; initialCategory: string; filesReady: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [mode, setMode] = useState<Mode>("dataset");
+  const [cats, setCats] = useState<Category[]>(categories); // already in order: re-sorting here could differ from the server's render
   const [category, setCategory] = useState(initialCategory);
+  const [adding, setAdding] = useState(false);
+  const [toast, setToast] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,6 +77,21 @@ export default function UploadForm({ categories, initialCategory, filesReady }: 
 
   const allowed = mode === "dataset" ? DATASET_EXT : FILE_EXT;
   const max = mode === "dataset" ? DATASET_MAX : FILE_MAX;
+
+  useEffect(() => { // the toast goes away by itself after a few seconds
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  function closeAdd() { setAdding(false); addButton.current?.focus(); }
+  function added(c: Category) {
+    setCats((list) => [...list.filter((x) => x.slug !== c.slug), c].sort(byCategoryName));
+    setCategory(c.slug);
+    if (problem === NEED_CATEGORY) setProblem(""); // the category it asked for is chosen now
+    setToast(`Category '${c.name}' added`);
+    closeAdd();
+  }
 
   function reset(keepMode = true) {
     setFile(null); setProblem(""); setPct(0); setDataset(null); setStored(null); setLive(false); setUnchanged("");
@@ -91,7 +118,7 @@ export default function UploadForm({ categories, initialCategory, filesReady }: 
   function send() {
     const err = check(file);
     if (err || !file) { setProblem(err); return; }
-    if (mode === "dataset" && !category) { setProblem("Choose which category this data belongs to."); return; }
+    if (mode === "dataset" && !category) { setProblem(NEED_CATEGORY); return; }
     setBusy(true); setProblem(""); setPct(0); setDataset(null); setStored(null); setLive(false); setUnchanged("");
     const form = new FormData();
     form.append("file", file);
@@ -137,9 +164,10 @@ export default function UploadForm({ categories, initialCategory, filesReady }: 
               <label>Category
                 <select value={category} onChange={(e) => setCategory(e.target.value)} disabled={busy}>
                   <option value="">Choose a category…</option>
-                  {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  {cats.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                 </select>
               </label>
+              <button ref={addButton} type="button" className="btn primary" aria-haspopup="dialog" onClick={() => setAdding(true)} disabled={busy}>+ Add Category</button>
             </div>
           )}
           <div className="adm-drop">
@@ -189,6 +217,10 @@ export default function UploadForm({ categories, initialCategory, filesReady }: 
           {stored.warning && <div className="adm-note setup" role="status"><strong>Heads up</strong>{stored.warning}</div>}
         </section>
       )}
+
+      {/* outside the upload form: the dialog has a form of its own */}
+      {adding && <AddCategoryDialog existing={cats} onCancel={closeAdd} onAdded={added} />}
+      <div className="adm-toasts" role="status" aria-live="polite">{toast && <div className="adm-toast">{toast}</div>}</div>
     </div>
   );
 }

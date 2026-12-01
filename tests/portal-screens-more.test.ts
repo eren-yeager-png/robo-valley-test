@@ -111,7 +111,7 @@ describe("View as and the field buttons", () => {
   it("Sector Forms: every field's Contribute link carries the sector and the field", async () => {
     await sectorForms(el, {
       adapter: { sectorForms: async () => ({ sectors: [{ slug: "education", name: "Education", active: true, fields: 1, suggestions: 0 }], sector: { slug: "education", name: "Education", active: true },
-        fields: [{ id: 7, slug: "lab-robots", name: "Lab robots", active: true, order: 1, source: "admin", pluginName: "", contributions: 3 }], suggestions: [], questionsOn: 2, robotsReady: true }) },
+        fields: [{ id: 7, slug: "lab-robots", name: "Lab robots", active: true, order: 1, source: "admin", contributions: 3 }], suggestions: [], questionsOn: 2, robotsReady: true }) },
       form: "https://site.example/contribute-now/", returnTo: "https://app.example/admin/sector-forms", questionsPath: "/admin/sector-forms",
     });
     await settle();

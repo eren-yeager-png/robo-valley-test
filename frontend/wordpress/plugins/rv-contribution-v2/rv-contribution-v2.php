@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution (v2)
  * Description: The new Contribute form for the Contribution and Contributor pages. It only renders the form and talks to the RoboValley app; it stores nothing in WordPress. Nothing changes until RV_CONTRIBUTION_V2 is set to true in wp-config.php.
- * Version: 0.1.16
+ * Version: 0.1.17
  * Requires PHP: 7.4
  * Author: RoboValley
  *
@@ -37,7 +37,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_C2_VERSION = '0.1.16';
+const RV_C2_VERSION = '0.1.17';
 
 /** A WordPress administrator? They review contributions in the app, so the form and the buttons are hidden from them (display only). */
 function rv_c2_is_wp_admin() {
@@ -103,9 +103,9 @@ function rv_c2_markup( $sign_out = true ) {
 	}
 	if ( ! $sign_out ) {
 		$html = str_replace( RV_C2_SIGN_OUT_BUTTON, '', $html );
-		$html = str_replace( '<div class="rv-c2" id="rv-c2">', '<div class="rv-c2" id="rv-c2" data-sign-out="no">', $html );
+		$html = str_replace( '<div class="rv-c2 rv-c2-checking" id="rv-c2">', '<div class="rv-c2 rv-c2-checking" id="rv-c2" data-sign-out="no">', $html );
 	}
-	return $html;
+	return RV_C2_CHECKING_CSS . $html;
 }
 
 function rv_c2_enqueue() {
@@ -148,6 +148,31 @@ add_action(
 	function () {
 		if ( rv_c2_is_target_page() && ! rv_c2_is_wp_admin() ) {
 			rv_c2_enqueue();
+		}
+	}
+);
+
+/* 0.1.17: the page carries rv-c2-checking until the form knows who is signed in, so the page's own heading is hidden together with
+   the panel; the form's script removes it (an administrator or moderator is sent on first). The rule that hides them goes out with the
+   form's markup (RV_C2_CHECKING_CSS: the form's stylesheet only ever styles the form) and shows everything after 5 seconds if the
+   script never runs. */
+const RV_C2_CHECKING_CSS = '<style id="rv-c2-checking-css">body.rv-c2-checking .entry-header,body.rv-c2-checking .entry-title,.rv-c2.rv-c2-checking{visibility:hidden;animation:rv-c2-reveal 0s 5s forwards}@keyframes rv-c2-reveal{to{visibility:visible}}body.rv-c2-leaving .entry-header,body.rv-c2-leaving .entry-title,.rv-c2.rv-c2-leaving{visibility:hidden!important;animation:none!important}</style>'; // rv-c2-leaving: a reviewer is on the way to Moderation, so the 5-second reveal never comes
+add_filter(
+	'body_class',
+	function ( $classes ) {
+		if ( rv_c2_is_target_page() && ! rv_c2_is_wp_admin() ) {
+			$classes[] = 'rv-c2-checking';
+		}
+		return $classes;
+	}
+);
+/* ...and the rule in the page's <head>: the theme prints the page heading BEFORE the content, so a rule that only came with the form's
+   markup would arrive after the heading was painted. */
+add_action(
+	'wp_head',
+	function () {
+		if ( rv_c2_is_target_page() && ! rv_c2_is_wp_admin() ) {
+			echo RV_C2_CHECKING_CSS . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a fixed string
 		}
 	}
 );

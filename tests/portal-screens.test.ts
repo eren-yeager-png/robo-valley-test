@@ -44,7 +44,7 @@ async function world() {
   await mod.act(c.id, "send_request", { rowVersion: (await it(c.id)).rowVersion, proposed: (await it(c.id)).proposed, notes: "" });
   await adm.act(c.id, "preview", { rowVersion: (await it(c.id)).rowVersion, version: 1 });
   await adm.publish(c.id, { rowVersion: (await it(c.id)).rowVersion });
-  data = createDemoPortal(mock, { formItems: FORM_ITEMS, suggestions: SUGG, plugins: { "local-dealers": "Acme Dealer Directory" } });
+  data = createDemoPortal(mock, { formItems: FORM_ITEMS, suggestions: SUGG });
   return { a: a.id, b: b.id, c: c.id };
 }
 const fresh = () => { document.body.innerHTML = '<div class="rv"><div class="adm rvd-adm"><div id="m"></div></div></div>'; el = document.getElementById("m")!; };
@@ -99,7 +99,7 @@ describe("Moderation", () => {
     await settle();
     expect($(".rv-pp-title").textContent).toBe(MOD_TITLE);
     expect($(".rv-pp-head .rv-pp-desc").textContent).toBe(MOD_DESC);
-    expect($$(".rv-sg-card").map((c) => c.getAttribute("data-sector"))).toEqual(["agriculture-dairy", "education", "healthcare"]);
+    expect($$(".rv-sg-card").map((c) => c.getAttribute("data-sector"))).toEqual(["", "agriculture-dairy", "education", "healthcare"]); // "All sectors" first
     expect($('.rv-sg-card[data-sector="education"]').getAttribute("aria-pressed")).toBe("true");
     expect($(".rv-pp-panel__title").textContent).toBe("Contributors for Education");
     expect($(".rv-pp-panel .rv-pp-desc").textContent).toBe(PANEL_SUB);
@@ -109,6 +109,21 @@ describe("Moderation", () => {
     expect(rows.some((r) => r.textContent!.includes("Current form"))).toBe(true);
     expect(rows.some((r) => r.textContent!.includes("Share Your Idea"))).toBe(true);
     expect($(".rv-pp-panel__head .rv-contribute-btn--header")).not.toBeNull();
+  });
+  it("All sectors (a contribute button without a sector): every sector's contributions in one list, each row naming its sector; a Field filter", async () => {
+    await moderation(el, { adapter: data.as("admin"), form: "#form", sector: "all" });
+    await settle();
+    expect($('.rv-sg-card[data-sector=""]').getAttribute("aria-pressed")).toBe("true");
+    expect($(".rv-pp-panel__title").textContent).toBe("Contributors in all your sectors");
+    const subs = $$("tbody tr .rv-pp-sub").map((x) => x.textContent!);
+    expect(new Set(subs.map((t) => t.split(" · ").pop())).size).toBeGreaterThan(1); // rows of more than one sector, each with its sector's name
+    expect($('select[data-f="field"]')).not.toBeNull();
+    expect($(".rv-pp-panel__head .rv-contribute-btn--header")).not.toBeNull();
+  });
+  it("a field from a contribute button preselects the Field filter", async () => {
+    await moderation(el, { adapter: data.as("admin"), form: "#form", sector: "agriculture-dairy", field: "milking-robots" } as never);
+    await settle();
+    expect(($('select[data-f="field"]') as HTMLSelectElement).value).toBe("milking-robots");
   });
   // Phase B (migration 030; the demo's data has it): approving is its own step, then the Moderator sends the publishing request
   it("Approve as-is makes a Share Your Idea idea Approved (blue); Send publish request to Admin makes it Publish requested; never a Publish button", async () => {
@@ -168,7 +183,9 @@ describe("Moderation", () => {
     await settle();
     const ro = $(".rv-pp-fieldsro");
     expect(ro.textContent).toContain("Milking robots");
-    expect(ro.querySelector(".rv-pp-src--plugin")!.getAttribute("title")).toBe("Added by the plugin Acme Dealer Directory");
+    expect(ro.textContent).toContain("Local dealers"); // a section another WordPress plugin draws: a normal field (Admin), like after migration 033
+    expect(ro.querySelectorAll(".rv-pp-src--admin").length).toBe(3);
+    expect(ro.querySelector(".rv-pp-src--plugin, [title*='plugin']")).toBeNull();
     expect(ro.querySelector("button, input")).toBeNull();
   });
 });
@@ -220,8 +237,9 @@ describe("Sector Forms (Admin)", () => {
     expect($$(".rv-pp-tab").map((t) => t.textContent)).toEqual(["Fields 3", "Suggested fields 0"]);
     const rows = $$("tr[data-field]");
     expect(rows.map((r) => r.querySelector("b")!.textContent)).toEqual(["Milking robots", "Drone sprayers", "Local dealers"]);
-    expect(rows[2].querySelector(".rv-pp-src--plugin")).not.toBeNull();
-    expect((rows[2].querySelector(".btn.danger") as HTMLButtonElement).title).toMatch(/^Managed by Acme Dealer Directory/);
+    expect(rows[2].querySelector(".rv-pp-src--admin")).not.toBeNull(); // the field another plugin draws is a normal field: no "Added by plugin"
+    expect(rows[2].querySelector(".rv-pp-src--plugin")).toBeNull();
+    expect((rows[2].querySelector(".btn.danger") as HTMLButtonElement).disabled).toBe(false); // unused, so it can be deleted like any field
     expect(rows.every((r) => r.querySelector(".rv-field-contribute"))).toBe(true);
     expect(rows[0].querySelector(".rv-pp-slug")!.getAttribute("title")).toBe("milking-robots");
   });

@@ -361,21 +361,20 @@ export const PARITY = [
   "Moderation (the Moderator Workspace merged in): grid with pending counts, \"Contributors for <Sector>\", tabs All | Pending review | Approved | Rejected | Published with counts, one table for Share Your Idea and the current form: Approve as-is, Edit & approve (side drawer with the changes against the original), Reject (reason required); current-form items: Approve as-is (verified), Reject, View form; the sector's fields read-only",
   "Publish Requests (the Admin Approval Dashboard merged in): compact sector grid as a filter, tabs Awaiting me | Published | Rejected | Unpublished | All, Title | Sector | Contributor | Approved by | Sent; Open publish preview with Publish, Send back to moderator and Reject; Details drawer with the full review",
   "Admin: Overview (Pending publish requests, Published this week, Rejected, Active contributors, sector grid), Sectors (grid, details, every sector's numbers), Users & Roles (View as), Community Ideas, Audit Log (who, role, action, item, details, filters)",
-  "Sector Forms: grid \"n fields · m suggestions\" with an amber dot, \"Sector form: <Sector>\", + Add field (dialog), tabs Fields | Suggested fields with counts; fields table: order (drag or move up/down), name and slug, source badge (Admin, Suggested by member, Added by plugin), contributions, Active/Hidden switch, Contribute, Edit (drawer), Rename, Archive, Delete (blocked while contributions use it, never for a plugin's field)",
+  "Sector Forms: grid \"n fields · m suggestions\" with an amber dot, \"Sector form: <Sector>\", + Add field (dialog), tabs Fields | Suggested fields with counts; fields table: order (drag or move up/down), name and slug, source badge (Admin, Suggested by member), contributions, Active/Hidden switch, Contribute, Edit (drawer), Rename, Archive, Delete (blocked while contributions use it)",
   "Sector Forms: Suggested fields table (Suggested name, Suggested by, Reason, Sent): Approve and Edit & approve add the field at once (it is on the sector page with its button), Reject needs a reason; empty state \"No suggestions waiting for this sector...\"",
-  "Sample data everywhere: 5 sectors with 3-5 fields each (a suggested field, a plugin field, a long address, a wide table), at least 2 ideas in every status, feedback on rejected ones, a user for every role",
+  "Sample data everywhere: 5 sectors with 3-5 fields each (a suggested field, a field another WordPress plugin draws on the page, a long address, a wide table), at least 2 ideas in every status, feedback on rejected ones, a user for every role",
   "Data update (migration 030): Approve is its own step (status Approved, blue); an approved idea offers Send publish request to Admin, Back to draft and Reject; Publish Requests shows only what was sent",
-  "Data update: fields have a status (Active, Hidden, Archived), a description and an icon; + Add field takes an editable link code; Archive keeps contributions (Restore brings it back); Delete asks first and only when nothing uses the field; a plugin's field is never deleted",
+  "Data update: fields have a status (Active, Hidden, Archived), a description and an icon; + Add field takes an editable link code; Archive keeps contributions (Restore brings it back); Delete asks first and only when nothing uses the field",
   "Data update: suggested fields are their own records: Approve / Edit & approve (name, link code, description) add the field with the Suggested by member badge; Reject needs a reason",
   "Data update: Admin > Sectors: + Add sector, Rename, Move up / down, Card style (icon, colour), Archive (refused while contributions there wait) and Restore",
-  "Plugins (Phase C): Admin > Plugins lists the WordPress plugins that add fields (name and version, description, sectors affected, fields added, Enabled switch, Details drawer, Uninstall with a confirmation that contributions are kept); empty state \"No plugins installed.\"; disabling hides the plugin's fields from members, uninstalling archives them, the switch brings them back; the website never switches back on what an Admin switched off",
   "Data update: Users & Roles: Edit sectors limits a moderator to some sectors (Moderation then shows only those); the Audit Log lists every approval, request, publication, rejection, field, suggestion, sector and role change",
 ];
 
 /** The standalone demo: every portal and role with the SAME screens production uses, sample data everywhere, the parity checklist. */
 export function demoHtml() {
   const modules = ["portal-rules.js", "form.js", "moderator.js", "admin.js", "site.js", "dialog.js", "review.js", "preview.js", "fields.js", "sector.js", "portal-status.js", "portal-ui.js",
-    "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js", "plugins-admin.js",
+    "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js",
     "demo-portal.js", "demo-portals.js"].filter(has);
   const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css"))];
   const portalCss = [join(ROOT, "src", "app", "admin", "admin.css"), join(ROOT, "src", "app", "_cw", "cw-portal.css")].filter(existsSync).map(read);
@@ -386,7 +385,7 @@ var mock = new api.MockAdapter({ sectors: SECTORS, me: { name: "Ananya R.", type
 __req("demo-seed.js").seed(mock).then(function () {
   mock.publishDelay = 900;
   var screens = { form: __req("form.js"), site: __req("site.js"), sectors: __req("sectors.js"), mine: __req("mine.js"), moderation: __req("moderation.js"), requests: __req("requests.js"),
-    sectorForms: __req("sector-forms.js"), overview: __req("overview.js"), audit: __req("audit.js"), sectorsAdmin: __req("sectors-admin.js"), plugins: __req("plugins-admin.js") };
+    sectorForms: __req("sector-forms.js"), overview: __req("overview.js"), audit: __req("audit.js"), sectorsAdmin: __req("sectors-admin.js") };
   var demo = portals.mountPortals(document.querySelector("[data-portals]"), { mock: mock, screens: screens, sectors: mock.sectors });
   var hash = location.hash.replace("#", "").split("/");
   if (hash[0]) { try { demo.show(hash[0], hash[1]); } catch (e) { /* an old link: the start page */ } }

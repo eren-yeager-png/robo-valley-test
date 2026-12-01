@@ -1,6 +1,8 @@
-// Every "contribute" button goes through GET /contribute, which routes by role on the server: administrators to Admin > Sector Forms
-// (that sector, that field), moderators to Moderation (that sector), members to the website's contribute flow exactly as before, and
-// signed-out visitors to sign-in and then back to /contribute. The role comes from the session and the database, never the browser.
+// Every "contribute" button goes through GET /contribute, which routes by role on the server: administrators to Moderation's
+// multi-sector view (that sector and field preselected, otherwise all sectors), moderators to Moderation in their assigned sectors
+// only (that sector preselected when it is one of theirs), members to the website's contribute flow exactly as before (with
+// source=directory from the RoboValley Directory), and signed-out visitors to sign-in and then back to /contribute. The role comes
+// from the session and the database, never the browser.
 // In-process database with the real migrations; no real database.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedUser, testDb } from "./helpers";
@@ -39,18 +41,24 @@ afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 describe("the rules (pure): where each role goes", () => {
   const BUTTON = "sector=agriculture-dairy&field=drone-sprayers&resource_path=Robots%20by%20Sector%20%E2%80%BA%20Agriculture&return_to=https%3A%2F%2Fsite.example.test%2Frobots-by-sector%2Fagriculture-dairy%2F&form=https%3A%2F%2Fsite.example.test%2Fcontribute-now%2F";
 
-  it("an administrator goes to Admin > Sector Forms on the button's sector and field; with no sector, to Sector Forms", () => {
-    expect(dest("admin", BUTTON)).toBe("/admin/sector-forms?sector=agriculture-dairy&field=drone-sprayers");
-    expect(dest("admin", "sector=education")).toBe("/admin/sector-forms?sector=education");
-    expect(dest("admin", "")).toBe("/admin/sector-forms");
-    expect(dest("admin", "field=drone-sprayers")).toBe("/admin/sector-forms"); // a field means nothing without its sector
+  it("an administrator goes to Moderation's multi-sector view: the button's sector and field preselected; without a sector, all sectors", () => {
+    expect(dest("admin", BUTTON)).toBe("/admin/moderation?sector=agriculture-dairy&field=drone-sprayers");
+    expect(dest("admin", "sector=education")).toBe("/admin/moderation?sector=education");
+    expect(dest("admin", "")).toBe("/admin/moderation?sector=all");
+    expect(dest("admin", "field=drone-sprayers")).toBe("/admin/moderation?sector=all"); // a field means nothing without its sector
+    expect(dest("admin", "sector=education&kind=Suggestion")).toBe("/admin/moderation?sector=education"); // "+ Suggest a field" too
   });
-  it("an administrator's \"+ Suggest a field\" opens the sector's Suggested fields tab", () => {
-    expect(dest("admin", "sector=education&kind=Suggestion")).toBe("/admin/sector-forms?sector=education&tab=suggested");
+  it("a moderator goes to Moderation, assigned sectors only: the button's sector preselected when it is theirs, otherwise all of theirs", () => {
+    expect(dest("moderator", BUTTON)).toBe("/admin/moderation?sector=agriculture-dairy&field=drone-sprayers"); // every sector (no limit)
+    expect(contributeDestination("moderator", ctxOf(BUTTON), CFG, ["agriculture-dairy"])).toBe("/admin/moderation?sector=agriculture-dairy&field=drone-sprayers");
+    expect(contributeDestination("moderator", ctxOf(BUTTON), CFG, ["education", "healthcare"])).toBe("/admin/moderation?sector=all");
+    expect(dest("moderator", "")).toBe("/admin/moderation?sector=all"); // the server limits "all" to their sectors
   });
-  it("a moderator goes to Moderation on the button's sector (the field does not matter there); with no sector, to Moderation", () => {
-    expect(dest("moderator", BUTTON)).toBe("/admin/moderation?sector=agriculture-dairy");
-    expect(dest("moderator", "")).toBe("/admin/moderation");
+  it("from the RoboValley Directory: source=directory reaches the member's form (and survives the sign-in)", () => {
+    const u = new URL(dest("member", "sector=education&source=directory&form=https%3A%2F%2Fsite.example.test%2Fcontribute-now%2F"));
+    expect(u.searchParams.get("source")).toBe("directory");
+    expect(ctxOf("source=elsewhere").source).toBe(""); // only the known value passes
+    expect(decodeURIComponent(dest("signed-out", "sector=education&source=directory"))).toContain("source=directory");
   });
   it("a member goes to the website form the button carried, with the sector, field, resource and the way back: the flow is unchanged", () => {
     const u = new URL(dest("member", BUTTON));
@@ -90,7 +98,7 @@ describe("nothing outside the site can be reached through /contribute (no open r
   it("only slugs pass as sector and field; only the form's kinds pass; only http(s) addresses pass as resource or way back", () => {
     const c = ctxOf("sector=<script>&field=a b&kind=Evil&resource_url=javascript:alert(1)&return_to=ftp://x.test/");
     expect([c.sector, c.field, c.kind, c.resourceUrl, c.returnTo]).toEqual(["", "", "", "", ""]);
-    expect(dest("admin", "sector=..%2F..%2Fapi")).toBe("/admin/sector-forms");
+    expect(dest("admin", "sector=..%2F..%2Fapi")).toBe("/admin/moderation?sector=all");
   });
   it("?sector_id= is accepted: a slug as it is, a number for the route to look up", () => {
     expect(ctxOf("sector_id=education").sector).toBe("education");
@@ -117,11 +125,11 @@ describe("nothing outside the site can be reached through /contribute (no open r
 describe("GET /contribute against the database: one test per role", () => {
   const qs = "sector=agriculture-dairy&field=drone-sprayers&form=https%3A%2F%2Fsite.example.test%2Fcontribute-now%2F";
 
-  it("administrator (users.role admin) -> 303 to Admin > Sector Forms on that sector and field; never cached", async () => {
+  it("administrator (users.role admin) -> 303 to Moderation on that sector and field (never the member form); never cached", async () => {
     as(await person("admin"));
     const r = await get(qs);
     expect(r.status).toBe(303);
-    expect(r.headers.get("location")).toBe("/admin/sector-forms?sector=agriculture-dairy&field=drone-sprayers");
+    expect(r.headers.get("location")).toBe("/admin/moderation?sector=agriculture-dairy&field=drone-sprayers");
     expect(r.headers.get("cache-control")).toContain("no-store");
     expect(r.headers.get("vary")).toBe("Cookie");
   });
@@ -129,7 +137,15 @@ describe("GET /contribute against the database: one test per role", () => {
     as(await person("TC", true));
     const r = await get(qs);
     expect(r.status).toBe(303);
-    expect(r.headers.get("location")).toBe("/admin/moderation?sector=agriculture-dairy");
+    expect(r.headers.get("location")).toBe("/admin/moderation?sector=agriculture-dairy&field=drone-sprayers");
+  });
+  it("a moderator limited to other sectors (migration 030) -> Moderation in their own sectors, the button's sector not preselected", async () => {
+    const m = await person("TC", true);
+    await q("INSERT INTO sectors (slug, name, sort_order) VALUES ('robo-mod-only', 'Robo Mod Only', 7) ON CONFLICT (slug) DO NOTHING");
+    await q("INSERT INTO moderator_sectors (user_id, sector_id) SELECT $1, id FROM sectors WHERE slug = 'robo-mod-only'", [m.id]);
+    as(m);
+    expect((await get(qs)).headers.get("location")).toBe("/admin/moderation?sector=all");
+    expect((await get("sector=robo-mod-only")).headers.get("location")).toBe("/admin/moderation?sector=robo-mod-only");
   });
   it("member -> 303 to the website form with the sector and field (unchanged flow)", async () => {
     as(await person("TC"));
@@ -163,7 +179,7 @@ describe("GET /contribute against the database: one test per role", () => {
   it("?sector_id=<number> is turned into the sector's slug; an unknown id is dropped", async () => {
     const id = ((await q("INSERT INTO sectors (slug, name, sort_order) VALUES ('robo-test-sector', 'Robo Test', 5) RETURNING id")).rows[0] as { id: number }).id;
     as(await person("admin"));
-    expect((await get(`sector_id=${id}`)).headers.get("location")).toBe("/admin/sector-forms?sector=robo-test-sector");
-    expect((await get("sector_id=999999")).headers.get("location")).toBe("/admin/sector-forms");
+    expect((await get(`sector_id=${id}`)).headers.get("location")).toBe("/admin/moderation?sector=robo-test-sector");
+    expect((await get("sector_id=999999")).headers.get("location")).toBe("/admin/moderation?sector=all");
   });
 });

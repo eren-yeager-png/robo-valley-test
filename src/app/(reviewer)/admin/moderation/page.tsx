@@ -6,7 +6,7 @@ import "../../../../../public/cw/sector.css";
 import "../../../../../public/cw/portal.css";
 
 export const dynamic = "force-dynamic";
-type SP = { item?: string; sector?: string; tab?: string };
+type SP = { item?: string; sector?: string; tab?: string; field?: string };
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MODERATION_TAB_KEYS = ["all", "pending", "approved", "rejected", "published"];
 
@@ -19,5 +19,7 @@ export default async function ModerationPage({ searchParams }: { searchParams?: 
   if (/^[1-9]\d{0,9}$/.test(sp.item ?? "")) redirect(`/admin/moderation/${sp.item}`); // older links (/admin/moderation?item=12) open the detail page
   const sector = (sp.sector ?? "").length <= 60 && SLUG.test(sp.sector ?? "") ? sp.sector : "";
   const tab = MODERATION_TAB_KEYS.includes(sp.tab ?? "") ? sp.tab : "";
-  return <CwMount screen="moderation" options={{ sector, tab, basePath: "/admin/moderation", form: "/contribute" }} />;
+  // ?sector=all: every sector the reviewer reviews; ?field=: the field a contribute button came from (the Field filter)
+  const field = (sp.field ?? "").length <= 80 && SLUG.test(sp.field ?? "") ? sp.field : "";
+  return <CwMount screen="moderation" options={{ sector, field, tab, basePath: "/admin/moderation", form: "/contribute" }} />;
 }

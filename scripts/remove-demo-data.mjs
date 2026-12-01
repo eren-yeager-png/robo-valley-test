@@ -1,7 +1,8 @@
 // Removes ALL demo and sample data from a LOCAL or PREVIEW copy of the site in one go: the contribution workflow's demo
 // (scripts/seed-contribution-demo.mjs) and the sample data (scripts/seed-sample-data.mjs). Only records those two scripts made are
 // removed, found by their flags and markers: cw_contributions.is_demo ideas, the reserved id ranges, the @demo.robovalley.test and
-// @sample.robovalley.test accounts and the "rv-demo-" plugins. Real records are never touched, and nothing ever runs on its own.
+// @sample.robovalley.test accounts (and "rv-demo-" plugins an earlier demo seed added). Real records are never touched, and nothing ever
+// runs on its own.
 //
 //   DEMO_MODE=1 npm run demo:remove -- --expect-db <database name>                          # dry run: says what it would do
 //   DEMO_MODE=1 npm run demo:remove -- --expect-db <database name> --apply                  # remove it
@@ -42,7 +43,7 @@ async function main(argv) {
   try {
     await assertSafeDatabase(db);
     const { demo, sample } = await removeDemoData(db);
-    console.log(`Removed from "${name}": ${demo.ideas} demo ideas, ${demo.form} demo contributions of the current form, ${demo.users} demo users (and the demo plugins); `
+    console.log(`Removed from "${name}": ${demo.ideas} demo ideas, ${demo.form} demo contributions of the current form, ${demo.users} demo users; `
       + `sample data: ${sample.datasets} datasets, ${sample.events} sign-in events, ${sample.attachments} files, ${sample.users} sample users.`);
   } finally {
     await db.end();

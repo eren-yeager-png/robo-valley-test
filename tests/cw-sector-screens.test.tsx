@@ -60,7 +60,7 @@ describe("every sector renders the header button on the app's sector screens", (
     // the panel's header uses the website's own button (public/cw/js/sector.js), for every sector: tests/portal-screens.test.ts and cw-demo.test.ts
     const src = (await import("node:fs")).readFileSync("public/cw/js/moderation.js", "utf8");
     expect(src).toContain('import { contributeHref, headerButtonHtml } from "./sector.js";');
-    expect(src).toMatch(/headerButtonHtml\(contributeHref\(form, \{ sector: s\.slug, returnTo: here\(\) \}\)\)/);
+    expect(src).toMatch(/headerButtonHtml\(contributeHref\(form, \{ sector: all \? "" : s\.slug, returnTo: here\(\) \}\)\)/); // "All sectors": the button carries no sector
   });
 });
 

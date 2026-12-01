@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pool } from "../../../lib/db";
 import { requireAdminPage } from "../../../lib/adminPage";
 import { DATASET_STATUSES, listDatasets } from "../../../lib/adminDatasets";
-import { CATEGORIES, parseCategory } from "../../../lib/serviceCategories";
+import { loadCategories, type ServiceCategory } from "../../../lib/serviceCategories";
 import ActivateButton from "../_components/ActivateButton";
 import { DataTable, Notice, PageHeader, Pager, when } from "../_components/ui";
 
@@ -16,12 +16,14 @@ export default async function DatasetsPage({ searchParams }: { searchParams?: Pr
   const admin = await requireAdminPage();
   if (admin.mustChangePassword) return null;
   const sp = (await searchParams) ?? {};
-  const category = parseCategory(sp.category) ?? "";
   const status = (DATASET_STATUSES as readonly string[]).includes(sp.status ?? "") && sp.status !== "discarded" ? sp.status! : "";
   const page = /^\d{1,6}$/.test(sp.page ?? "") ? Number(sp.page) : 1;
 
-  let result;
+  let result, categories: ServiceCategory[] = [], category = "";
   try {
+    categories = await loadCategories(pool); // every category, in the public order (service_categories)
+    // only an exact slug of a category filters; anything else is ignored, never passed on
+    category = categories.some((c) => c.slug === sp.category) ? sp.category! : "";
     result = await listDatasets(pool, { category, status, page });
   } catch {
     console.error("admin datasets: could not read the data");
@@ -37,7 +39,7 @@ export default async function DatasetsPage({ searchParams }: { searchParams?: Pr
       <PageHeader title="Manage datasets" lead="Every uploaded version, per category. The live one is what visitors search." />
       <div className="adm-tabs" aria-label="Category">
         <Link href={link("")} aria-current={category === "" ? "page" : undefined}>All categories</Link>
-        {CATEGORIES.map((c) => <Link key={c.slug} href={link(c.slug)} aria-current={category === c.slug ? "page" : undefined}>{c.name}</Link>)}
+        {categories.map((c) => <Link key={c.slug} href={link(c.slug)} aria-current={category === c.slug ? "page" : undefined}>{c.name}</Link>)}
       </div>
       <div className="adm-tabs" aria-label="Status">
         <Link href={category ? `/admin/datasets?category=${category}` : "/admin/datasets"} aria-current={status === "" ? "page" : undefined}>Any status</Link>

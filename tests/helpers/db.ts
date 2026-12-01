@@ -20,6 +20,19 @@ export async function createHarness() {
   };
   for (const f of pickFiles()) await applyFile(run, dbName, readFileSync(f, "utf8"));
 
+  // Migration 032 makes the Find a Service categories ROWS (service_categories). The reset below empties it too (TRUNCATE users ...
+  // CASCADE reaches every table that references users, and service_categories.created_by does), so it puts back exactly the rows the
+  // migrations made (same ids; the identity continues after them), as a freshly built database has them.
+  const hasCategories = (await pg.query("select to_regclass('service_categories') is not null as ok")).rows[0]!["ok" as never] === true;
+  const seededCategories = hasCategories
+    ? String((await pg.query("select coalesce(json_agg(c order by c.id), '[]'::json)::text as rows from service_categories c")).rows[0]!["rows" as never])
+    : null;
+  const restoreCategories = async () => {
+    if (!seededCategories || seededCategories === "[]") return;
+    await pg.query("insert into service_categories overriding system value select * from json_populate_recordset(null::service_categories, $1::json)", [seededCategories]);
+    await pg.exec("select setval(pg_get_serial_sequence('service_categories', 'id'), (select max(id) from service_categories))");
+  };
+
   const calls: Call[] = [];
   let failer: Failer | undefined;
   let released = 0;
@@ -84,6 +97,7 @@ export async function createHarness() {
     /** Empties every table and forgets recorded calls. Uses only the in-process database. */
     reset: async () => {
       await pg.exec("TRUNCATE users, guardian_details, otp_challenges, email_verifications, login_attempts, service_datasets, service_dataset_rows, upload_audit_log, upload_attachment_blobs, upload_attachments, login_events, pincode_locations RESTART IDENTITY CASCADE");
+      await restoreCategories();
       calls.length = 0; failer = undefined; released = 0;
     },
     close: () => pg.close(),

@@ -103,8 +103,6 @@
   box-sizing: border-box; max-width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--rvp-input); border-radius: 8px;
   background: var(--rvp-surface); color: var(--rvp-fg); font: inherit; font-size: 14px;
 }
-/* Phase C: the Plugins page's description column wraps in a readable width */
-.rv-pp td.rv-pl-desc { min-width: 180px; max-width: 360px; overflow-wrap: break-word; }
 /* radios and checkboxes keep their own size next to their words (the site's ".rv input { width: 100% }" in join.css would stretch them) */
 .rv-pp input[type="checkbox"], .rv-pp input[type="radio"], .rv-pp-drawer input[type="checkbox"], .rv-pp-drawer input[type="radio"] {
   width: auto; max-width: none; min-height: 0; padding: 0; margin: 0; flex: 0 0 auto;
@@ -153,11 +151,10 @@
 .rv-pp-badge--red { background: #FEE2E2; color: #991B1B; }
 .rv-pp-badge--grey { background: #F1F5F9; color: #475569; }
 .rv-pp-note { display: block; margin-top: 4px; font-size: 12px; color: var(--rvp-muted); }
-/* where a field comes from: Admin grey, suggested by a member indigo, added by a plugin amber */
+/* where a field comes from: Admin grey, suggested by a member indigo */
 .rv-pp-src { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .rv-pp-src--admin { background: #F1F5F9; color: #475569; }
 .rv-pp-src--member { background: #E0E7FF; color: #3730A3; }
-.rv-pp-src--plugin { background: #FEF3C7; color: #92400E; }
 /* a slug: one line, monospace, muted, ellipsis + tooltip, never broken in the middle of a word */
 .rv-pp-slug { display: block; max-width: 100%; padding: 0; background: none; color: var(--rvp-muted); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

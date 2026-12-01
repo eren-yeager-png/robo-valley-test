@@ -8,7 +8,7 @@
 //   * portalReady() is 030 applied? (the Approved step, the new field columns, suggestions as records, the Audit Log table)
 // Never logs personal data to the server log; the rows themselves are for administrators only.
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
-export type AuditRole = "admin" | "moderator" | "contributor" | "plugin" | "system";
+export type AuditRole = "admin" | "moderator" | "contributor" | "system";
 export type AuditEntry = {
   actorId: number | null; actorName: string; role: AuditRole; action: string; targetType: string; targetId: number | null; meta?: Record<string, unknown>;
 };

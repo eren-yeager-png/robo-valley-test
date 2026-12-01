@@ -153,3 +153,152 @@ describe("upload form", () => {
     expect(screen.queryByText(/Preview:/)).toBeNull();
   });
 });
+
+describe("+ Add Category (next to the category dropdown)", () => {
+  const addButton = () => screen.getByRole("button", { name: "+ Add Category" }) as HTMLButtonElement;
+  const dropdown = () => screen.getByRole("combobox") as HTMLSelectElement;
+  const options = () => Array.from(dropdown().options).map((o) => o.textContent);
+  const dialog = () => screen.queryByRole("dialog");
+  const nameField = () => screen.getByLabelText("Category name") as HTMLInputElement;
+  const type = (v: string) => fireEvent.change(nameField(), { target: { value: v } });
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Add Category" }));
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const open = (cats = CATS) => { render(<UploadForm categories={cats} initialCategory="" filesReady />); fireEvent.click(addButton()); };
+
+  it("is a primary (green) button right after the dropdown, and opens an accessible dialog with focus in the name field", () => {
+    render(<UploadForm categories={CATS} initialCategory="" filesReady />);
+    expect(dropdown().closest("label")!.nextElementSibling).toBe(addButton());
+    expect(addButton().className).toBe("btn primary");
+    expect(addButton().getAttribute("aria-haspopup")).toBe("dialog");
+    expect(dialog()).toBeNull();
+    fireEvent.click(addButton());
+    const d = screen.getByRole("dialog", { name: "Add a category" });
+    expect(d.getAttribute("aria-modal")).toBe("true");
+    expect(document.activeElement).toBe(nameField());
+    expect(nameField().required).toBe(true);
+    expect(screen.getByLabelText("Description (optional)").tagName).toBe("TEXTAREA");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    // only for school data: the "Other file" tab has no category, so no button either
+    fireEvent.keyDown(nameField(), { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: "Other file (stored only)" }));
+    expect(screen.queryByRole("button", { name: "+ Add Category" })).toBeNull();
+  });
+
+  it("checks the name before anything is sent: empty, too short, too long, and a name already in the list (any case, spaces around)", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    open();
+    save();
+    expect(screen.getByRole("alert").textContent).toBe("Enter a category name.");
+    expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    expect(nameField().getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    type("   "); save();
+    expect(screen.getByRole("alert").textContent).toBe("Enter a category name.");
+    type("A"); save();
+    expect(screen.getByRole("alert").textContent).toBe("The category name needs at least 2 characters.");
+    type("x".repeat(61)); save();
+    expect(screen.getByRole("alert").textContent).toBe("The category name can have at most 60 characters.");
+    type("  atl LABS "); save();
+    expect(screen.getByRole("alert").textContent).toBe('A category named "ATL Labs" already exists.');
+    type("stem labs"); save();
+    expect(screen.getByRole("alert").textContent).toBe('A category named "STEM Labs" already exists.');
+    type("Business Tools");
+    expect(screen.queryByRole("alert")).toBeNull(); // typing clears the message
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("adds it: Adding… while saving, then the dialog closes, the dropdown has it alphabetically and chosen, a toast says so, focus is back on the button", async () => {
+    let answer!: (r: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => { answer = r; }));
+    vi.stubGlobal("fetch", fetchMock);
+    open([{ slug: "3d-printing-facilities", name: "3D Printing Facilities" }, { slug: "atl-labs", name: "ATL Labs" }, { slug: "stem-labs", name: "STEM Labs" }]); // as the page sends them
+    type("  business tools  ");
+    fireEvent.change(screen.getByLabelText("Description (optional)"), { target: { value: "Tools for school businesses." } });
+    save();
+    const busy = screen.getByRole("button", { name: "Adding…" }) as HTMLButtonElement;
+    expect(busy.disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(nameField(), { key: "Escape" }); // not while it is saving
+    expect(dialog()).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith("/api/categories", expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "business tools", description: "Tools for school businesses." }) }));
+    await act(async () => { answer(reply(201, { success: true, category: { id: 9, slug: "business-tools", name: "business tools", description: "Tools for school businesses." }, message: "Category 'business tools' added" })); });
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(options()).toEqual(["Choose a category…", "3D Printing Facilities", "ATL Labs", "business tools", "STEM Labs"]);
+    expect(dropdown().value).toBe("business-tools");
+    const toast = screen.getByText("Category 'business tools' added");
+    expect(toast.closest('[role="status"]')).not.toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    // and a file can go into it straight away
+    choose(file("schools.csv"));
+    fireEvent.click(screen.getByRole("button", { name: "Upload and preview" }));
+    expect(FakeXhr.last.sent!.get("category")).toBe("business-tools");
+  });
+
+  it("also clears the 'choose a category' message once the new category is chosen", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply(201, { success: true, category: { id: 9, slug: "business-tools", name: "Business Tools", description: "" } })));
+    render(<UploadForm categories={CATS} initialCategory="" filesReady />);
+    choose(file("schools.xlsx"));
+    fireEvent.click(screen.getByRole("button", { name: "Upload and preview" }));
+    expect(screen.getByRole("alert").textContent).toContain("Choose which category");
+    fireEvent.click(addButton());
+    type("Business Tools"); save();
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(screen.queryByText(/Choose which category/)).toBeNull();
+  });
+
+  it.each([
+    [409, { success: false, error: "DUPLICATE", message: 'A category named "Business Tools" already exists.' }],
+    [403, { success: false, error: "FORBIDDEN", message: "You do not have access to this." }],
+    [503, { success: false, error: "NOT_SET_UP", message: "Categories are not set up yet. Contact your developer." }],
+  ])("a %i keeps the dialog open with the server's message, and adds nothing", async (status, body) => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply(status, body)));
+    open();
+    type("Business Tools"); save();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain(body.message));
+    expect(dialog()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Add Category" })).toBeTruthy(); // ready to try again
+    expect(document.activeElement).toBe(nameField());
+    expect(options()).toEqual(["Choose a category…", "ATL Labs", "STEM Labs"]);
+    expect(screen.queryByText(/^Category '.*' added$/)).toBeNull(); // no toast
+  });
+
+  it("a network failure keeps the dialog open too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    open();
+    type("Business Tools"); save();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Network problem. The category was not added."));
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("Escape and Cancel close it without sending anything, and focus goes back to the button; Tab stays inside", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    open();
+    type("Half typed");
+    fireEvent.keyDown(nameField(), { key: "Escape" });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    fireEvent.click(addButton());
+    expect(nameField().value).toBe(""); // a fresh dialog
+    const add = screen.getByRole("button", { name: "Add Category" });
+    add.focus();
+    fireEvent.keyDown(add, { key: "Tab" });
+    expect(document.activeElement).toBe(nameField()); // from the last control back to the first
+    fireEvent.keyDown(nameField(), { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(add);
+    add.blur(); // focus lost (e.g. a click on the backdrop): Tab brings it back into the dialog, Escape still closes it
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(document.activeElement).toBe(nameField());
+    nameField().blur();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    fireEvent.click(addButton());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

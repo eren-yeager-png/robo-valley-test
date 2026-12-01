@@ -6,7 +6,7 @@ commands) used to be on Admin > Settings and lives here now.
 
 ## 1. How the app knows what a database has
 
-- The migrations are `db/migrations/001_*.sql` to `031_*.sql`, applied in number order by the guarded runner
+- The migrations are `db/migrations/001_*.sql` to `033_*.sql`, applied in number order by the guarded runner
   `scripts/migrate.mjs` (`npm run db:migrate`).
 - **There is no tracking table.** Whether a migration is applied is read from the database's real schema (its tables, columns,
   indexes, constraints, functions and triggers) by `scripts/migration-status.mjs`. Nothing has to be written to know, and nothing can
@@ -22,8 +22,8 @@ When a server instance starts, it writes one line that names its database and li
 
 ```
 schema check: DATABASE BEHIND THE CODE: database "neondb" on Neon endpoint ep-xxxx-xxxx-123456 (Vercel production, git branch main,
-commit 1a2b3c4) lacks 21 migrations (migrations 011 to 031): 011 api rate limits, 012 contributions, ... The features that need them
-answer "not set up" until they are applied (docs/migrations.md).
+commit 1a2b3c4) lacks 2 migrations (migrations 032 and 033): 032 service categories, 033 plugins module removed. The features that
+need them answer "not set up" until they are applied (docs/migrations.md).
 ```
 
 or, when everything is applied:
@@ -58,7 +58,20 @@ ways this happens:
    changing the app's `DATABASE_URL` to another branch all make the app see an older schema.
 
 How to rule each one out: compare the **endpoint id** in the app's start-up line (section 2) with the endpoint id of the connection
-string you are about to use, and always run the runner with `--expect-host <that endpoint id>`. Take the endpoint id from the app's
+string you are about to use, and always run the runner with `--expect-host <that endpoint id>`. The runner enforces it: `--apply`
+on a database that is not on this computer is refused without `--expect-host`, because the database name alone (`neondb` on every
+branch) cannot tell branches apart.
+
+**Ask the live app before applying** (read only; nothing is written by the check itself):
+
+```powershell
+npm run db:live-check -- --app https://<the live app>
+```
+
+It sends three requests to the app's public categories address and looks for them in the database of that window's `DATABASE_URL`:
+the app counts each request in the database it writes to (`api_rate_limits`). "CONFIRMED" means the live app writes to this
+database, and it prints the endpoint id to pass to `--expect-host`; "NOT CONFIRMED" means the app uses another database: do not apply
+there. It also compares the public category data with this database (a copy of the data would match that, but not the counts). Take the endpoint id from the app's
 own log line or from Vercel's `DATABASE_URL` for Production, never from a connection string copied for the same run: a check against
 a value from the same source as the connection string proves nothing.
 
@@ -66,7 +79,7 @@ a value from the same source as the connection string proves nothing.
 
 These steps change a database. For a live database, get approval first. Rehearse on a copy first (section 6).
 
-1. Check the target and that a fresh backup exists (section 5).
+1. Check the target (`npm run db:live-check`, section 3) and that a fresh backup exists (section 5).
 2. Point this window at the target and check, read-only:
 
    ```powershell
@@ -92,7 +105,7 @@ The runner prints only the database name and the endpoint id, never the password
 ## 5. Backup and rollback
 
 - **Backup before applying:** Neon Console > Branches > the app's branch > Create branch (a copy of the current data, e.g.
-  `backup-before-011-031-<date>`). Write down its name and creation time; it is the rollback point.
+  `backup-before-032-033-<date>`). Write down its name and creation time; it is the rollback point.
 - **Rollback, whole database (fastest, all changes since the backup are lost):** Neon > the app's branch > Restore > from the backup
   branch. The endpoint id stays the same, so the app needs no change.
 - **Rollback, migration by migration:** run the `db/rollback/NNN_down.sql` files in **reverse** order with
@@ -105,7 +118,7 @@ The runner prints only the database name and the endpoint id, never the password
 - **Order:** every migration lists what it needs (`requires` in `scripts/migration-status.mjs`), and each file checks it inside the
   database (for example 029 stops with "apply migration 027 first"). Apply them in number order.
 - **Idempotent:** every file can run again safely (`CREATE ... IF NOT EXISTS`, guarded `DO` blocks); a second run changes nothing.
-- **Rehearsed locally** on a throw-away copy at 010 with the repo's tools: every migration 011 to 031 in order, each dry run and
+- **Rehearsed locally** on a throw-away copy at 010 with the repo's tools: every migration 011 to 033 in order, each dry run and
   applied, then the whole set again (all skipped), forced re-runs (no change), all rollbacks in reverse and the set again
   (`tools/contribution-e2e/migrations-twice.mjs` checks every migration twice on a fresh database).
 - **Rehearse on a copy of the live data first:** Neon > the app's branch > Create branch (a copy), take that copy's connection string
@@ -116,6 +129,40 @@ The runner prints only the database name and the endpoint id, never the password
 
 `npm run seed:contribution-demo` and `npm run seed:sample` fill a **local or preview** copy so no admin page is empty;
 `npm run demo:remove` takes out exactly what they added (`cw_contributions.is_demo` ideas, reserved id ranges,
-`@demo.robovalley.test` / `@sample.robovalley.test` accounts, `rv-demo-` plugins). All three refuse unless `DEMO_MODE=1` is set,
+`@demo.robovalley.test` / `@sample.robovalley.test` accounts, and `rv-demo-` plugins an earlier demo seed added while the plugin
+tables still exist). All three refuse unless `DEMO_MODE=1` is set,
 `NODE_ENV`/`VERCEL_ENV` is not `production`, `--expect-db` matches, and the database is on your computer or is the exact
 `--preview-host`. On the live site the public Community Ideas list also hides demo ideas.
+
+## 8. Migrations 032 and 033: apply them right after the code that needs them is live
+
+Both are written for the code of the same release. The code works with and without them (a missing table answers "not set up" or
+falls back), but the code **before** that release does not know them, so apply them after the deploy, in this order:
+
+1. Deploy the release (merge; Vercel builds `main`).
+2. Take a fresh backup (section 5). For 033 also export the two tables it drops, to a file kept **outside** the repository:
+
+   ```powershell
+   docker run --rm -e DATABASE_URL postgres:16-alpine sh -c 'pg_dump --data-only -t plugins -t plugin_fields "$DATABASE_URL"' > plugins-backup.sql
+   ```
+
+3. `--status`, then dry run and apply **032**, then **033**, one at a time (section 4), then `--status` again.
+
+What they do:
+
+- **032 service categories.** The Find a Service categories move from a fixed list (in the code and in the CHECK constraint of 007)
+  into the table `service_categories`, so an administrator can add one ("+ Add Category" on Upload Files). The six existing
+  categories are inserted with their slugs, names and search words; every dataset gets `category_id` (kept equal to its slug by a
+  trigger, both ways); "one live dataset per category" is unchanged. On the code before this release it would show the admin banner
+  (that code reads 007's fixed list as part of 007). Undo: `db/rollback/032_down.sql` (refuses while a category an administrator
+  added still exists or has datasets).
+- **033 plugins module removed.** Fields a WordPress plugin added become normal fields (source `admin`; name, description, icon,
+  status, contributions and Contribute buttons unchanged; one Audit Log line per field records which plugin added it). Then the
+  plugin registry is dropped: the tables `plugins` and `plugin_fields`, `sector_robot_types.plugin_key` (with its foreign key and
+  index) and the rule that a plugin's field could never be deleted. **Never before the deploy:** the code before this release reads
+  `plugin_key`, so its Sector Forms and Moderation would lose field status, description and icon, and its admin pages would show the
+  banner. Undo: `db/rollback/033_down.sql` brings back the empty structure; reload the rows from the export, then set
+  `source = 'plugin'` and `plugin_key` again on the fields the Audit Log lines name.
+
+After 033: remove `RV_PLUGIN_SYNC_SECRET` from the app's environment (Vercel), and `RV_CONTRIBUTION_SYNC_SECRET` /
+`RV_CONTRIBUTION_SYNC_URL` from `wp-config.php` if they are set. Nothing reads them any more.

@@ -1,7 +1,7 @@
 // Read-only numbers for the admin Overview, Users and Reports pages. Everything here is counted from the real tables;
 // nothing is estimated or invented. A table that does not exist yet (migrations 008 / 009 not applied) is reported as
 // "not set up" instead of failing. Callers must already have checked that the viewer is an admin.
-import { CATEGORIES } from "./serviceCategories";
+import { loadCategories } from "./serviceCategories";
 import { ROLES } from "./roles";
 
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
@@ -71,8 +71,9 @@ export async function uploadsByDay(db: Db, days: number): Promise<DayPoint[]> {
 
 export type CategoryCount = { slug: string; name: string; datasets: number; active: boolean; rows: number };
 
-/** Every fixed category (even with no data), with its dataset count and live row count. */
+/** Every category (service_categories, even with no data) in the public order, with its dataset count and live row count. */
 export async function datasetsByCategory(db: Db): Promise<CategoryCount[]> {
+  const cats = await loadCategories(db);
   const { rows } = await db.query(
     `SELECT category,
             count(*) FILTER (WHERE status IN ('active', 'superseded'))::int AS datasets,
@@ -80,7 +81,7 @@ export async function datasetsByCategory(db: Db): Promise<CategoryCount[]> {
             COALESCE(sum(row_count) FILTER (WHERE status = 'active'), 0)::int AS live_rows
        FROM service_datasets GROUP BY category`);
   const m = new Map(rows.map((r) => [r.category, r]));
-  return CATEGORIES.map((c) => {
+  return cats.map((c) => {
     const r = m.get(c.slug);
     return { slug: c.slug, name: c.name, datasets: Number(r?.datasets ?? 0), active: Number(r?.active ?? 0) > 0, rows: Number(r?.live_rows ?? 0) };
   });
@@ -121,7 +122,7 @@ export async function getOverview(db: Db): Promise<Overview> {
 
   return {
     users: Number(u.rows[0].n),
-    categories: CATEGORIES.length,
+    categories: perCat.length, // every row of service_categories (the six built-in ones without migration 032)
     activeCategories: perCat.filter((c) => c.active).length,
     datasets: Number(d.rows[0].total),
     uploads: Number(up.rows[0].n),

@@ -2,6 +2,7 @@
 // comes from the signed session and the database, never from the browser (src/lib/contributeRouting.ts has the rules). Separate from
 // the route file so the tests can give it a made-up database and person.
 import { reviewerOf } from "./moderators";
+import { reviewerSectors } from "./reviewerSectors";
 import { contributeDestination, readContributeContext, type ContributeRole, type FormConfig } from "./contributeRouting";
 import { contributeReturnPath, contributionPagePaths, siteUrl, workflowFormPath } from "./session";
 
@@ -34,5 +35,7 @@ export async function contributeRedirect(url: string, db: Db, user: { id: string
   const ctx = readContributeContext(new URL(url).searchParams);
   if (!ctx.sector && ctx.sectorId) ctx.sector = await sectorSlugById(db, ctx.sectorId);
   const role = await contributeRole(db, user);
-  return { role, location: contributeDestination(role, ctx, formConfig(env)) };
+  // a moderator's assigned sectors (migration 030; null = every sector): a sector outside them is not preselected
+  const allowed = role === "moderator" && user ? await reviewerSectors(db, Number(user.id), false).catch(() => null) : null;
+  return { role, location: contributeDestination(role, ctx, formConfig(env), allowed) };
 }

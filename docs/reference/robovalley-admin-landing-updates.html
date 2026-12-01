@@ -490,6 +490,21 @@ video {
 .rv .adm .rv-ms-item { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; font-size: .85rem; text-align: left; }
 .rv .adm .rv-ms-item input[type=checkbox] { width: auto; min-width: 0; height: auto; min-height: 0; margin: 0; flex: 0 0 auto; }
 .rv .adm .rv-ms-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+/* Upload Files: "+ Add Category" (a .btn.primary beside the category dropdown in .adm-filters, which wraps it below on a narrow
+   phone), its dialog and the toast that confirms it. The page's own tokens; no breakpoint needed (the dialog is at most 480px wide). */
+.rv .adm-modal-bg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:rgba(18,63,51,.5)}
+.rv .adm-modal{width:min(100%,480px);max-height:calc(var(--vh,100vh) - 32px);overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 12px 40px rgba(18,63,51,.28)}
+.rv .adm-modal h2{margin:0 0 14px;font-size:1.2rem}
+.rv .adm-modal form{display:grid;gap:12px}
+.rv .adm-modal label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:700;color:var(--muted)}
+.rv .adm-modal input,.rv .adm-modal textarea{min-height:42px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:inherit;font-weight:400}
+.rv .adm-modal textarea{resize:vertical}
+.rv .adm-modal [aria-invalid="true"]{border-color:var(--red)}
+.rv .adm-modal .adm-field-err{margin:-6px 0 0;color:var(--red);font-size:.85rem;font-weight:600}
+.rv .adm-modal .adm-note{margin:0}
+.rv .adm-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.rv .adm-toasts{position:fixed;right:max(16px,var(--safe-r));bottom:calc(16px + var(--safe-b));z-index:40;display:grid;gap:8px;pointer-events:none}
+.rv .adm-toast{max-width:min(360px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:var(--hero);color:var(--hero-fg);font-weight:700;box-shadow:var(--shadow)}
 /* END src/app/admin/admin.css */
 </style>
 <style>

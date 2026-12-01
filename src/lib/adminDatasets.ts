@@ -1,6 +1,7 @@
 // Read-only views of the category-specific datasets for the admin pages. There is ONE live dataset PER category
-// (enforced by a unique index in the database); nothing here changes that or writes anything.
-import { CATEGORIES } from "./serviceCategories";
+// (enforced by a unique index in the database); nothing here changes that or writes anything. The categories come from
+// service_categories (src/lib/serviceCategories.ts), so one an administrator added is listed like the six built-in ones.
+import { loadCategories } from "./serviceCategories";
 import { STAGING_TTL_HOURS } from "./serviceDatasets";
 import type { Db } from "./adminStats";
 
@@ -13,12 +14,13 @@ export type CategoryRow = {
   active: { id: string; filename: string; rows: number; invalidRows: number; uploadedAt: string; activatedAt: string | null } | null;
 };
 
-/** All six categories in their fixed order, each with its currently live dataset (if any). */
+/** Every category in the public order (sort_order, then name), each with its currently live dataset (if any). */
 export async function categoryRows(db: Db): Promise<CategoryRow[]> {
+  const cats = await loadCategories(db);
   const { rows } = await db.query(
     `SELECT category, id, original_filename, row_count, invalid_row_count, uploaded_at, activated_at, status
        FROM service_datasets WHERE status IN ('active', 'staged', 'superseded')`);
-  return CATEGORIES.map((c) => {
+  return cats.map((c) => {
     const mine = rows.filter((r) => r.category === c.slug);
     const live = mine.find((r) => r.status === "active");
     return {
@@ -53,7 +55,7 @@ export async function listDatasets(db: Db, opts: { category?: string; status?: s
             (d.status = 'staged' AND d.uploaded_at >= now() - ($${params.length} || ' hours')::interval) AS can_activate
        FROM service_datasets d LEFT JOIN users u ON u.id = d.uploaded_by ${w}
       ORDER BY d.uploaded_at DESC, d.id DESC LIMIT ${DATASETS_PAGE_SIZE} OFFSET ${(page - 1) * DATASETS_PAGE_SIZE}`, params);
-  const name = new Map<string, string>(CATEGORIES.map((c) => [c.slug, c.name]));
+  const name = new Map<string, string>((await loadCategories(db)).map((c) => [c.slug, c.name]));
   return {
     total, page, pages,
     rows: r.rows.map((x) => ({
