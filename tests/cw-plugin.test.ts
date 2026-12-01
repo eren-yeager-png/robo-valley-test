@@ -81,23 +81,19 @@ describe("uninstall keeps everything by default", () => {
 });
 
 describe("the current Contribute form (rv-contribution-v2) changes only as pinned", () => {
-  // the files exactly as they are (plugin 0.1.18, built into robovalley-contribution 1.10.0): any other change to them fails here. 0.1.18
-  // shows every problem in red at its own field with a list at the top (the shared rv-field-errors.js/.css, generated from public/cw):
-  // its script, PHP (the two files enqueued), README and the two generated files changed; its stylesheet and markup are 0.1.17's. 0.1.17
+  // the files exactly as they are (plugin 0.1.17, built into robovalley-contribution 1.9.0): any other change to them fails here. 0.1.17
   // keeps the page heading and the form hidden until the form knows who is signed in and sends an administrator or a moderator on to
   // Moderation (the whole page; a "Go to Moderation" note as the fallback): its script, markup, stylesheet, PHP (a body class) and
   // README changed. 0.1.15 and 0.1.16 changed only the script, the version and the README; rv-site.css is 0.1.14's.
   const PINNED: Record<string, string> = {
-    "README.txt": "51d6988a97eb676ff80a37dd4c080bcecc899e7e95e569e653eb2e5f72106403",
+    "README.txt": "a4299380923122925a8c870cdb18f471f09dccc92e6f79fd5c445c16143c9d9b",
     "assets/rv-contribution-v2.css": "06f56308c929af648e0b3509b16a8fa7dc4c76c006a255ff7cf4a4eba04cc985",
     "assets/rv-contribution-v2.html": "e2fa559c049e2b73c557ad77d58c2a5e64beb46840d727a7ef4bcba36826b149",
-    "assets/rv-contribution-v2.js": "9c6c384b366e24769054bc2c5277d942a1a523855bb4b45a67936e791cfa28b0",
-    "assets/rv-field-errors.css": "1e1a68f2b9035044393b74f1779f968574a1d40db6252c2e89b35595d4b4d459",
-    "assets/rv-field-errors.js": "ef37d8bd1cdb228dcfd2d6c2186a4ec1e3113560d98d389a0c0ab0f19c7a988b",
+    "assets/rv-contribution-v2.js": "0e7f1aef79c76eb18a64ec81da3853f98b997d0c7f985d80ab71b9cb752532b1",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "rv-contribution-v2.php": "c7a5dd5cb8a10980628269eeef7a6df3dffb9fa2461715abe84e76994cbc7c21",
+    "rv-contribution-v2.php": "d958e99ff233b1e6f70e64db40cbcf832d904189cf938edf464d081516257dae",
   };
-  it("every file is byte-identical to its pinned 0.1.18 state", () => {
+  it("every file is byte-identical to its pinned 0.1.17 state", () => {
     for (const [f, sha] of Object.entries(PINNED)) {
       const raw = readFileSync("frontend/wordpress/plugins/rv-contribution-v2/" + f);
       expect(createHash("sha256").update(raw).digest("hex"), f).toBe(sha);
@@ -320,32 +316,5 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
   });
   it("no role is decided on the website: the plugin never reads the visitor's app role for these buttons (the app does, on the server)", () => {
     expect(fn).not.toMatch(/current_user_can|is_user_logged_in|wp_get_current_user/);
-  });
-});
-
-describe("1.10.0: the header account menu on every page of the website (Part A of the header brief)", () => {
-  it("the version is 1.10.0 in the header and in the constant", () => {
-    expect(PHP).toMatch(/^ \* Version: 1\.10\.0$/m);
-    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.0';");
-  });
-  it("loads the app's shared rv-header-menu.js on every front-end page: from the app address, with the plugin's version, deferred, in the footer", () => {
-    expect(code).toMatch(/function rv_contrib_header_menu_on\(\) \{\s*return '' !== rv_contrib_app_url\(\) && ! is_admin\(\) && ! \( function_exists\( 'is_customize_preview' \) && is_customize_preview\(\) \);/);
-    expect(code).toContain("wp_enqueue_script( 'rv-header-menu', $app . '/rv-header-menu.js', array(), RV_CONTRIB_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );");
-    // its own address for the script, should an optimiser rewrite the tag
-    expect(code).toContain("wp_add_inline_script( 'rv-header-menu', 'window.RVHeaderMenuApp = ' . wp_json_encode( $app ) . ';', 'before' );");
-  });
-  it("marks its tags so LiteSpeed (and Cloudflare) neither delay nor combine them; no other script is touched", () => {
-    expect(code).toMatch(/if \( 'rv-header-menu' !== \$handle \) \{\s*return \$tag;\s*\}/);
-    expect(code).toContain(`'<script data-no-optimize="1" data-no-defer="1" data-cfasync="false"'`);
-  });
-  it("hides the theme's old account widget from the first paint (the script then takes it out); nothing without the app address", () => {
-    expect(code).toContain(String.raw`echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}</style>' . "\n";`);
-    expect(code).toMatch(/'wp_head',\s*function \(\) \{\s*if \( rv_contrib_header_menu_on\(\) \) \{/);
-  });
-  it("the menu script itself draws the Sign In button and the avatar (public/rv-header-menu.js 1.1.0), never the plugin's PHP", () => {
-    const menu = read("public/rv-header-menu.js");
-    expect(menu).toContain('var VERSION = "1.1.0";');
-    expect(menu).toContain('el("a", "rv-signin-btn", "Sign In")');
-    expect(code).not.toMatch(/rv-signin-btn|rv-hm-/);
   });
 });

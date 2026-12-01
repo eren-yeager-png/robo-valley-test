@@ -144,9 +144,8 @@ describe("the owner's form: limits and messages", () => {
 describe("photos: up to 3, JPG or PNG from the bytes, 4 MB, described", () => {
   it("refuses a GIF, a 5 MB file and a fourth photo; a photo needs a description before sending", async () => {
     await run(routes());
-    // 0.1.18 wording (the brief's); with the shared error display loaded it is shown at the Photos field (tests/contribute-form-errors.test.ts)
-    await choosePhoto(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]), "anim.gif"); expect(q<HTMLInputElement>("#photo-file").validationMessage).toBe("Only JPG or PNG files are allowed (max 4 MB)");
-    await choosePhoto(PNG, "big.png", 5 * 1024 * 1024); expect(q<HTMLInputElement>("#photo-file").validationMessage).toBe("Only JPG or PNG files are allowed (max 4 MB)");
+    await choosePhoto(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]), "anim.gif"); expect(q<HTMLInputElement>("#photo-file").validationMessage).toBe("Photos must be JPG or PNG.");
+    await choosePhoto(PNG, "big.png", 5 * 1024 * 1024); expect(q<HTMLInputElement>("#photo-file").validationMessage).toBe("That photo is larger than 4 MB. Choose a smaller one.");
     for (const n of [1, 2, 3]) await choosePhoto(PNG, `p${n}.png`);
     expect(q("#photo-count").textContent).toBe("3 of 3 photos"); expect(q<HTMLInputElement>("#photo-file").disabled).toBe(true);
     fillValid(); await submit();
@@ -244,8 +243,8 @@ describe("?sector= preselects sectors (the Contribute to this sector link)", () 
     const create = calls.find((c) => c.method === "POST" && c.path === "/api/contributions");
     expect(create?.body.sectors).toEqual(["education"]);
   });
-  it("the plugin version moved to 0.1.18 so browsers fetch the new script (every problem in red at its field)", () => {
-    expect(PHP).toMatch(/Version: 0\.1\.18/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.18'/);
+  it("the plugin version moved to 0.1.17 so browsers fetch the new script", () => {
+    expect(PHP).toMatch(/Version: 0\.1\.17/); expect(PHP).toMatch(/RV_C2_VERSION = '0\.1\.17'/);
   });
 });
 
