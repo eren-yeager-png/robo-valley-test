@@ -1,0 +1,87 @@
+landing-signed-out.png  1366x900  /  "Local"
+join.png  1366x900  /join  "Join the RoboValley Community"
+login.png  1366x900  /login  "Sign in | RoboValley"
+sign-in portal.admin -> redirectTo http://127.0.0.1:8099/
+admin-overview.png  1366x900  /admin/dashboard  "Admin overview | RoboValley"
+admin-users.png  1366x900  /admin/users  "Users & Roles | RoboValley admin"
+admin-users-scrolled-right.png  1366x900  /admin/users  "Users & Roles | RoboValley admin"
+admin-overview-phone.png  390x844  /admin/dashboard  "Admin overview | RoboValley"
+admin-role-verification.png  1366x900  /admin/role-verification  "Role verification | RoboValley admin"
+landing-signed-in-admin.png  1366x900  /  "Local"
+sign-in portal.moderator -> redirectTo /moderation
+moderator-moderation.png  1366x900  /admin/moderation  "Moderation | RoboValley admin"
+moderator-moderation-phone.png  390x844  /admin/moderation  "Moderation | RoboValley admin"
+moderator-community-ideas.png  1366x900  /admin/review/ideas  "Community Ideas | RoboValley"
+moderator-replies.png  1366x900  /admin/review/replies  "Replies & notes | RoboValley"
+moderator-work-log.png  1366x900  /admin/review/work-log  "Work log | RoboValley"
+landing-signed-in-moderator.png  1366x900  /  "Local"
+sign-in portal.contributor -> redirectTo /dashboard
+contributor-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+contributor-my-contributions.png  1366x900  /my-contributions  "My Contributions | RoboValley"
+contributor-sectors.png  1366x900  /dashboard/sectors  "Sectors | RoboValley"
+sign-in portal.parent -> redirectTo /dashboard
+parent-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+parent-section-my-child.png  1366x900  /dashboard/children  "Dashboard | RoboValley"
+sign-in portal.student -> redirectTo /dashboard
+student-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+student-section-projects.png  1366x900  /dashboard/projects  "Dashboard | RoboValley"
+sign-in portal.teacher -> redirectTo /dashboard
+teacher-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+teacher-section-lesson-plans.png  1366x900  /dashboard/lessons  "Dashboard | RoboValley"
+landing-signed-in-teacher.png  1366x900  /  "Local"
+sign-in portal.pending -> redirectTo /dashboard
+pending-home-trainer.png  1366x900  /dashboard  "Dashboard | RoboValley"
+pending-home-trainer-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.college -> redirectTo /dashboard
+pending-home-college.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.admin -> redirectTo http://127.0.0.1:8099/
+admin approves the College partner -> 200
+admin-role-verification-after-approval.png  1366x900  /admin/role-verification  "Role verification | RoboValley admin"
+sign-in portal.teacher -> redirectTo /dashboard
+home-teacher-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.schooladmin -> redirectTo /dashboard
+home-schooladmin-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.management -> redirectTo /dashboard
+home-management-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.mentor -> redirectTo /dashboard
+home-mentor-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.trainer -> redirectTo /dashboard
+home-trainer-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.artisan -> redirectTo /dashboard
+home-artisan-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.kitmaker -> redirectTo /dashboard
+home-kitmaker-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.printing -> redirectTo /dashboard
+home-printing-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.csr -> redirectTo /dashboard
+home-csr-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.college -> redirectTo /dashboard
+home-college-desktop.png  1366x900  /dashboard  "Dashboard | RoboValley"
+sign-in portal.teacher -> redirectTo /dashboard
+home-teacher-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.schooladmin -> redirectTo /dashboard
+home-schooladmin-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.management -> redirectTo /dashboard
+home-management-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.mentor -> redirectTo /dashboard
+home-mentor-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.trainer -> redirectTo /dashboard
+home-trainer-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.artisan -> redirectTo /dashboard
+home-artisan-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.kitmaker -> redirectTo /dashboard
+home-kitmaker-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.printing -> redirectTo /dashboard
+home-printing-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.csr -> redirectTo /dashboard
+home-csr-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.college -> redirectTo /dashboard
+home-college-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+sign-in portal.teacher -> redirectTo /dashboard
+teacher-section-lesson-plans-phone.png  390x844  /dashboard/lessons  "Dashboard | RoboValley"
+sign-in portal.parent -> redirectTo /dashboard
+parent-home-phone.png  390x844  /dashboard  "Dashboard | RoboValley"  Menu shown: true
+parent-phone-menu-open.png  390x844  drawer open: true  links: ✕ | Home | My child | Upcoming events | Courses & fees | Consent & controls | Sectors | My Contributions(0 items) | Notifications | Profile & settings | Contribute | View website | Sign out
+sign-in portal.student -> redirectTo /dashboard
+student-home-phone.png  390x844  /dashboard  "Dashboard | RoboValley"  Menu shown: true
+student-phone-menu-open.png  390x844  drawer open: true  links: ✕ | Home | Projects | Mentors | Clubs & teams | Competitions | Portfolio & certificates | Sectors | My Contributions(0 items) | Notifications | Profile & settings | Contribute | View website | Sign out
