@@ -158,7 +158,7 @@ describe("who may read it (API)", () => {
     expect(x.b.success).toBe(true);
     expect(pick(x.b.unique).total).toBe(7);
     expect(JSON.stringify(x.b)).not.toMatch(/draft|withoutSector/i); // the API carries no draft numbers either
-    expect(x.b.sectors.map((s: { slug: string }) => s.slug)).toEqual(["agriculture-dairy", "automotive-mobility", "education", "healthcare", "manufacturing-industrial"]); // with 036's sectors
+    expect(x.b.sectors.map((s: { slug: string }) => s.slug)).toEqual(["agriculture-dairy", "education", "healthcare"]);
   });
   it("a browser request from another website is refused even for an administrator", async () => {
     await seedAll(); signInAs(admin, "admin");

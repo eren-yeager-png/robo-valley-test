@@ -262,12 +262,6 @@ export const MIGRATIONS = [
     { kind: "constraint", name: "certificates_file_ck" },
     { kind: "constraint", name: "portfolio_items_file_ck" },
   ] },
-  // 036 adds data only (three sectors), so its checks are those rows: a sector that exists (whatever an administrator changed since).
-  { id: "036", title: "website sectors", feature: "The website's other sector pages in the Contribute form: Healthcare, Automotive & Mobility and Manufacturing & Industrial (before it, their \"Contribute to this sector\" said the sector is not open)", requires: ["012", "016"], checks: [
-    { kind: "sector", slug: "automotive-mobility" },
-    { kind: "sector", slug: "healthcare" },
-    { kind: "sector", slug: "manufacturing-industrial" },
-  ] },
 ];
 
 /** A plain-text description of a check, for messages. */
@@ -287,7 +281,6 @@ export function describeCheck(c) {
     case "function-removed": return `function ${c.name}(${c.args.join(", ")}) removed`;
     case "function": return `function ${c.name}(${c.args.join(", ")})`;
     case "trigger": return `trigger ${c.name} on ${c.table} calling ${c.calls}`;
-    case "sector": return `sector ${c.slug}`;
     default: return "?";
   }
 }
@@ -298,16 +291,14 @@ const ARG_TYPES = (procAlias) =>
   `array_to_string(ARRAY(SELECT format_type(a.typ, NULL) FROM unnest(${procAlias}.proargtypes::oid[]) WITH ORDINALITY AS a(typ, ord) ORDER BY a.ord), ', ')`;
 
 /**
- * Reads the schema. `query(sql)` must return { rows }. Only SELECTs are issued: on system catalogs, and the slugs of `sectors` (036).
+ * Reads the schema. `query(sql)` must return { rows }. Only SELECTs on system catalogs are issued.
  * functions: "name(type, type)" for every function in current_schema() (each overload separately).
  * triggers:  "table.trigger -> function(types)" for every non-internal, not disabled trigger on a table in current_schema(); the
  *            function is written with its schema when that is not current_schema(), so a trigger calling a same-named function elsewhere
  *            does not match.
  * disabledTriggers: the same, for the triggers that are there but disabled (tgenabled = 'D'). They do not count as present.
  * constraintDefs: each constraint's definition (pg_get_constraintdef), for the constraint-allows checks (028).
- * sectorSlugs: the slugs of the rows of `sectors` (036 adds data only, so its checks are rows); empty before that table exists. This is
- *            the one SELECT that reads a table of the app; the slugs are public (every sector page shows its own).
- * @returns {Promise<{ tables: Set<string>, columns: Set<string>, indexes: Set<string>, constraints: Set<string>, constraintDefs: Map<string, string>, functions: Set<string>, triggers: Set<string>, disabledTriggers: Set<string>, sectorSlugs: Set<string> }>}
+ * @returns {Promise<{ tables: Set<string>, columns: Set<string>, indexes: Set<string>, constraints: Set<string>, constraintDefs: Map<string, string>, functions: Set<string>, triggers: Set<string>, disabledTriggers: Set<string> }>}
  */
 export async function readSnapshot(query) {
   const cols = await query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()");
@@ -321,8 +312,6 @@ export async function readSnapshot(query) {
        JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_namespace fn ON fn.oid = p.pronamespace
       WHERE n.nspname = current_schema() AND NOT t.tgisinternal`);
   const triggerKey = (r) => `${r.table_name}.${r.tgname} -> ${r.calls}(${r.args})`;
-  const hasSectors = cols.rows.some((r) => r.table_name === "sectors" && r.column_name === "slug");
-  const sectors = hasSectors ? await query("SELECT slug FROM sectors") : { rows: [] };
   return {
     tables: new Set(cols.rows.map((r) => r.table_name)),
     columns: new Set(cols.rows.map((r) => `${r.table_name}.${r.column_name}`)),
@@ -332,7 +321,6 @@ export async function readSnapshot(query) {
     functions: new Set(fns.rows.map((r) => `${r.proname}(${r.args})`)),
     triggers: new Set(trg.rows.filter((r) => r.enabled !== "D").map(triggerKey)),
     disabledTriggers: new Set(trg.rows.filter((r) => r.enabled === "D").map(triggerKey)),
-    sectorSlugs: new Set(sectors.rows.map((r) => String(r.slug))),
   };
 }
 
@@ -352,7 +340,6 @@ function holds(snap, c) {
     case "function-removed": return !snap.functions.has(`${c.name}(${c.args.join(", ")})`);
     case "function": return snap.functions.has(`${c.name}(${c.args.join(", ")})`);
     case "trigger": return snap.triggers.has(`${c.table}.${c.name} -> ${c.calls}`);
-    case "sector": return Boolean(snap.sectorSlugs?.has(c.slug));
     default: return false;
   }
 }

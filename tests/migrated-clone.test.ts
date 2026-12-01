@@ -28,20 +28,20 @@ describe("a migrated clone is the same database as a from-scratch build", () => 
     await built.close(); await clone.close();
   });
 
-  it("identity values continue exactly as after a build (the next sector after the seeded ones, 016's and 036's, is 5; the first user is 1)", async () => {
+  it("identity values continue exactly as after a build (the next sector after 016's seed is 2, the first user is 1)", async () => {
     const built = await migratedFromScratch();
     const { pg: clone } = await migratedClone();
     expect(await nextIds(clone)).toBe(await nextIds(built));
-    expect(JSON.parse(await q(clone, "select (select min(id) from users)::int u, (select id from sectors where slug = 'education') s"))).toEqual([{ u: 1, s: 5 }]);
+    expect(JSON.parse(await q(clone, "select (select min(id) from users)::int u, (select id from sectors where slug = 'education') s"))).toEqual([{ u: 1, s: 2 }]);
     await built.close(); await clone.close();
   });
 
   it("each clone is separate: a change in one is not seen by the next clone", async () => {
     const { pg: a } = await migratedClone();
-    await a.exec("insert into sectors (slug, name) values ('education', 'Education')");
+    await a.exec("insert into sectors (slug, name) values ('healthcare', 'Healthcare')");
     await a.exec("drop table api_rate_limits");
     const { pg: b } = await migratedClone();
-    expect(await q(b, "select slug from sectors order by id")).toBe(JSON.stringify([{ slug: "agriculture-dairy" }, { slug: "automotive-mobility" }, { slug: "healthcare" }, { slug: "manufacturing-industrial" }]));
+    expect(await q(b, "select slug from sectors order by id")).toBe(JSON.stringify([{ slug: "agriculture-dairy" }]));
     expect(await q(b, "select to_regclass('api_rate_limits') is not null t")).toBe(JSON.stringify([{ t: true }]));
     await a.close(); await b.close();
   });

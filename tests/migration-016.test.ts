@@ -19,7 +19,7 @@ const n = async (pg: PGlite, sql: string) => Number(((await pg.query(sql)).rows[
 
 /** A database with every migration up to 015 (so 016 has not run). */
 async function before016() {
-  const { pg, name } = await migratedClone((id) => id !== "016" && id !== "036"); // without 036 too (it builds on 016); built once per file, a fresh copy per test (tests/helpers/migratedClone.ts)
+  const { pg, name } = await migratedClone((id) => id !== "016"); // built once per file, a fresh copy per test (tests/helpers/migratedClone.ts)
   return { pg, name };
 }
 

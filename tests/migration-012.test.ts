@@ -22,7 +22,7 @@ const NEW = ["contribution_scopes", "contributions", "sectors"];
 const PHOTOS = ["contribution_contacts", "contribution_photo_blobs", "contribution_photos", "contribution_title_keys"]; // later migrations that depend on contributions (013, 014, 018)
 
 async function build() {
-  const { pg, name } = await migratedClone((id) => id !== "036"); // built once per file, a fresh copy per test (tests/helpers/migratedClone.ts); without 036's sectors
+  const { pg, name } = await migratedClone(); // built once per file, a fresh copy per test (tests/helpers/migratedClone.ts)
   await pg.exec("insert into users (full_name,email,role,password_hash) values ('Asha','a@example.com','TC','x'),('Ravi','r@example.com','TC','x')");
   await pg.exec("insert into sectors (slug,name) values ('education','Education'),('healthcare','Healthcare')"); // agriculture-dairy is already there (id 1): migration 016 adds it
   return { pg, name };
@@ -172,8 +172,7 @@ describe("migration 012", () => {
 
 /** Undoes the later migrations whose tables point at 012's, newest first. Their tables are empty here, so none of them refuses. */
 async function undoLater(pg: PGlite, name: string) {
-  await applyFile(runner(pg), name, read("db/rollback/036_down.sql")); // newest first: 036's three sectors (nothing to do where 036 is not applied)
-  await applyFile(runner(pg), name, read("db/rollback/031_down.sql")); // (031 adds to 030's plugin tables)
+  await applyFile(runner(pg), name, read("db/rollback/031_down.sql")); // newest first (031 adds to 030's plugin tables)
   await applyFile(runner(pg), name, read("db/rollback/030_down.sql")); // 030: suggestions, plugin fields and moderator sectors point at sectors
   await applyFile(runner(pg), name, read("db/rollback/026_down.sql")); // 026: questions point at sectors
   await applyFile(runner(pg), name, read("db/rollback/025_down.sql")); // 025 points at 024, and 024 at sectors
@@ -241,7 +240,7 @@ describe("rollback 012", () => {
   const seedRefusal = /sectors holds 1 sector\(s\) that are not migration 016's untouched seed: agriculture-dairy\. .*cannot be proven to be the one 016 inserted.*Nothing was changed/;
 
   it("REFUSES when the seeded row was edited after 016: with 016's index still there, and after rollback 016 kept it (review probe P1a)", async () => {
-    const { pg, name } = await migratedClone((id) => id !== "036"); // everything but 036: 016's untouched seed is the only sector
+    const { pg, name } = await migratedClone(); // 001-026: 016's untouched seed is the only sector
     await pg.exec("update sectors set sort_order = 20 where slug = 'agriculture-dairy'"); // an administrator moved it: it is theirs now
     await undoLater(pg, name);
     const before = await tables(pg);
@@ -274,7 +273,7 @@ describe("rollback 012", () => {
   });
 
   it("an untouched 016 seed: rollback 016 removes it, then this undo goes ahead (the normal newest-first order still works)", async () => {
-    const { pg, name } = await migratedClone((id) => id !== "036");
+    const { pg, name } = await migratedClone();
     await undoLater(pg, name);
     await applyFile(runner(pg), name, read(D016)); // removes 016's own row and its index
     expect(await count(pg, "select count(*) n from sectors")).toBe(0);

@@ -68,7 +68,7 @@ describe("what counts", () => {
 
   it("shows only active, real sectors, in their order (not demo sectors, not retired ones)", async () => {
     const { body } = await get();
-    expect(body.sectors.map((s: any) => s.slug)).toEqual(["agriculture-dairy", "automotive-mobility", "education", "healthcare", "manufacturing-industrial"]); // 036's three are real sectors too
+    expect(body.sectors.map((s: any) => s.slug)).toEqual(["agriculture-dairy", "education"]);
   });
 
   it("a sector with nothing published says it is empty (the hub shows 'Be the first to contribute')", async () => {
