@@ -184,7 +184,7 @@ describe("admin sign-in", () => {
     const t = await (await login(post("/api/auth/login", { email: "asha@example.com", password: PW }))).json();
     expect(t).toMatchObject({ success: true, redirectTo: "/dashboard" }); // the School portal (src/lib/portals/portalMap.ts)
     const s = await (await login(post("/api/auth/login", { email: "ravi@example.com", password: PW }))).json();
-    expect(s).toMatchObject({ success: true, redirectTo: "https://techytree.in/" }); // the Student keeps the website until phase 6
+    expect(s).toMatchObject({ success: true, redirectTo: "/dashboard" }); // phase 6: the Student's portal (the Student Dashboard)
   });
 
   it("self-signup can never create an admin", async () => {

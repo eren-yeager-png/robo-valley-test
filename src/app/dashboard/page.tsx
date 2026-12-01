@@ -27,12 +27,14 @@ export default async function DashboardHome() {
   const a = res.account;
   // A student's home is the Student Dashboard (summary, progress, activity); every other role keeps the page below.
   if (isStudentRole(user.role)) {
+    let home: React.ReactNode;
     try {
-      return await studentHomePage(a, dash);
+      home = await studentHomePage(a, dash);
     } catch {
       console.error("dashboard: the student home could not be loaded");
       return <ErrorState body="We couldn't load your dashboard. Please try again in a moment." />;
     }
+    return <>{home}<HomeExtras ctx={ctx} /></>; // phase 6: the portal's additions after the Student Dashboard's Home, which is unchanged
   }
   const comp = profileCompleteness(a.role, a.profile);
   const tasks = deriveTasks(a);

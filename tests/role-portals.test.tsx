@@ -70,8 +70,8 @@ describe("the ONE role -> portal map and the after-sign-in route map", () => {
 
   it("lists every member role once in AFTER_SIGN_IN (one line each); administrators and moderators keep their landings", () => {
     expect(Object.keys(AFTER_SIGN_IN).sort()).toEqual([...ROLE_CODES].sort());
-    for (const code of ["PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
-    for (const code of ["ST", "admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
+    for (const code of ["ST", "PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(code), code).toBe("/dashboard");
+    for (const code of ["admin", "moderator", "XX"]) expect(destinationFor(code, { SITE_URL: "https://site.example/" } as never), code).toBe("https://site.example/");
   });
 
   it("'What you get' opens only pages that exist: each line maps to one of the role's existing sections, or is plain text", () => {
@@ -195,6 +195,13 @@ describe("phones: the new portals' sidebar row; the Parent keeps main's Menu", (
     expect(out).toContain('class="btn menu"');
     expect(out).toContain(`<p class="rvp-site-d"><a href="${SITE}">View website</a></p>`);
   });
+  it("the Student keeps the Student Dashboard's Menu and drawer too (no row); on phones its 'View website' is in the drawer", async () => {
+    await member("ST");
+    const out = await page();
+    expect(out).toContain('<div class="rv dshell">');
+    expect(out).toContain('class="btn menu"');
+    expect(out).toContain(`<p class="rvp-site-d"><a href="${SITE}">View website</a></p>`);
+  });
   it("the stylesheet hides Menu only under .rvp-row, and the header's 'View website' on phones only where the drawer has it", () => {
     const css = readFileSync("src/app/dashboard/_portals/portals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const hidden = [...css.matchAll(/([^{}]+)\{[^{}]*display:none/g)].flatMap((m) => m[1].split(",").map((s) => s.trim()));
@@ -209,12 +216,16 @@ describe("phones: the new portals' sidebar row; the Parent keeps main's Menu", (
   });
 });
 
-describe("the Student's portal (unchanged until phase 6)", () => {
-  it("keeps exactly what it had: no Contribute, no View website, no portal name, no Home additions", async () => {
+describe("the Student's portal (phase 6): the portal's pieces on top of the Student Dashboard (#102)", () => {
+  it("keeps every Student Dashboard section, and adds Contribute, View website, the portal's name and the Home additions", async () => {
     await member("ST");
     const out = await page();
     for (const s of ROLE_DASHBOARDS.ST.sections) expect(out).toContain(`>${esc(s.label)}</a>`);
-    expect(out).not.toContain(">Contribute</a>");
-    expect(out).not.toContain("rvp-");
+    expect(out).toContain(">Contribute</a>");
+    expect(out).toContain(`href="${SITE}">View website</a>`);
+    expect(out).toContain("Learner portal");
+    expect(out).toContain("Your first month");
+    expect(out.indexOf("Your first month")).toBeGreaterThan(out.indexOf("Welcome, Asha!"));
+    VALUE.ST[1].forEach((g, i) => expect(out).toContain(`href="/dashboard/${GETS_LINKS.ST![i]}">${esc(g)}`));
   });
 });

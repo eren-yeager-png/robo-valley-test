@@ -2,7 +2,7 @@
 // student or school data, and where each role lands after signing in. Pure data, shared by the server, the pages and the tests.
 //
 // | Portal      | Roles                                                                                        |
-// | Learner     | Student (ST): unchanged until phase 6 (after the Student Dashboard is merged)                |
+// | Learner     | Student (ST): the portal's pieces on top of the Student Dashboard (#102), phase 6            |
 // | Family      | Parent / guardian (PA)                                                                       |
 // | School      | Teacher / lab in-charge (TC), School administrator (SA), Management / education official (MG) |
 // | Expert      | Mentor / subject expert (ME), Trainer / course provider (TR)                                 |
@@ -41,13 +41,13 @@ export const isNewPortalRole = (role: unknown) => (NEW_PORTAL_ROLES as readonly 
 
 /**
  * Roles whose Member portal gets the portal's pieces: "View website" in the header, the portal's name over the sidebar, "Contribute"
- * after the shared items and the count beside My Contributions. Parent from phase 5; the Student in phase 6 (not in this PR).
+ * after the shared items and the count beside My Contributions. Parent from phase 5; the Student from phase 6.
  */
-export const PORTAL_SHELL_ROLES = ["PA", ...NEW_PORTAL_ROLES] as const;
+export const PORTAL_SHELL_ROLES = ["PA", "ST", ...NEW_PORTAL_ROLES] as const;
 export const hasPortalShell = (role: unknown) => (PORTAL_SHELL_ROLES as readonly string[]).includes(String(role));
 
 /** Roles whose Home ends with "Your first month" and "What you get" (from the Join page's "View value"). */
-export const HOME_EXTRAS_ROLES = [...NEW_PORTAL_ROLES] as const; // the Student joins in phase 6 (not in this PR)
+export const HOME_EXTRAS_ROLES = ["ST", ...NEW_PORTAL_ROLES] as const; // the Student from phase 6, after the Student Dashboard's Home
 export const hasHomeExtras = (role: unknown) => (HOME_EXTRAS_ROLES as readonly string[]).includes(String(role));
 
 /** Where the dashboard of a portal role lives. */
@@ -59,7 +59,7 @@ export const PORTAL_HOME = "/dashboard";
  * /moderation through reviewerLanding). This is the only place to change a role's landing.
  */
 export const AFTER_SIGN_IN: Record<string, "portal" | "website"> = {
-  ST: "website", // unchanged until phase 6 (not in this PR)
+  ST: "portal", // phase 6
   PA: "portal", // phase 5
   TC: "portal",
   SA: "portal",

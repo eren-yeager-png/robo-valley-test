@@ -16,4 +16,6 @@ export const GETS_LINKS: Record<string, Array<string | null>> = {
   // phase 4: Partner portal
   SP: ["needs", "outcomes", null],
   IP: ["talent", "problems", "collaborations"],
+  // phase 6: Learner portal (the Student Dashboard's own sections, #102)
+  ST: ["projects", "mentors", "competitions", "portfolio"],
 };
