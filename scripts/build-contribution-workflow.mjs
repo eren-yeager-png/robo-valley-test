@@ -97,14 +97,12 @@ ${mounts}
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();`);
 }
 
-/** The sector pages' script (sector-buttons.php loads it): the heading button, kept there. 1.9.1: no button on the fields (the
- *  website's sector pages have ONE "Contribute to this sector", next to the heading; the app's portal and the demo keep theirs). */
+/** The sector pages' script (sector-buttons.php loads it): the header button and a button on every field, kept there. */
 export function sectorScript() {
   return bundle(["utils.js", "fields.js", "sector.js"], `function go() {
   var cfg = window.rvContribFields || {};
   if (cfg.started) return;
   cfg.started = true;
-  cfg.fieldButtons = false;
   var h = __req("sector.js").startSectorPage(cfg, document);
   cfg.refresh = h.refresh; // for a plugin that wants its new field handled at once (it is handled anyway on the next change)
   window.rvContribFields = cfg;

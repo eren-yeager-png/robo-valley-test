@@ -59,7 +59,7 @@ async function people() {
   admin = Number((await seedUser({ email: `boss${++seq}@example.com`, role: "admin", fullName: "Boss" })).id);
   member = Number((await seedUser({ email: `member${++seq}@example.com`, role: "ST", fullName: "Member" })).id);
   await q("INSERT INTO sectors (slug, name, sort_order) VALUES ('education','Education',20) ON CONFLICT DO NOTHING");
-  await q("INSERT INTO sectors (slug, name, sort_order, is_active) VALUES ('healthcare','Healthcare',30,false) ON CONFLICT (slug) DO UPDATE SET is_active = false"); // 036 adds it open: this fixture needs it switched off
+  await q("INSERT INTO sectors (slug, name, sort_order, is_active) VALUES ('healthcare','Healthcare',30,false) ON CONFLICT DO NOTHING");
   await q("INSERT INTO sectors (slug, name, sort_order, is_demo) VALUES ('demo-sector','Demo sector',40,true) ON CONFLICT DO NOTHING");
 }
 async function moderator(dedicated = false) {
@@ -322,7 +322,7 @@ describe("the pages (administrator)", () => {
     await change("agriculture-dairy", d, { active: false });
     const r = await portal("agriculture-dairy");
     expect(r.r.status).toBe(200);
-    expect(r.b.sectors.map((x: any) => [x.slug, x.active, x.fields])).toEqual([["agriculture-dairy", true, 3], ["automotive-mobility", true, 0], ["education", true, 0], ["healthcare", false, 0], ["manufacturing-industrial", true, 0]]); // no demo sector; 036's sectors too
+    expect(r.b.sectors.map((x: any) => [x.slug, x.active, x.fields])).toEqual([["agriculture-dairy", true, 3], ["education", true, 0], ["healthcare", false, 0]]); // no demo sector
     expect(r.b.fields.map((f: any) => [f.slug, f.active, f.source, f.contributions])).toEqual([["drone-sprayers", false, "admin", 0], ["milking-robots", true, "admin", 0], ["weeding-robots", true, "admin", 0]]);
     expect((await portal("no-such-sector")).b.sector.slug).toBe("agriculture-dairy"); // an unknown sector opens the first one
   });

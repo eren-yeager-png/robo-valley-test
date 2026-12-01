@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.9.1
+ * Version: 1.9.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -24,12 +24,12 @@
  * again, no redirect, and the current form serves its pages. Deactivating this plugin switches off everything it does, the built-in
  * Contribute form included (the pages then show their own content); to go back to the two separate plugins, upload their ZIPs.
  *
- * "+ CONTRIBUTE TO THIS SECTOR" NEXT TO THE HEADING of every sector page (sector-buttons.php: THE injection hooks, do not remove
- * them). On as soon as the plugin is active, for every visitor and role, independent of the switch-over: it opens the contribute flow
- * that is live (the current form, or "Share Your Idea" once switched over) with the sector chosen; more sectors can be added. 1.9.1:
- * it is the only one on the page (the fields no longer get a button), and "+ Contribution" opens the form with no sector chosen.
+ * "+ CONTRIBUTE TO THIS SECTOR" IN THE HEADER AND ON EVERY FIELD of every Robots by Sector page (sector-buttons.php: THE injection
+ * hooks, do not remove them). On as soon as the plugin is active, for every visitor and role, independent of the switch-over: they open
+ * the contribute flow that is live (the current form, or "Share Your Idea" once switched over) with the sector (and the field) filled
+ * in. A per-field off switch on the settings page is the only way to hide a field's button.
  *
- * EVERY "CONTRIBUTE" BUTTON GOES THROUGH THE APP (1.8.0, routing 1.9.0): the sector header button, the current
+ * EVERY "CONTRIBUTE" BUTTON GOES THROUGH THE APP (1.8.0, routing 1.9.0): the sector header button, the field buttons, the current
  * form's own "Contribute to this sector" button, the "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin,
  * through its rv_contribute_button_url filter; that file is not changed) and the sector bar's "+ Suggest a field" link to the app's
  * /contribute address with the form they open (?form=) and their sector and field (and source=directory on a RoboValley Directory
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.9.1';
+const RV_CONTRIB_VERSION = '1.9.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
@@ -188,14 +188,16 @@ function rv_contrib_route_url( $form, $args = array() ) {
 }
 
 /* The "+ Contribution" button of the sector bar (the rv-contribute-button must-use plugin) goes through the app too (1.8.0): its own
-   address stays the form members open, and on a RoboValley Directory page it says source=directory (1.9.0). 1.9.1: it no longer
-   carries the page's sector, so the form opens with NO sector chosen; only "Contribute to this sector" (next to a sector's heading)
-   opens it with that sector chosen. */
+   address stays the form members open; on a sector page the button carries that sector, and on a RoboValley Directory page
+   source=directory (1.9.0). */
 add_filter(
 	'rv_contribute_button_url',
 	function ( $url ) {
 		$c    = function_exists( 'rv_contrib_sector_context' ) ? rv_contrib_sector_context() : null;
 		$args = array();
+		if ( $c && 'page' === $c['kind'] && '' !== $c['slug'] ) {
+			$args['sector'] = $c['slug'];
+		}
 		if ( $c && 'directory' === $c['group'] ) {
 			$args['source'] = 'directory';
 		}

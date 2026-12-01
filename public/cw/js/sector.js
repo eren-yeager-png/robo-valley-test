@@ -1,10 +1,9 @@
 // Contribution workflow: THE shared sector page component (one copy). The heading and its grey description on the left and
 // "+ Contribute to this sector" on the right, vertically centred (below at full width on phones); the content in white rounded cards
-// in the left column; a "Contribute to this sector" button on every field (fields.js) where the page asks for it. Used by:
+// in the left column; a "Contribute to this sector" button on every field (fields.js). Used by:
 //   * the website: the plugin's sector script (sector-buttons.php loads it on every sector page of Robots by Sector and of the
 //     RoboValley Directory, and on the pages that list their sectors) puts the heading row on the theme's page title, or on every
-//     sector's heading of a list page, and keeps it there (startSectorPage). Since plugin 1.9.1 it adds NO field buttons there
-//     (fieldButtons: false): a sector page has one "Contribute to this sector", next to its heading;
+//     sector's heading of a list page, and keeps it there (startSectorPage);
 //   * the app: the Member portals' Sectors pages, Moderation by sector and Sector forms render the SAME html on the server
 //     (sectorPageHtml / sectorHeaderHtml) and start the same field buttons in the browser;
 //   * the standalone demo.
@@ -215,18 +214,14 @@ function keepApplied(doc, opts, pass) {
 /**
  * Starts everything on a sector page: the heading row on the title (unless the page already has its own header), wide tables, and the
  * button on every field; all of it is put back after any change to the page. On a page that lists sectors (opts.kind "list"): the
- * heading row on every sector's heading, no field buttons (its sections are not one sector's fields). With opts.fieldButtons === false
- * (the website's sector pages, plugin 1.9.1): the heading row only, kept there the same way, and no field gets a button (the one
- * "Contribute to this sector" of a sector page is the one next to its heading). Returns { refresh, stop }.
+ * heading row on every sector's heading, no field buttons (its sections are not one sector's fields). Returns { refresh, stop }.
  */
 export function startSectorPage(opts = {}, doc = document) {
   if (opts.kind === "list") return keepApplied(doc, opts, () => attachListHeadings(doc, opts));
   const extra = () => {
-    const row = opts.header !== false ? attachHeader(doc, opts) : null;
+    if (opts.header !== false) attachHeader(doc, opts);
     for (const r of (opts.root || doc).querySelectorAll(".rv-fields-root")) wrapTables(r);
-    return row ? [row] : [];
   };
-  if (opts.fieldButtons === false) return keepApplied(doc, opts, extra);
   extra();
   const fields = startFields({ ...opts, onPass: extra }, doc);
   return fields;
