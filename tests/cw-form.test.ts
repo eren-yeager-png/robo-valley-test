@@ -74,38 +74,16 @@ describe("the form", () => {
     await open();
     expect(document.getElementById("rv-f-sector-gone")).toBeNull();
   });
-  it("shows every problem together: a red list at the top and a message at each field (acceptance 3); sends nothing, keeps what was typed", async () => {
+  it("shows every problem together in one red notice and sends nothing (acceptance 3)", async () => {
     await open();
     choose("rv-kind", "Suggestion");
     type("#rv-f-rpath", ""); type("#rv-f-rurl", "nope");
     (el.querySelector(".rv-ref-remark") as HTMLInputElement).value = "a remark without a link";
     await submit();
-    const box = el.querySelector(".rv-err-summary") as HTMLElement;
-    expect(box.getAttribute("role")).toBe("alert");
-    expect(box.querySelector(".rv-err-summary-title")!.textContent).toBe("⚠ 6 things need your attention before you can send");
-    expect([...box.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
-      "Resource path – This field is not completed yet",
-      "Link to that page – Please enter a valid link (it starts with https:// or http://)",
-      "What should change? – This field is not completed yet",
-      "Idea title – This field is not completed yet",
-      "Describe your idea – This field is not completed yet",
-      "Reference link 1 – Add the link this remark is about",
-    ]);
-    for (const id of ["#rv-f-rpath", "#rv-f-rurl", "#rv-f-change", "#rv-f-title", "#rv-f-desc"]) {
-      const input = $(id) as HTMLElement;
-      expect(input.getAttribute("aria-invalid"), id).toBe("true");
-      const msg = el.querySelector("#" + input.getAttribute("aria-describedby")!.split(" ").pop()) as HTMLElement;
-      expect(msg.classList.contains("rv-err-msg"), id).toBe(true);
-      expect(input.nextElementSibling).toBe(msg); // right under the field
-    }
-    expect(document.activeElement).toBe($("#rv-f-rpath")); // the first problem has the focus
-    expect(($("#rv-f-rurl") as HTMLInputElement).value).toBe("nope"); // nothing typed is lost
+    const n = el.querySelector(".rv-n-err") as HTMLElement;
+    expect(n.getAttribute("role")).toBe("alert");
+    expect(n.innerHTML.split("<br>")).toEqual([MESSAGES.required, MESSAGES.resourcePath, MESSAGES.resourceUrl, MESSAGES.change, MESSAGES.refRemark]);
     expect(mock.items.length).toBe(0);
-    // fixing a field clears its message at once, and its line in the list
-    type("#rv-f-title", "Robot that picks up plastic");
-    $("#rv-f-title").dispatchEvent(new Event("input", { bubbles: true }));
-    expect($("#rv-f-title").hasAttribute("aria-invalid")).toBe(false);
-    expect(box.querySelector(".rv-err-summary-title")!.textContent).toBe("⚠ 5 things need your attention before you can send");
   });
   it("reference rows: + Add another link adds a row; removing the last row leaves one empty row", async () => {
     await open();
@@ -131,8 +109,7 @@ describe("the form", () => {
     const fake = new File([new TextEncoder().encode("GIF89a....")], "photo.png", { type: "image/png" });
     Object.defineProperty($("#rv-f-file"), "files", { value: [fake] });
     await submit();
-    expect($("#rv-f-file").getAttribute("aria-invalid")).toBe("true");
-    expect($("#rv-f-file").nextElementSibling!.textContent).toBe("⚠ Only JPG, PNG or PDF files are allowed (max 4 MB)");
+    expect(el.querySelector(".rv-n-err")!.textContent).toContain(MESSAGES.attachmentType);
     expect(mock.items.length).toBe(0);
   });
   it("signed out: asks to sign in (with the way back); a reviewer is told they review", async () => {

@@ -6,9 +6,6 @@
 //   frontend/wordpress/plugins/robovalley-contribution/assets/js/rv-sector.js              the sector pages: header button + field buttons
 //   frontend/wordpress/plugins/robovalley-contribution/assets/css/rv-sector.css            their stylesheet (a byte-identical copy)
 //   docs/reference/contribution_demo.html                                                  the standalone demo (double-click, no server)
-//   frontend/wordpress/plugins/rv-contribution-v2/assets/rv-field-errors.{js,css}          the ONE error display of every Contribute form
-//                                                                                            (public/cw/js/field-errors.js as window.RVFieldErrors,
-//                                                                                            public/cw/field-errors.css), for the current form
 //   frontend/wordpress/plugins/robovalley-contribution/rv-contribution-v2/                 the Contribute form, BUILT IN since 1.7.0: the
 //                                                                                            former separate plugin's files, unchanged, except
 //                                                                                            that its PHP loses the plugin header (WordPress
@@ -38,8 +35,6 @@ export const OUT = {
 const C2 = join(ROOT, "frontend", "wordpress", "plugins", "rv-contribution-v2");
 const C2_IN = join(PLUGIN, "rv-contribution-v2");
 export const C2_ASSETS = ["rv-contribution-v2.css", "rv-contribution-v2.html", "rv-contribution-v2.js", "rv-site.css"];
-/** Made here for the current form (both copies): the shared error display as a classic script, and its stylesheet. */
-export const C2_ERRORS = ["rv-field-errors.js", "rv-field-errors.css"];
 /**
  * The form's PHP as built in: the same file without its plugin header fields (WordPress must find ONE plugin in the ZIP, and one
  * version: the plugin's) and with RV_C2_VERSION = RV_CONTRIB_VERSION, so its scripts' ?ver= follows the plugin. Everything else,
@@ -91,7 +86,7 @@ const BASE = ["lists.js", "utils.js", "rules.js", "api.js", "card.js"];
 export function pluginScript() {
   const screens = ["form.js", "site.js"].filter(has);
   const mounts = screens.map((f) => `  if (kind === "${f.replace(".js", "")}") __req("${f}").mount(el);`).join("\n");
-  return bundle([...BASE, "sector-grid.js", "field-errors.js", ...screens], `function start() {
+  return bundle([...BASE, "sector-grid.js", ...screens], `function start() {
   Array.prototype.forEach.call(document.querySelectorAll("[data-rv-cw]"), function (el) {
     if (el.getAttribute("data-rv-cw-ready")) return;
     el.setAttribute("data-rv-cw-ready", "1");
@@ -380,8 +375,8 @@ export const PARITY = [
 export function demoHtml() {
   const modules = ["portal-rules.js", "form.js", "moderator.js", "admin.js", "site.js", "dialog.js", "review.js", "preview.js", "fields.js", "sector.js", "portal-status.js", "portal-ui.js",
     "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js",
-    "demo-portal.js", "demo-portals.js", "field-errors.js"].filter(has);
-  const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css")), read(join(SRC, "field-errors.css"))];
+    "demo-portal.js", "demo-portals.js"].filter(has);
+  const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css"))];
   const portalCss = [join(ROOT, "src", "app", "admin", "admin.css"), join(ROOT, "src", "app", "_cw", "cw-portal.css")].filter(existsSync).map(read);
   const version = (read(join(PLUGIN, "robovalley-contribution.php")).match(/const RV_CONTRIB_VERSION = '([^']+)'/) || [])[1] || "?";
   const entry = `var api = __req("api.js"), portals = __req("demo-portals.js");
@@ -481,25 +476,16 @@ export function gridCssForPlugin() {
   return `\n/* The portal's sector grid (Community Ideas), GENERATED from public/cw/portal.css by scripts/build-contribution-workflow.mjs. */\n.rv-app { ${tokens} }\n${scoped.replace(/^\n/, "")}\n`;
 }
 
-/** The ONE error display (public/cw/js/field-errors.js) as a classic script for the current form: window.RVFieldErrors. */
-export function fieldErrorsScript() {
-  return bundle(["field-errors.js"], `window.RVFieldErrors = __req("field-errors.js");`);
-}
-const fieldErrorsCss = () => read(join(SRC, "field-errors.css"));
-
 export function outputs() {
-  const errorsFiles = (dir) => ({ [join(dir, "assets", "rv-field-errors.js")]: fieldErrorsScript(), [join(dir, "assets", "rv-field-errors.css")]: fieldErrorsCss() });
   return {
     [OUT.pluginJs]: pluginScript(),
-    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin() + "\n" + fieldErrorsCss(),
+    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin(),
     [OUT.sectorJs]: sectorScript(),
     [OUT.sectorCss]: read(join(SRC, "sector.css")),
     [OUT.demo]: demoHtml(),
     // the built-in Contribute form (1.7.0): its PHP as builtInFormPhp makes it, its assets byte for byte
     [join(C2_IN, "rv-contribution-v2.php")]: builtInFormPhp(),
     ...Object.fromEntries(C2_ASSETS.map((f) => [join(C2_IN, "assets", f), read(join(C2, "assets", f))])),
-    ...errorsFiles(C2), // the current form's own folder (it is also a plugin of its own) ...
-    ...errorsFiles(C2_IN), // ... and its built-in copy
   };
 }
 

@@ -4,7 +4,6 @@ import { getDashboardContext } from "../../../../lib/dashboardContext";
 import CwMount from "../../../_cw/CwMount";
 import "../../../../../public/cw/sector.css";
 import "../../../../../public/cw/portal.css";
-import "../../../../../public/cw/field-errors.css"; // the quick form's problems at their fields (contribute-modal.js)
 
 export const metadata: Metadata = { title: "Sector | RoboValley" };
 export const dynamic = "force-dynamic";

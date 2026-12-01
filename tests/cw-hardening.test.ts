@@ -109,7 +109,6 @@ describe("spam protection and rate limits", () => {
     expect((await submit({ title: "Robot gardener" })).status).toBe(201);
     const twice = await submit({ title: "  robot GARDENER " });
     expect([twice.status, twice.b.error, twice.b.message]).toEqual([409, "DUPLICATE", MESSAGES.duplicate]);
-    expect(twice.b.fieldErrors).toEqual({ title: MESSAGES.duplicate }); // shown at the title, not as a loose message
   });
   it("at most 10 ideas per member in 24 hours", async () => {
     for (let i = 0; i < 10; i++) {
@@ -117,7 +116,6 @@ describe("spam protection and rate limits", () => {
     }
     const r = await submit();
     expect([r.status, r.b.error, r.b.message]).toEqual([429, "DAILY_LIMIT", MESSAGES.dailyLimit]);
-    expect(r.b.fieldErrors).toEqual({ form: MESSAGES.dailyLimit }); // at the Send button
   });
   it("the public reads are rate limited per visitor (60 a minute)", async () => {
     // The counter is a fixed one-minute window on the clock (lib/apiRateLimit.ts). If the 61 calls happen to straddle the start of a

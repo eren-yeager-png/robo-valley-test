@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.10.0
+ * Version: 1.9.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.10.0';
+const RV_CONTRIB_VERSION = '1.9.0';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
@@ -384,53 +384,6 @@ add_action(
 		wp_enqueue_style( 'rv-contribution', plugins_url( 'assets/css/contribution-workflow.css', __FILE__ ), array(), RV_CONTRIB_VERSION );
 		wp_enqueue_script( 'rv-contribution', plugins_url( 'assets/js/robovalley-contribution.js', __FILE__ ), array(), RV_CONTRIB_VERSION, true );
 	}
-);
-
-/*
- * 1.10.0: THE HEADER ACCOUNT MENU ON EVERY PAGE OF THE WEBSITE. The app's shared script rv-header-menu.js (the one every portal of the
- * app already shows) draws "Sign In" for visitors, styled exactly like the theme's "Contact Us" button, and for signed-in people the
- * avatar with the first letter of their name and the account menu (My profile, My contributions, Contribute, Sign Out; reviewers and
- * administrators get their own items, administrators the admin dashboard's avatar). It stands in for the theme's old account widget
- * (.rv-account-corner, typed into Astra's "HTML 1" header element: a grey "Sign In", a grey user icon and its own dashboard / profile
- * / logout menu): the script takes that widget out of the page, and the rule printed in the head hides it from the first paint, so the
- * old grey button never flashes. The script comes from the app (RV_CONTRIBUTION_APP_URL), with this plugin's version so a cache purge
- * serves the new file, deferred, and marked so page optimisers (LiteSpeed) neither delay nor combine it. Not in the Customizer's
- * preview (the theme's own header stays editable there), and nothing at all without the app address.
- */
-function rv_contrib_header_menu_on() {
-	return '' !== rv_contrib_app_url() && ! is_admin() && ! ( function_exists( 'is_customize_preview' ) && is_customize_preview() );
-}
-add_action(
-	'wp_enqueue_scripts',
-	function () {
-		if ( ! rv_contrib_header_menu_on() ) {
-			return;
-		}
-		$app = rv_contrib_app_url();
-		wp_enqueue_script( 'rv-header-menu', $app . '/rv-header-menu.js', array(), RV_CONTRIB_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
-		// the app's address for the script, should an optimiser rewrite its tag (then the script cannot read its own address)
-		wp_add_inline_script( 'rv-header-menu', 'window.RVHeaderMenuApp = ' . wp_json_encode( $app ) . ';', 'before' );
-	}
-);
-add_filter(
-	'script_loader_tag',
-	function ( $tag, $handle ) {
-		if ( 'rv-header-menu' !== $handle ) {
-			return $tag;
-		}
-		return (string) preg_replace( '#<script(?![^>]*data-no-optimize)#', '<script data-no-optimize="1" data-no-defer="1" data-cfasync="false"', (string) $tag );
-	},
-	10,
-	2
-);
-add_action(
-	'wp_head',
-	function () {
-		if ( rv_contrib_header_menu_on() ) {
-			echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}</style>' . "\n";
-		}
-	},
-	1
 );
 
 /** The container a screen is drawn into (the script finds it by data-rv-cw). */
