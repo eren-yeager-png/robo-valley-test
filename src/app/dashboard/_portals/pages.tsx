@@ -19,10 +19,17 @@ import Checklist from "./Checklist";
 type Ok = Extract<DashboardContext, { status: "ok" }>;
 const firstName = (n: string) => n.trim().split(/\s+/)[0] || "there";
 
-/** Does the role portal draw this person's Home? (the ten new portal roles; Parent and Student keep their Home) */
-export const portalHandlesHome = (ctx: Ok) => isNewPortalRole(ctx.user.role);
+/**
+ * A Parent used as a SECOND role: the Family portal's earlier Home shows the main role's own account and profile questions, which
+ * would mix two roles, so the person gets a clean Home of the role instead. A Parent's own Home (Parent as main role) is unchanged.
+ */
+const secondParent = (ctx: Ok) => ctx.user.role === "PA" && !ctx.portal.active.main;
+
+/** Does the role portal draw this person's Home? (the ten new portal roles, and a Parent used as a second role) */
+export const portalHandlesHome = (ctx: Ok) => isNewPortalRole(ctx.user.role) || secondParent(ctx);
 
 export async function portalHomePage(ctx: Ok) {
+  if (secondParent(ctx)) return <SecondRoleHome ctx={ctx} />;
   if (isPending(ctx)) return <PendingHome ctx={ctx} />;
   const role = ctx.user.role;
   const cfg = ROLE_PORTALS[role]!;
@@ -52,6 +59,24 @@ export async function portalHomePage(ctx: Ok) {
           <div className="rvp-getl">{gets.map((g, i) => <Link key={g} href={`/dashboard/${cfg.getsTarget[i] ?? ""}`}>{g} <span aria-hidden="true">→</span></Link>)}</div>
         </section>
       </div>
+    </>
+  );
+}
+
+function SecondRoleHome({ ctx }: { ctx: Ok }) {
+  const main = ctx.portal.roles.find((r) => r.main);
+  return (
+    <>
+      <header className="dhead">
+        <span className="badge">{ctx.dash.label}</span>
+        <h1>Welcome, {firstName(ctx.user.fullName)}!</h1>
+        <p className="muted">{VALUE[ctx.user.role]?.[0]}</p>
+      </header>
+      <p className="rvp-note">You are using your second role. Your profile questions belong to your main role{main ? ` (${main.label})` : ""}; switch roles with the Role menu at the top.</p>
+      <section className="rvp-pn" aria-labelledby="rvp-glance"><h2 id="rvp-glance">At a glance for {ctx.dash.label}</h2>
+        <Kpis items={ctx.dash.tiles.map((t) => ["—", t])} empty />
+      </section>
+      <div className="rvp-acts">{ctx.dash.quickActions.map((q) => <Link key={q.href} className="rvp-sm" href={q.href}>{q.label}</Link>)}</div>
     </>
   );
 }

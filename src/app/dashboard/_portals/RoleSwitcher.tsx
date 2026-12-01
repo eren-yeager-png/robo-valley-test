@@ -29,12 +29,14 @@ export default function RoleSwitcher({ roles, active }: { roles: Array<{ code: s
   }
 
   return (
-    <label className="rvp-switch">
-      <span>Role</span>
-      <select value={active} disabled={busy} onChange={(e) => change(e.target.value)} aria-describedby={error ? "rvp-switch-err" : undefined}>
-        {roles.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
-      </select>
+    <div className="rvp-switch-wrap">
+      <label className="rvp-switch">
+        <span>Role</span>
+        <select value={active} disabled={busy} onChange={(e) => change(e.target.value)} aria-describedby={error ? "rvp-switch-err" : undefined}>
+          {roles.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
+        </select>
+      </label>
       {error && <span id="rvp-switch-err" role="alert" className="rvp-switch-err">{error}</span>}
-    </label>
+    </div>
   );
 }

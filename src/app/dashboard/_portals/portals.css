@@ -7,7 +7,8 @@
 .rv a.rvp-brand{text-decoration:none}
 .rv a.rvp-brand:hover{text-decoration:underline}
 .rv .rvp-site{flex:none;white-space:nowrap}
-.rv .rvp-switch{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted);flex-wrap:wrap}
+.rv .rvp-switch-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:0}
+.rv .rvp-switch{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted);white-space:nowrap}
 .rv .rvp-switch select{min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:4px 8px;font:inherit;max-width:16rem}
 .rv .rvp-switch-err{color:var(--red);font-size:.8rem}
 
@@ -18,6 +19,7 @@
 
 /* phones and tablets: the role portal's sidebar is a row that scrolls sideways under the header (no drawer) */
 @media (max-width:1023.98px){
+  .rv.rvp-shell .dbody{align-content:start}
   .rv.rvp-shell .btn.menu,.rv.rvp-shell .dside-head,.rv.rvp-shell .dscrim{display:none}
   .rv.rvp-shell .dside{position:static;z-index:auto;width:auto;height:auto;transform:none;visibility:visible;transition:none;box-shadow:none;
     flex-direction:row;align-items:center;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;padding:6px max(8px,var(--safe-l));border-right:0;border-bottom:1px solid var(--line)}

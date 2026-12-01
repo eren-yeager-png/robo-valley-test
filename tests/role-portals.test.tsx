@@ -202,7 +202,12 @@ describe("more than one role: the switcher", () => {
     const out = await page();
     expect(out).toContain(">My child</a>"); // the Family portal: the last role used is remembered
     expect(out).not.toContain(">My classes</a>");
+    expect(out).toContain("You are using your second role"); // a clean Home: not the main role's account and profile questions
+    expect(out).not.toContain("School UDISE or ATL code");
+    expect(out).toContain("rvp-switch"); // and the switcher is still there, to switch back
     expect(await html(section("classes"))).toContain("Access denied"); // the Family portal keeps its earlier answer for another role's page
+    expect((await switchRoute(post("/api/portal/role", { role: "TC" }))).status).toBe(200);
+    expect(await page()).toContain(">My classes</a>"); // back on the main role
     m.cookie = undefined;
     expect((await switchRoute(post("/api/portal/role", { role: "TC" }))).status).toBe(401);
   });

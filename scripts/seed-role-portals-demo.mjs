@@ -63,9 +63,13 @@ export function plan() {
 export async function removePortalDemo(db) {
   const ids = (await db.query("SELECT id FROM users WHERE lower(email) = ANY($1::text[])", [PORTAL_DEMO_EMAILS])).rows.map((r) => r.id);
   if (!ids.length) return 0;
-  try {
+  // the Audit Log is append-only: its rule is lifted for this one delete only, inside the caller's transaction (as scripts/
+  // seed-contribution-demo.mjs does), so a failure puts it back. No Audit Log before migration 030: nothing to remove there.
+  if ((await db.query("SELECT to_regclass('audit_log') IS NOT NULL AS ok")).rows[0]?.ok === true) {
+    await db.query("ALTER TABLE audit_log DISABLE TRIGGER audit_log_append_only");
     await db.query("DELETE FROM audit_log WHERE target_type = 'user' AND action IN ('role_verified', 'role_documents_asked') AND target_id = ANY($1::bigint[])", [ids]);
-  } catch (e) { if (e?.code !== "42P01") throw e; } // no Audit Log before 030
+    await db.query("ALTER TABLE audit_log ENABLE TRIGGER audit_log_append_only");
+  }
   await db.query("DELETE FROM user_roles WHERE is_demo AND user_id = ANY($1::bigint[])", [ids]);
   return (await db.query("DELETE FROM users WHERE id = ANY($1::bigint[])", [ids])).rowCount ?? 0; // ticks, sectors: ON DELETE CASCADE
 }

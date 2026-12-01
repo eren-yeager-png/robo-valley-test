@@ -199,7 +199,7 @@ const on = (v: unknown) => /^(1|true|yes)$/i.test(String(v ?? "").trim());
 
 /**
  * May this account see the portals' sample data? Only a demo account (e-mail at DEMO_DOMAIN), never on Vercel Production, and only on
- * a development server or with DEMO_MODE=1 (a preview copy). Production has no demo accounts anyway: every seed refuses it.
+ * a development server or with DEMO_MODE=1 (a preview copy). Every demo seed also refuses a production database.
  */
 export function samplesFor(user: { email: string }, env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.VERCEL_ENV === "production") return false;

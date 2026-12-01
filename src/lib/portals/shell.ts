@@ -19,7 +19,9 @@ export type ShellExtras = {
 export const isPending = (ctx: Ok) => isSensitiveRole(ctx.user.role) && ctx.portal.active.status !== "verified";
 
 export async function shellFor(ctx: Ok, site: string): Promise<ShellExtras> {
-  if (!hasPortalShell(ctx.user.role)) return { items: memberNavItems(ctx.dash) };
+  const switcher = ctx.portal.roles.length > 1 ? { roles: ctx.portal.roles.map((r) => ({ code: r.code, label: r.label })), active: ctx.user.role } : undefined;
+  // a role without the portal pieces keeps its items; only a person with two or more roles also gets the switcher (to switch back)
+  if (!hasPortalShell(ctx.user.role)) return switcher ? { items: memberNavItems(ctx.dash), switcher } : { items: memberNavItems(ctx.dash) };
   const key = portalOf(ctx.user.role);
   let mine: number | null = null;
   try { mine = await myContributionCount(pool as never, ctx.user.id); } catch { console.error("portal: the contribution count could not be read"); }
@@ -27,7 +29,7 @@ export async function shellFor(ctx: Ok, site: string): Promise<ShellExtras> {
     items: memberNavItems(ctx.dash, { limited: isPending(ctx) }),
     website: site,
     portalName: key ? PORTALS[key].label : undefined,
-    switcher: ctx.portal.roles.length > 1 ? { roles: ctx.portal.roles.map((r) => ({ code: r.code, label: r.label })), active: ctx.user.role } : undefined,
+    switcher,
     counts: mine === null ? undefined : { [MY_CONTRIBUTIONS.href]: mine },
   };
 }
