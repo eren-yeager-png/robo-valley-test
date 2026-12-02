@@ -10,6 +10,9 @@
 //   frontend/wordpress/plugins/rv-contribution-v2/assets/rv-field-errors.{js,css}          the ONE error display of every Contribute form
 //                                                                                            (public/cw/js/field-errors.js as window.RVFieldErrors,
 //                                                                                            public/cw/field-errors.css), for the current form
+//   frontend/wordpress/plugins/rv-contribution-v2/assets/rv-text-wrap.css                  the ONE set of text-wrapping rules
+//                                                                                            (public/cw/text-wrap.css, byte-identical), for the
+//                                                                                            current form; the workflow stylesheet above ends with it
 //   frontend/wordpress/plugins/robovalley-contribution/rv-contribution-v2/                 the Contribute form, BUILT IN since 1.7.0: the
 //                                                                                            former separate plugin's files, unchanged, except
 //                                                                                            that its PHP loses the plugin header (WordPress
@@ -41,6 +44,8 @@ const C2_IN = join(PLUGIN, "rv-contribution-v2");
 export const C2_ASSETS = ["rv-contribution-v2.css", "rv-contribution-v2.html", "rv-contribution-v2.js", "rv-site.css"];
 /** Made here for the current form (both copies): the shared error display as a classic script, and its stylesheet. */
 export const C2_ERRORS = ["rv-field-errors.js", "rv-field-errors.css"];
+/** Made here for the current form (both copies): the shared text-wrapping rules (public/cw/text-wrap.css, byte-identical). */
+export const C2_WRAP = ["rv-text-wrap.css"];
 /**
  * The form's PHP as built in: the same file without its plugin header fields (WordPress must find ONE plugin in the ZIP, and one
  * version: the plugin's) and with RV_C2_VERSION = RV_CONTRIB_VERSION, so its scripts' ?ver= follows the plugin. Everything else,
@@ -384,7 +389,7 @@ export function demoHtml() {
   const modules = ["portal-rules.js", "form.js", "moderator.js", "admin.js", "site.js", "dialog.js", "review.js", "preview.js", "fields.js", "sector.js", "portal-status.js", "portal-ui.js",
     "sector-grid.js", "portal-api.js", "mine.js", "contribute-modal.js", "sectors.js", "moderation.js", "requests.js", "sector-forms.js", "overview.js", "sectors-admin.js", "audit.js",
     "demo-portal.js", "demo-portals.js", "field-errors.js"].filter(has);
-  const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css")), read(join(SRC, "field-errors.css"))];
+  const css = [read(join(SRC, "contribution-workflow.css")), read(join(SRC, "sector.css")), read(join(SRC, "portal.css")), read(join(SRC, "field-errors.css")), textWrapCss()]; // the shared wrapping rules, as in the app
   const portalCss = [join(ROOT, "src", "app", "admin", "admin.css"), join(ROOT, "src", "app", "_cw", "cw-portal.css")].filter(existsSync).map(read);
   const version = (read(join(PLUGIN, "robovalley-contribution.php")).match(/const RV_CONTRIB_VERSION = '([^']+)'/) || [])[1] || "?";
   const entry = `var api = __req("api.js"), portals = __req("demo-portals.js");
@@ -489,12 +494,15 @@ export function fieldErrorsScript() {
   return bundle(["field-errors.js"], `window.RVFieldErrors = __req("field-errors.js");`);
 }
 const fieldErrorsCss = () => read(join(SRC, "field-errors.css"));
+/** The ONE set of text-wrapping rules (public/cw/text-wrap.css): long text stays inside its box. Namespaced, so it can ship anywhere. */
+export const textWrapCss = () => read(join(SRC, "text-wrap.css"));
 
 export function outputs() {
-  const errorsFiles = (dir) => ({ [join(dir, "assets", "rv-field-errors.js")]: fieldErrorsScript(), [join(dir, "assets", "rv-field-errors.css")]: fieldErrorsCss() });
+  const errorsFiles = (dir) => ({ [join(dir, "assets", "rv-field-errors.js")]: fieldErrorsScript(), [join(dir, "assets", "rv-field-errors.css")]: fieldErrorsCss(),
+    [join(dir, "assets", "rv-text-wrap.css")]: textWrapCss() });
   return {
     [OUT.pluginJs]: pluginScript(),
-    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin() + "\n" + fieldErrorsCss(),
+    [OUT.pluginCss]: read(join(SRC, "contribution-workflow.css")) + gridCssForPlugin() + "\n" + fieldErrorsCss() + "\n" + textWrapCss(),
     [OUT.sectorJs]: sectorScript(),
     [OUT.sectorCss]: read(join(SRC, "sector.css")),
     [OUT.demo]: demoHtml(),

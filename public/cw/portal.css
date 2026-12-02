@@ -134,7 +134,8 @@
 /* a field row has five actions: they wrap onto a second line in their cell instead of widening the table past its card */
 .rv-pp-table--fields .rv-pp-col-actions { white-space: normal; width: 1%; min-width: 300px; }
 .rv-pp-table--fields .rv-pp-rowact { flex-wrap: wrap; row-gap: 6px; }
-.rv-pp-table .rv-pp-col-title { min-width: 200px; }
+.rv-pp-table .rv-pp-col-title, .rv-pp-table .rv-pp-col-text { min-width: 200px; overflow-wrap: anywhere; } /* free text: a long word breaks inside its column, so one long title never makes the whole table scroll; the other columns keep their words whole */
+.rv-pp-table .rv-pp-note { overflow-wrap: anywhere; } .rv-pp-table td:has(> .rv-pp-note) { min-width: 200px; } /* a reviewer's note in a cell: free text too */
 .rv-pp-table .rv-pp-col-sent, .rv-pp-table .rv-pp-col-num { white-space: nowrap; }
 .rv-pp-table .rv-pp-col-actions { text-align: right; white-space: nowrap; }
 .rv-pp-rowact { gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }

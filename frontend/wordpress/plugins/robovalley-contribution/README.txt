@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.10.1
+RoboValley Contribution - WordPress plugin, version 1.10.2
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -92,6 +92,12 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.10.2 Long text stays inside its box: a long word, a photo's file name, a link or an email address wraps onto the next line instead
+         of sticking out of its card, field, table cell or dialog, on the website's contribution screens (Community Ideas and the portal
+         screens, whose stylesheet now ends with the shared rules) and in the built-in Contribute form (0.1.21: a photo's file name in
+         its row no longer makes the page scroll sideways). ONE set of rules, shared with the app (rv-text-wrap.css, a copy of the app's
+         public/cw/text-wrap.css); every rule is namespaced, so the theme and other plugins are untouched. The sector pages' script and
+         stylesheet are unchanged: one "Contribute to this sector", next to the heading. Purge LiteSpeed (Purge All) after uploading.
   1.10.1 1.10.0's header account menu and red field errors, now on top of 1.9.1: a sector page keeps ONE "Contribute to this sector"
          (next to its heading), it preselects its sector as a chip, "+ Contribution" opens the form with nothing chosen, and Edit shows
          the sector list. The built-in Contribute form is 0.1.20 (0.1.18's error display with 0.1.19's sectors). Also new: members get
