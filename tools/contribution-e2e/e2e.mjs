@@ -35,10 +35,17 @@ const SECTOR_INFO = `(function(){
   var t=document.querySelector('.entry-header .entry-title, h1.entry-title');
   var fields=Array.from(document.querySelectorAll('[data-rv-field-id]')).map(function(f){var a=f.querySelector(':scope > .rv-contribute-field .rv-contribute-btn--field[href]'),fc=getComputedStyle(f);return {id:f.getAttribute('data-rv-field-id'),href:a?a.getAttribute('href'):null,box:r(f),inner:Math.round(f.clientWidth-parseFloat(fc.paddingLeft)-parseFloat(fc.paddingRight)),btn:r(a),visible:vis(a)};});
   var tables=Array.from(document.querySelectorAll('.rv-fields-root table')).map(function(t){var w=t.closest('.rv-table-scroll'),tc=getComputedStyle(t);return {wrapped:!!w,scrolls:!!(w&&w.scrollWidth>w.clientWidth+1)||(t.scrollWidth>t.clientWidth+1&&/auto|scroll/.test(tc.overflowX)),inside:((w&&w.scrollWidth>w.clientWidth+1)?w:t).getBoundingClientRect().right<=window.innerWidth+1};});
+  // the one-button rule (#103): every contribute button on the page (the RV Sector Bar's own "+ Contribution" is not ours), every
+  // visible "Contribute to this sector", the buttons inside the page's content, and the test plugin's two fields with their buttons
+  function ours(a){return !a.closest('.rv-sector-bar');}
+  var named=Array.from(document.querySelectorAll('a,button')).filter(function(a){return ours(a)&&vis(a)&&/contribute to this sector/i.test(a.textContent);});
+  var extra=['plugin-weather-station','js-feed-planner'].map(function(id){var s=document.querySelector('[data-rv-field="'+id+'"]');return {id:id,present:!!s,buttons:s?s.querySelectorAll('.rv-contribute-btn, .rv-contribute-field').length:0};});
   return {headers:hb.length,href:h?h.getAttribute('href'):null,text:h?h.textContent.trim():'',head:r(h),title:r(t),visible:vis(h),
     style:cs?{border:cs.borderTopColor,bg:cs.backgroundColor,color:cs.color,radius:cs.borderTopLeftRadius,weight:cs.fontWeight}:null,
     fields:fields,hscroll:document.documentElement.scrollWidth>window.innerWidth+1,vw:window.innerWidth,vh:window.innerHeight,
-    tables:tables};
+    tables:tables,buttons:Array.from(document.querySelectorAll('.rv-contribute-btn')).filter(ours).length,named:named.length,
+    fieldButtons:document.querySelectorAll('.rv-contribute-btn--field, .rv-contribute-field').length,
+    inContent:document.querySelectorAll('.rv-fields-root .rv-contribute-btn, .rv-fields-root .rv-contribute-field').length,extra:extra};
 })()`;
 const overlap = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 // 1.9.0: a page that lists sectors: every heading row (its heading text, its button's address and box, the heading's box)
@@ -82,7 +89,9 @@ const rowText = (code) => ev(`(function(){var r=Array.from(document.querySelecto
 const D = (sel) => `.rv-pp-drawer ${sel}`; // inside the side drawer (the table rows have buttons with the same names)
 const drawerIs = (label) => `(document.querySelector('.rv-pp-drawer .cw-detail .rv-badge')||{}).textContent === ${J(label)}`;
 const answerDialog = async (reason) => { await waitFor("!!document.querySelector('.rv-dlg [data-x=\"ok\"]')"); if (reason !== undefined) await setVal(".rv-dlg textarea", reason); await sleep(150); await click('.rv-dlg [data-x="ok"]'); };
-const sectorPage = async (url = SECTOR) => { await go(url, "!!document.querySelector('.rv-contribute-btn--header')"); await waitFor("!!document.querySelector('[data-rv-field=\"js-feed-planner\"] .rv-contribute-btn--field')", 8000); await sleep(200); return ev(SECTOR_INFO); };
+// waits for the field the test plugin adds with JavaScript after loading (no field gets a button since 1.9.1, #103), then gives the sector
+// script time to (not) add anything
+const sectorPage = async (url = SECTOR) => { await go(url, "!!document.querySelector('.rv-contribute-btn--header')"); await waitFor("!!document.querySelector('[data-rv-field=\"js-feed-planner\"]')", 8000); await sleep(700); return ev(SECTOR_INFO); };
 const fieldOf = (info, id) => info.fields.find((f) => f.id === id);
 // 1.8.0: every contribute button goes through the app's /contribute (it routes by role on the server), carrying the form it opens
 const routed = (href, form, sector, field) => { try { const u = new URL(href); return u.origin + u.pathname === `${APP}/contribute` && u.searchParams.get("form") === form
@@ -132,7 +141,7 @@ try {
   await go(W + "/community-ideas/");
   check("A4 switch OFF: Community Ideas is private too", await is404());
 
-  // ---------------------------------------------------------------- S. the sector page: the header button and a button on every field
+  // ---------------------------------------------------------------- S. the sector page: ONE button, the heading's (#103: no field buttons since 1.9.1)
   wp(["option", "update", "rv_e2e_suggested_fields", J([{ id: "inspection-cameras", label: "Inspection cameras", status: "pending" }]), "--format=json"]);
   let info = await sectorPage();
   check("S1 one '+ Contribute to this sector' in the header, visible, through the app's /contribute with the current form and the sector (switch OFF)",
@@ -141,8 +150,10 @@ try {
     && Math.abs((info.head.top + info.head.bottom) / 2 - (info.title.top + info.title.bottom) / 2) <= 6, { title: info.title, head: info.head });
   check("S3 white with a green border, green bold text, 8px corners", info.style && info.style.border === "rgb(35, 122, 51)" && info.style.bg === "rgb(255, 255, 255)" && info.style.color === "rgb(35, 122, 51)" && info.style.radius === "8px" && Number(info.style.weight) >= 700, info.style);
   const ids = info.fields.map((f) => f.id);
-  check("S4 every field has its own visible button: the page's fields, the plugin's field and the field added by JavaScript after loading",
-    ["about-this-sector", "milking-robots", "drone-sprayers", "plugin-weather-station", "js-feed-planner"].every((x) => ids.includes(x)) && info.fields.every((f) => f.href && f.visible), info.fields.map((f) => [f.id, !!f.href, f.visible]));
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S4 ONE contribute button, the heading's: no field has a button (not the page's fields, not the plugin's field, not the field added by JavaScript after loading) and there is none at the bottom",
+    info.headers === 1 && info.visible && info.buttons === 1 && info.named === 1 && info.fieldButtons === 0 && info.inContent === 0 && info.extra.every((x) => x.present && x.buttons === 0),
+    { headers: info.headers, buttons: info.buttons, named: info.named, fieldButtons: info.fieldButtons, inContent: info.inContent, extra: info.extra });
   check("S5 an empty block gets no button (nothing to contribute to)", info.fields.length === 5, ids);
   const mh = new URL(fieldOf(info, "milking-robots").href);
   check("S6 a field's button: through the app's /contribute with the form, the sector, the field, the resource path and the way back",
@@ -169,9 +180,10 @@ try {
   wp(["option", "update", "rv_contrib_fields_off", "agriculture-dairy/drone-sprayers"]);
   info = await sectorPage();
   const edu = await sectorPage(`${W}/robots-by-sector/education/`);
-  check("S13 the administrator's per-field setting turns off exactly that field's button (other fields and other sectors keep theirs)",
-    fieldOf(info, "drone-sprayers") === undefined && info.fields.length >= 5 && info.fields.every((f) => f.visible) && fieldOf(edu, "drone-sprayers")?.visible === true,
-    { agri: info.fields.map((f) => f.id), edu: edu.fields.map((f) => f.id) });
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S13 the administrator's per-field setting cannot bring a field button back: with a field turned off, this sector's page and another sector's page still have only the heading's button",
+    info.headers === 1 && info.buttons === 1 && info.fieldButtons === 0 && edu.headers === 1 && edu.buttons === 1 && edu.fieldButtons === 0,
+    { agri: [info.headers, info.buttons, info.fieldButtons], edu: [edu.headers, edu.buttons, edu.fieldButtons] });
   wp(["option", "delete", "rv_contrib_fields_off"]);
   wp(["option", "update", "rv_e2e_hostile_css", "1"]);
   info = await sectorPage();
@@ -191,8 +203,11 @@ try {
   await viewport(390, 844);
   info = await sectorPage();
   check("S18 phone: the header button is below the title (and its description) at full width", info.head.top >= info.title.bottom - 1 && info.head.width >= info.vw * 0.8, { title: info.title, head: info.head, vw: info.vw });
-  check("S19 phone: every field's button spans the field's full inner width at the bottom of its field; no sideways scrolling; the wide table scrolls inside its card",
-    info.fields.every((f) => f.visible && f.btn.width >= f.inner - 2) && !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.scrolls && t.inside), { fields: info.fields.map((f) => [f.id, f.btn && f.btn.width, f.inner]), hscroll: info.hscroll, tables: info.tables });
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S19 phone: the heading's button below the title at full width is the only one (no field button, none at the bottom); no sideways scrolling; the wide table scrolls inside its card",
+    info.headers === 1 && info.buttons === 1 && info.fieldButtons === 0 && info.head && info.title && info.head.top >= info.title.bottom - 1 && info.head.width >= info.vw * 0.8
+    && !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.scrolls && t.inside),
+    { buttons: info.buttons, fieldButtons: info.fieldButtons, title: info.title, head: info.head, vw: info.vw, hscroll: info.hscroll, tables: info.tables });
   await shot(join(out, "s-sector-mobile.png"));
   await viewport(1366, 900);
 
@@ -219,11 +234,12 @@ try {
     list.rows.map((x) => asked(x)));
   await shot(join(out, "l-directory-list-desktop.png"));
   info = await sectorPage(`${W}/robovalley-directory/agri-dairy/`);
-  const dh = new URL(info.href), df = new URL(info.fields[0].href);
-  check("H5 a RoboValley Directory sector page: the heading row and a button on every field, all with source=directory and the app's sector (agriculture-dairy, by its name)",
-    info.headers === 1 && info.visible && dh.searchParams.get("source") === "directory" && dh.searchParams.get("sector") === "agriculture-dairy"
-    && info.fields.length >= 3 && info.fields.every((f) => f.visible && new URL(f.href).searchParams.get("source") === "directory") && /^RoboValley Directory › /.test(df.searchParams.get("resource_path") || ""),
-    { header: info.href, fields: info.fields.map((f) => f.href) });
+  const dh = new URL(info.href);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("H5 a RoboValley Directory sector page: the heading row's ONE button, with source=directory and the app's sector (agriculture-dairy, by its name); no field button and none at the bottom",
+    info.headers === 1 && info.visible && info.buttons === 1 && info.fieldButtons === 0 && info.inContent === 0
+    && dh.searchParams.get("source") === "directory" && dh.searchParams.get("sector") === "agriculture-dairy",
+    { header: info.href, buttons: info.buttons, fieldButtons: info.fieldButtons, inContent: info.inContent });
   await shot(join(out, "l-directory-sector-desktop.png"));
   // a sector published later: its page and its heading on the list get their buttons at once, with no code and no setting
   const before = wp(["post", "list", "--post_type=page", "--name=robots-by-sector", "--field=post_content"]);
@@ -305,8 +321,10 @@ try {
   info = await sectorPage();
   const v2btn = await ev("(function(){var a=document.querySelector('.rv-c2-sector-btn');return a?a.getAttribute('href'):null})()");
   check("B3 the current form's own sector button (hidden under ours) also goes through the app, with the new form", routed(v2btn, `${W}/share-your-idea/`, "agriculture-dairy"), v2btn);
-  check("B4 switch ON: the header button and every field's button go through the app with Share Your Idea, the sector (and the field)",
-    routed(info.href, `${W}/share-your-idea/`, "agriculture-dairy") && info.fields.every((f) => routed(f.href, `${W}/share-your-idea/`, "agriculture-dairy", f.id)), { header: info.href, fields: info.fields.map((f) => f.href) });
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("B4 switch ON: the heading's ONE button goes through the app with Share Your Idea and the sector; no field button and none at the bottom",
+    routed(info.href, `${W}/share-your-idea/`, "agriculture-dairy") && info.headers === 1 && info.buttons === 1 && info.fieldButtons === 0,
+    { header: info.href, buttons: info.buttons, fieldButtons: info.fieldButtons });
   await go(W + "/community-ideas/", "!!document.querySelector('.rv-site-head')");
   check("B5 switch ON: both pages are public", !(await is404()) && /RoboValley – Community Ideas/.test(await text()));
   // signed out: the button, the app's sign-in page, and then (routed as a member) the form with everything filled in

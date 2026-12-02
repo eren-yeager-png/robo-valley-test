@@ -66,11 +66,11 @@ Every container these scripts make carries the label `rvcw-e2e=1`. `down` remove
 
 - **The current form (switch OFF).** `/contribute-now/` (rv-contribution-v2, unchanged) still saves through the old API. The new pages are private.
 - **Sector pages: the header.** There is one "+ Contribute to this sector" button in the header, with the title on the left and the button on the right. It is white with a green border, green bold text and 8px corners. It stays sticky while the page scrolls and never covers a card.
-- **Sector pages: every field.** Every field has its own sticky button. This includes the page's sections, a field added by a plugin through `the_content`, a field added by JavaScript after loading, and a "suggested" field once approved. An empty block gets no button.
-- **Ways to remove a button.** The administrator's per-field setting removes exactly that field's button. CSS that tries to hide the buttons cannot. A script that removes them sees them come straight back.
+- **Sector pages: ONE button (#103).** A website sector page has one contribute button: "Contribute to this sector", next to its heading. No field has a button: not the page's sections, not a field added by a plugin through `the_content`, not a field added by JavaScript after loading, and there is none at the bottom of the page (S4). The same on a RoboValley Directory sector page, whose button carries `source=directory` (H5). The bottom button must never return.
+- **Ways to remove a button.** The administrator's per-field setting cannot bring a field button back (S13). CSS that tries to hide the buttons cannot. A script that removes them sees them come straight back.
 - **Other pages and layouts.** A page with its title switched off still has the header button. Pages that are not sector pages have no buttons.
-- **On a phone.** The header button sits below the title at full width. The field buttons are full width. There is no sideways scrolling, long addresses wrap, and wide tables scroll inside their own box.
-- **Switch ON.** The redirect works and is never cached, and every button opens Share Your Idea with the sector and the field. A signed-out visitor goes to the app's sign-in page and comes back to the form with everything still filled in.
+- **On a phone.** The header button sits below the title at full width, and it is the only one: no field buttons (S19). There is no sideways scrolling, long addresses wrap, and wide tables scroll inside their own box.
+- **Switch ON.** The redirect works and is never cached, and the heading's button opens Share Your Idea with the sector; there are no field buttons (B4). A signed-out visitor goes to the app's sign-in page and comes back to the form with everything still filled in.
 - **The workflow.**
   - A member shares an idea with a photo.
   - The Moderator edits it and sends it to the Admin.
