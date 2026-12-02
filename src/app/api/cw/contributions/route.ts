@@ -34,17 +34,19 @@ export async function POST(req: Request) {
     const profile = await contributorProfile(pool as never, g.userId);
     if (!profile) return failed(req, { ok: false, status: 401, error: "SIGN_IN_REQUIRED", message: R.MESSAGES.signIn }, METHODS);
     const sectors = await loadSectors(pool as never);
-    const { errors, value } = R.validateSubmission(data, { sectors, name: profile.fullName, minor: profile.minor }); // no Earn (18+) for a minor
+    const checked = R.validateSubmission(data, { sectors, name: profile.fullName, minor: profile.minor }); // no Earn (18+) for a minor
+    const { errors, value } = checked;
+    const fieldErrors: Record<string, string> = { ...checked.fieldErrors }; // the same problems at their fields (the form shows them there)
 
     let attachment: { fileName: string; mime: string; bytes: Uint8Array; sha256: string } | null = null;
     const file = form.get("attachment");
     if (file && typeof file === "object" && "arrayBuffer" in file && (file as Blob).size > 0) {
       const blob = file as File;
-      if (blob.size > R.LIMITS.attachmentBytes) errors.push(R.MESSAGES.attachmentSize);
+      if (blob.size > R.LIMITS.attachmentBytes) { errors.push(R.MESSAGES.attachmentSize); fieldErrors.attachment = R.MESSAGES.attachmentSize; }
       else {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const mime = R.sniffType(bytes);
-        if (!mime || !R.attachmentAllowed(mime)) errors.push(R.MESSAGES.attachmentType);
+        if (!mime || !R.attachmentAllowed(mime)) { errors.push(R.MESSAGES.attachmentType); fieldErrors.attachment = R.MESSAGES.attachmentType; }
         else {
           const raw = String(blob.name || "attachment").split(/[\\/]/).pop() ?? "attachment";
           const fileName = raw.replace(/[\u0000-\u001f\u007f"<>]/g, "").trim().slice(-R.LIMITS.fileName) || "attachment";
@@ -52,12 +54,12 @@ export async function POST(req: Request) {
         }
       }
     }
-    if (errors.length) return failed(req, bad(errors.join("\n")), METHODS);
+    if (errors.length) return failed(req, { ...bad(errors.join("\n")), fieldErrors }, METHODS); // each problem also at its field
 
     // spam protection: the same idea again within minutes (a double click or a resend), and a daily cap per member
     const recent = await recentSubmissions(pool as never, g.userId, value.title);
-    if (recent.same > 0) return failed(req, { ok: false, status: 409, error: "DUPLICATE", message: R.MESSAGES.duplicate }, METHODS);
-    if (recent.day >= R.LIMITS.perDay) return failed(req, { ok: false, status: 429, error: "DAILY_LIMIT", message: R.MESSAGES.dailyLimit }, METHODS);
+    if (recent.same > 0) return failed(req, { ok: false, status: 409, error: "DUPLICATE", message: R.MESSAGES.duplicate, fieldErrors: { title: R.MESSAGES.duplicate } }, METHODS);
+    if (recent.day >= R.LIMITS.perDay) return failed(req, { ok: false, status: 429, error: "DAILY_LIMIT", message: R.MESSAGES.dailyLimit, fieldErrors: { form: R.MESSAGES.dailyLimit } }, METHODS);
 
     const created = await createContribution(pool as never, { userId: g.userId, profile, value, attachment });
     notifyAfter("submitted", created.id);

@@ -1,0 +1,131 @@
+{
+  "signInButton": {
+    "x": 1209.09375,
+    "y": 42.4921875,
+    "h": 48.796875,
+    "border": "2px solid rgb(55, 122, 0)",
+    "radius": "5px",
+    "padding": "12px 24px",
+    "font": "500 16px Rubik",
+    "color": "rgb(55, 122, 0)",
+    "background": "rgb(255, 255, 255)",
+    "contact": {
+      "h": 48.796875,
+      "border": "2px solid rgb(55, 122, 0)",
+      "radius": "5px",
+      "padding": "12px 24px",
+      "font": "500 16px Rubik"
+    }
+  },
+  "signInHover": {
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(47, 106, 0)",
+    "border": "rgb(47, 106, 0)",
+    "transition": "0.2s linear"
+  },
+  "contactHover": {
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(47, 106, 0)",
+    "border": "rgb(47, 106, 0)",
+    "transition": "0.2s linear"
+  },
+  "focusOnSignIn": {
+    "tag": "A",
+    "cls": "rv-signin-btn",
+    "text": "Sign In",
+    "ring": "rgb(255, 255, 255) 0px 0px 0px 3px, rgba(55, 122, 0, 0.6) 0px 0px 0px 6px",
+    "outline": "solid rgba(0, 0, 0, 0)"
+  },
+  "signInHref": "http://127.0.0.1:3041/login?returnTo=http%3A%2F%2F127.0.0.1%3A8098%2Fafter.html",
+  "oldWidgetGone": true,
+  "headerMenuScript": [
+    "http://127.0.0.1:3041/rv-header-menu.js?ver=1.10.1"
+  ],
+  "website_student_bootstrap": {
+    "injected": 0,
+    "windowBootstrap": "undefined",
+    "menuOpen": true
+  },
+  "website_student": {
+    "label": "Account menu for Neha Sharma",
+    "title": "Neha Sharma",
+    "letter": "N",
+    "plainMyProfile": 0
+  },
+  "website_admin_bootstrap": {
+    "injected": 0,
+    "windowBootstrap": "undefined",
+    "menuOpen": true
+  },
+  "website_admin": {
+    "label": "Account menu for Admin Office",
+    "title": "Admin Office",
+    "letter": "A",
+    "plainMyProfile": 0
+  },
+  "signInHrefWithSector": "http://127.0.0.1:8098/after.html?sector=healthcare",
+  "B0-dropdown-my-dashboard_items": [
+    "My dashboard",
+    "My profile",
+    "My contributions",
+    "Contribute",
+    "Sign Out"
+  ],
+  "B0-dropdown-my-dashboard_href": "http://127.0.0.1:3041/dashboard",
+  "B0-dropdown-my-dashboard_landed": "http://127.0.0.1:3041/dashboard",
+  "B0-dropdown-my-dashboard_activeNav": "Home",
+  "B1-dropdown-my-contributions_items": [
+    "My dashboard",
+    "My profile",
+    "My contributions",
+    "Contribute",
+    "Sign Out"
+  ],
+  "B1-dropdown-my-contributions_href": "http://127.0.0.1:3041/my-contributions",
+  "B1-dropdown-my-contributions_landed": "http://127.0.0.1:3041/my-contributions",
+  "B1-dropdown-my-contributions_activeNav": "My Contributions",
+  "B2-dropdown-contribute_items": [
+    "My dashboard",
+    "My profile",
+    "My contributions",
+    "Contribute",
+    "Sign Out"
+  ],
+  "B2-dropdown-contribute_href": "http://127.0.0.1:3041/contribute",
+  "B2-dropdown-contribute_landed": "http://127.0.0.1:8099/contribute-now/",
+  "B2-dropdown-contribute_activeNav": null,
+  "sectorPage": {
+    "contributeLinks": 1,
+    "fieldButtons": 0,
+    "headingButton": true,
+    "sectorScript": [
+      "http://127.0.0.1:8099/wp-content/plugins/robovalley-contribution/assets/js/rv-sector.js?ver=1.10.1"
+    ]
+  },
+  "form_1440": {
+    "summary": "⚠ 5 things need your attention before you can send",
+    "items": 5,
+    "invalid": 13,
+    "focused": "type",
+    "scrollY": 339
+  },
+  "form_390": {
+    "summary": "⚠ 5 things need your attention before you can send",
+    "items": 5,
+    "invalid": 13,
+    "focused": "type",
+    "scrollY": 459
+  },
+  "form_wrong": [
+    "Feature title – Title must be at least 5 characters",
+    "Brief description – Description must be at least 10 characters",
+    "Projects, link 1: URL – Please enter a valid link (it starts with https:// or http://)",
+    "Sectors – This field is not completed yet"
+  ],
+  "form_after_fix": [
+    "Brief description – Description must be at least 10 characters",
+    "Projects, link 1: URL – Please enter a valid link (it starts with https:// or http://)",
+    "Sectors – This field is not completed yet"
+  ],
+  "gifFrames": 18
+}
