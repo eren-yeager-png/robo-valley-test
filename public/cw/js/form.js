@@ -7,7 +7,6 @@ import { $, $$, checkedValues, esc, options, pills } from "./utils.js";
 import * as R from "./rules.js";
 import { CATEGORIES, EARN, FEATURES, KINDS, LEVELS, LIMITS, MESSAGES, NEW_IDEA, NOT_SURE, NOT_SURE_LABEL, PATHS, RESOURCE_TYPES } from "./lists.js";
 import { RestAdapter } from "./api.js";
-import { createFieldErrors } from "./field-errors.js";
 
 const INTRO = "Students, parents, guardians, teachers and anyone else can suggest a new idea or improve something already on RoboValley. Submissions are reviewed before anything is made public.";
 
@@ -225,15 +224,7 @@ function renderForm(body, ctx) {
   $(form, "#rv-f-sector").addEventListener("change", updateRobots);
   $(form, "[data-add-ref]").addEventListener("click", addRef);
   addRef(); updateKind(); updateId(); updateRobots();
-  const h = { kind, refers, addRef, updateKind, updateId, updateRobots, attachment: "" };
-  // every problem at its field, with the list at the top (public/cw/js/field-errors.js); the messages are the shared rules' own
-  h.errs = createFieldErrors(form, { fields: () => formFields(form, ctx, h) });
-  $(form, "#rv-f-file").addEventListener("change", async () => {
-    const file = $(form, "#rv-f-file").files && $(form, "#rv-f-file").files[0];
-    h.attachment = (await fileProblem(file)) ? ATTACHMENT_PROBLEM : "";
-    h.errs.check("attachment");
-  });
-  form.addEventListener("submit", (e) => { e.preventDefault(); submit(form, ctx, h); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); submit(form, ctx, { kind, refers, addRef, updateKind, updateId, updateRobots }); });
 }
 
 /** The page the visitor came from (return_to): a path of this site, or an http(s) address on this site or the app (`origins`); never
@@ -243,48 +234,6 @@ export function safeBack(raw, origins = []) {
   if (!v || v.length > 2048) return "";
   if (/^\/(?![/\\])/.test(v)) return v; // a path on this site (not //host or /\host)
   try { const u = new URL(v); return /^https?:$/.test(u.protocol) && origins.includes(u.origin) ? u.toString() : ""; } catch { return ""; }
-}
-
-/** The form's answers, exactly as Submit sends them. */
-function formData(form, h) {
-  return {
-    kind: h.kind(), refers: h.refers(),
-    resource: { feature: $(form, "#rv-f-feature").value, type: $(form, "#rv-f-rtype").value, path: $(form, "#rv-f-rpath").value, url: $(form, "#rv-f-rurl").value, change: $(form, "#rv-f-change").value },
-    references: $$(form, ".rv-refrow").map((r) => ({ url: $(r, ".rv-ref-url").value, remarks: $(r, ".rv-ref-remark").value })),
-    title: $(form, "#rv-f-title").value, description: $(form, "#rv-f-desc").value,
-    sector: $(form, "#rv-f-sector").value, robotType: $(form, "#rv-f-robot").value,
-    categories: checkedValues(form, "rv-cat"), suitableFor: checkedValues(form, "rv-lvl"), learningPath: checkedValues(form, "rv-path")[0] || "",
-    website: $(form, 'input[name="website"]').value,
-  };
-}
-
-const ATTACHMENT_PROBLEM = "Only JPG, PNG or PDF files are allowed (max 4 MB)";
-
-/** The fields the error display knows, in the form's order. Each says its problem with the shared rules (rules.js), like the server. */
-function formFields(form, ctx, h) {
-  const fe = () => R.validateSubmission(formData(form, h), { sectors: ctx.sectors, name: ctx.me.name, minor: ctx.me.minor === true }).fieldErrors;
-  const at = (key) => () => fe()[key] || "";
-  const list = [];
-  if (!$(form, "[data-refbox]").hidden) {
-    list.push({ key: "resourcePath", label: "Resource path", control: $(form, "#rv-f-rpath"), check: at("resourcePath") });
-    list.push({ key: "resourceUrl", label: "Link to that page", control: $(form, "#rv-f-rurl"), check: at("resourceUrl") });
-    list.push({ key: "change", label: "What should change?", control: $(form, "#rv-f-change"), check: at("change") });
-  }
-  list.push({ key: "title", label: "Idea title", control: $(form, "#rv-f-title"), check: at("title") });
-  list.push({ key: "description", label: "Describe your idea", control: $(form, "#rv-f-desc"), check: at("description") });
-  list.push({ key: "attachment", label: "Photo / attachment", control: $(form, "#rv-f-file"), check: () => h.attachment });
-  // each link row is its own field frame: its message goes under that row and only that row is marked (not the whole "Reference
-  // links" box), and leaving the row checks it
-  $$(form, ".rv-refrow").forEach((row, i) => {
-    list.push({ key: `ref-${i + 1}-url`, label: `Reference link ${i + 1}`, control: $(row, ".rv-ref-url"), box: row, check: at(`ref-${i + 1}-url`) });
-    list.push({ key: `ref-${i + 1}-remark`, label: `Reference link ${i + 1}: remark`, control: $(row, ".rv-ref-remark"), box: row, check: at(`ref-${i + 1}-remark`) });
-  });
-  const refs = $(form, "[data-refs]");
-  list.push({ key: "references", label: "Reference links", control: $(form, "[data-add-ref]"), box: refs.closest("fieldset"), check: at("references") });
-  const path = $$(form, 'input[name="rv-path"]');
-  if (path.length) list.push({ key: "learningPath", label: "Suggested path", control: path[0], controls: () => $$(form, 'input[name="rv-path"]'), box: path[0].closest("fieldset"), check: at("learningPath") });
-  list.push({ key: "form", label: "Sending", control: $(form, 'button[type="submit"]'), box: $(form, ".rv-actions"), check: at("form") });
-  return list;
 }
 
 async function fileProblem(file) {
@@ -297,12 +246,26 @@ async function fileProblem(file) {
 
 async function submit(form, ctx, h) {
   const msg = $(form, "[data-msg]"), btn = $(form, 'button[type="submit"]');
-  const data = formData(form, h);
+  const data = {
+    kind: h.kind(), refers: h.refers(),
+    resource: { feature: $(form, "#rv-f-feature").value, type: $(form, "#rv-f-rtype").value, path: $(form, "#rv-f-rpath").value, url: $(form, "#rv-f-rurl").value, change: $(form, "#rv-f-change").value },
+    references: $$(form, ".rv-refrow").map((r) => ({ url: $(r, ".rv-ref-url").value, remarks: $(r, ".rv-ref-remark").value })),
+    title: $(form, "#rv-f-title").value, description: $(form, "#rv-f-desc").value,
+    sector: $(form, "#rv-f-sector").value, robotType: $(form, "#rv-f-robot").value,
+    categories: checkedValues(form, "rv-cat"), suitableFor: checkedValues(form, "rv-lvl"), learningPath: checkedValues(form, "rv-path")[0] || "",
+    website: $(form, 'input[name="website"]').value,
+  };
   const file = $(form, "#rv-f-file").files && $(form, "#rv-f-file").files[0] ? $(form, "#rv-f-file").files[0] : null;
+  const { errors } = R.validateSubmission(data, { sectors: ctx.sectors, name: ctx.me.name, minor: ctx.me.minor === true });
   const back = safeBack(ctx.query.get("return_to"), ctx.origins || []);
-  h.attachment = (await fileProblem(file)) ? ATTACHMENT_PROBLEM : "";
-  msg.innerHTML = "";
-  if (!h.errs.validate()) return; // the list at the top, each problem at its field, the page at the first one; nothing typed is lost
+  const fp = await fileProblem(file);
+  if (fp) errors.push(fp);
+  if (errors.length) {
+    msg.innerHTML = notice("err", errors.map(esc).join("<br>"), "alert");
+    msg.querySelector(".rv-notice").setAttribute("tabindex", "-1");
+    msg.querySelector(".rv-notice").focus();
+    return;
+  }
   btn.disabled = true; btn.textContent = "Sending…";
   try {
     const r = await ctx.adapter.submit(data, file);
@@ -311,16 +274,12 @@ async function submit(form, ctx, h) {
       : "Thank you! Your idea has been submitted for review. It is <b>not public</b> until an Admin publishes it.")
       + (back ? ` <a class="rv-back" href="${esc(back)}">Back to the page you came from</a>` : "");
     form.reset();
-    h.attachment = ""; h.errs.clearAll();
     $(form, "#rv-f-name").value = ctx.me.name; $(form, "#rv-f-type").value = ctx.me.type;
     $(form, "[data-refs]").innerHTML = ""; h.addRef(); h.updateKind(); h.updateId(); h.updateRobots();
   } catch (e) {
-    // the server's answers at their fields (e.g. a title sent twice within minutes: at the title); anything else at Send
-    const fe = e && e.fieldErrors && typeof e.fieldErrors === "object" && Object.keys(e.fieldErrors).length ? e.fieldErrors : { form: String((e && e.message) || MESSAGES.failed).split("\n").join(" ") };
-    h.errs.showServer(fe, "form");
+    msg.innerHTML = notice("err", String((e && e.message) || MESSAGES.failed).split("\n").map(esc).join("<br>"), "alert");
+  } finally {
     btn.disabled = false; btn.textContent = "Submit Idea";
-    return;
+    const n = msg.querySelector(".rv-notice"); if (n) { n.setAttribute("tabindex", "-1"); n.focus(); }
   }
-  btn.disabled = false; btn.textContent = "Submit Idea";
-  const n = msg.querySelector(".rv-notice"); if (n) { n.setAttribute("tabindex", "-1"); n.focus(); }
 }

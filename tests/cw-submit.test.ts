@@ -94,12 +94,6 @@ describe("the server repeats every check, with the same messages (acceptance 3)"
     const r = await send({ kind: "Suggestion", title: "", description: "", resource: { feature: "Robots by Sector", type: "Robot type", path: "", url: "x", change: "" }, references: [{ url: "", remarks: "r" }, { url: "bad", remarks: "" }] });
     expect(r.status).toBe(400);
     expect(r.b.message.split("\n").slice(0, 6)).toEqual([MESSAGES.required, MESSAGES.resourcePath, MESSAGES.resourceUrl, MESSAGES.change, MESSAGES.refRemark, MESSAGES.refUrl]);
-    // the same problems, each at its field (the form shows them there; Part C of the header/form brief)
-    expect(r.b.fieldErrors).toEqual({
-      title: "This field is not completed yet", description: "This field is not completed yet", resourcePath: "This field is not completed yet",
-      resourceUrl: "Please enter a valid link (it starts with https:// or http://)", change: "This field is not completed yet",
-      "ref-1-url": "Add the link this remark is about", "ref-2-url": "Please enter a valid link (it starts with https:// or http://)",
-    });
     expect(Number(((await q("SELECT count(*)::int n FROM cw_contributions")).rows[0] as any).n)).toBe(0);
   });
   it("a sector's robot type must be one that is on in Sector Forms; an unknown sector or category is refused", async () => {
@@ -126,7 +120,6 @@ describe("the attachment (4 MB, JPEG, PNG or PDF, real type from the bytes, priv
     const fake = await send(good(), { bytes: new TextEncoder().encode("<svg onload=alert(1)>"), name: "photo.png", type: "image/png" });
     expect(fake.status).toBe(400);
     expect(fake.b.message).toBe(MESSAGES.attachmentType);
-    expect(fake.b.fieldErrors).toEqual({ attachment: MESSAGES.attachmentType });
     const big = new Uint8Array(4 * 1024 * 1024 + 1); big.set(PNG);
     const huge = await send(good(), { bytes: big, name: "big.png", type: "image/png" });
     expect(huge.status).toBe(400);

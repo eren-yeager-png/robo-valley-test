@@ -43,11 +43,9 @@ export function validateSubmission(input, { sectors = [], name = "", minor = fal
     feature: str(r.feature), type: str(r.type), path: str(r.path), url: str(r.url), change: str(r.change),
   } : null;
   if (resource) resource.id = resourceId(resource.type, resource.path);
-  // each row keeps its place on the form (row), so a problem can be shown at that row; empty rows are left out as before
-  const rows = (Array.isArray(i.references) ? i.references : [])
-    .map((x, n) => ({ url: str(x && x.url), remarks: str(x && x.remarks), row: n + 1 }))
+  const references = (Array.isArray(i.references) ? i.references : [])
+    .map((x) => ({ url: str(x && x.url), remarks: str(x && x.remarks) }))
     .filter((x) => x.url || x.remarks);
-  const references = rows.map((x) => ({ url: x.url, remarks: x.remarks }));
   const value = {
     kind, resource, references,
     title: str(i.title), description: str(i.description),
@@ -70,43 +68,7 @@ export function validateSubmission(input, { sectors = [], name = "", minor = fal
   if (references.length > LIMITS.references) errors.push(MESSAGES.tooManyRefs);
   if (!kind || badChoice(value, sectors) || (resource && (!FEATURES.includes(resource.feature) || !RESOURCE_TYPES[resource.type]))) errors.push(MESSAGES.badChoice);
   if (earnBlocked(minor, value.learningPath)) errors.push(MESSAGES.earnMinor);
-  return { errors, value, fieldErrors: fieldErrorsOf(value, rows, { name, minor, sectors }) };
-}
-
-/**
- * The same rules, said at each field (the forms show them in red at the field; the server sends them back as fieldErrors).
- * Keys: title, description, resourcePath, resourceUrl, change, ref-<row>-url, ref-<row>-remark, references, learningPath, form
- * (a problem that belongs to no field). An empty object when everything is fine. The messages above (errors) stay as they were.
- */
-export const FIELD_ERRORS = {
-  required: "This field is not completed yet",
-  link: "Please enter a valid link (it starts with https:// or http://)",
-  refRemark: "Add the link this remark is about",
-  tooLong: (n) => `This is too long: ${n} characters at most`,
-};
-function fieldErrorsOf(v, rows, { name, minor, sectors }) {
-  const fe = {};
-  const r = v.resource;
-  if (!str(name)) fe.form = MESSAGES.required;
-  if (!v.kind) fe.form = MESSAGES.badChoice;
-  if (!v.title) fe.title = FIELD_ERRORS.required; else if (v.title.length > LIMITS.title) fe.title = FIELD_ERRORS.tooLong(LIMITS.title);
-  if (!v.description) fe.description = FIELD_ERRORS.required; else if (v.description.length > LIMITS.description) fe.description = FIELD_ERRORS.tooLong(LIMITS.description);
-  if (r) {
-    if (!r.path) fe.resourcePath = FIELD_ERRORS.required; else if (r.path.length > LIMITS.path) fe.resourcePath = FIELD_ERRORS.tooLong(LIMITS.path);
-    if (r.url && !isUrl(r.url)) fe.resourceUrl = FIELD_ERRORS.link; else if (r.url.length > LIMITS.url) fe.resourceUrl = FIELD_ERRORS.tooLong(LIMITS.url);
-    if (v.kind !== NEW_IDEA && !r.change) fe.change = FIELD_ERRORS.required; else if (r.change.length > LIMITS.change) fe.change = FIELD_ERRORS.tooLong(LIMITS.change);
-    if (!FEATURES.includes(r.feature) || !RESOURCE_TYPES[r.type]) fe.form = MESSAGES.badChoice;
-  }
-  for (const x of rows) {
-    if (!x.url) fe[`ref-${x.row}-url`] = FIELD_ERRORS.refRemark;
-    else if (!isUrl(x.url)) fe[`ref-${x.row}-url`] = FIELD_ERRORS.link;
-    else if (x.url.length > LIMITS.url) fe[`ref-${x.row}-url`] = FIELD_ERRORS.tooLong(LIMITS.url);
-    if (x.remarks.length > LIMITS.remark) fe[`ref-${x.row}-remark`] = FIELD_ERRORS.tooLong(LIMITS.remark);
-  }
-  if (rows.length > LIMITS.references) fe.references = MESSAGES.tooManyRefs;
-  if (v.kind && badChoice(v, sectors)) fe.form = MESSAGES.badChoice;
-  if (earnBlocked(minor, v.learningPath)) fe.learningPath = MESSAGES.earnMinor;
-  return fe;
+  return { errors, value };
 }
 
 function badChoice(v, sectors) {
