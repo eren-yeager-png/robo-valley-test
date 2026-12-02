@@ -12,14 +12,14 @@ export const measure = (MARKS) => `(function(){
   function scrollsX(e){ return /(auto|scroll)/.test(st(e).overflowX); }
   function ellipsis(e){ var s = st(e); return s.textOverflow === 'ellipsis' && /(hidden|clip)/.test(s.overflowX); }
   // the boxes around a rectangle: it must stay inside each one, up to the page (the first box that scrolls sideways ends the walk)
-  function check(L, R, from, label){
+  function check(L, R, from, label, top){
     for (var b = from; b && b !== document.documentElement; b = b.parentElement) {
       if (b !== from && scrollsX(b)) return;
       var s = st(b);
       if (s.display === 'inline' || s.display === 'contents') continue;
       if (ellipsis(b)) return;
       var r = b.getBoundingClientRect(), left = r.left + (parseFloat(s.borderLeftWidth) || 0), right = r.right - (parseFloat(s.borderRightWidth) || 0);
-      if (R > right + 1 || L < left - 1) { out.outside.push({ text: label, box: name(b), by: Math.round(Math.max(R - right, left - L)) }); return; }
+      if (R > right + 1 || L < left - 1) { out.outside.push({ text: label, box: name(b), by: Math.round(Math.max(R - right, left - L)), top: Math.round(top || 0) }); return; }
       if (s.position === 'fixed' || s.position === 'absolute') return; // its own layer (a dialog, a drawer): the page's boxes are not around it
     }
   }
@@ -48,12 +48,12 @@ export const measure = (MARKS) => `(function(){
       Array.prototype.forEach.call(wrg.getClientRects(), function(r){ if (r.width > 0.5 && r.height > 0.5) rects.push(r); });
     }
     if (!rects.length) continue;
-    var L = Infinity, R = -Infinity;
-    rects.forEach(function(r){ L = Math.min(L, r.left); R = Math.max(R, r.right); });
+    var L = Infinity, R = -Infinity, TOP = Infinity;
+    rects.forEach(function(r){ L = Math.min(L, r.left); R = Math.max(R, r.right); TOP = Math.min(TOP, r.top); });
     if (R < 0 || L > window.innerWidth) continue; // parked off-screen on purpose (a "Skip to main content" link until it is focused)
     out.texts++;
     if (MARKS.some(function(k){ return n.data.indexOf(k) >= 0; })) out.long++;
-    check(L, R, el, n.data.trim().slice(0, 50));
+    check(L, R, el, n.data.trim().slice(0, 50), TOP + window.scrollY); // top: where it is on the page (for a screenshot crop)
     var re = /[A-Za-z]{4,}/g, m; // a word of fewer than 20 letters is never broken inside ...
     while ((m = re.exec(n.data))) {
       if (m[0].length >= 20) continue;
@@ -85,7 +85,7 @@ export const measure = (MARKS) => `(function(){
   Array.prototype.forEach.call(document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea'), function(f){
     if (gone(f) || srOnly(f)) return;
     var r = f.getBoundingClientRect(); if (r.width < 2) return;
-    check(r.left, r.right, f.parentElement, '[field ' + name(f) + ']');
+    check(r.left, r.right, f.parentElement, '[field ' + name(f) + ']', r.top + window.scrollY);
   });
   // for review (not a failure): boxes that scroll sideways on purpose and do scroll here (a wide table inside its card)
   out.scrollers = Array.prototype.filter.call(document.querySelectorAll('body *'), function(e){ return e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && scrollsX(e) && !gone(e); })
