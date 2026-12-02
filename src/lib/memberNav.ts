@@ -9,8 +9,8 @@ export const MY_CONTRIBUTIONS: NavItem = { href: "/my-contributions", label: "My
 export const CONTRIBUTE: NavItem = { href: "/contribute", label: "Contribute" };
 
 /**
- * Home, the role's own sections, Sectors, My Contributions, Notifications, Profile & settings; for a role portal (portalMap.ts: every
- * role but the Student, whose portal stays exactly as it is until phase 6) then Contribute. `limited` (a sensitive role an
+ * Home, the role's own sections, Sectors, My Contributions, Notifications, Profile & settings; for a role portal (hasPortalShell in
+ * portalMap.ts: all 12 member roles, the Student since phase 6) then Contribute. `limited` (a sensitive role an
  * administrator has not verified yet): Home and the shared items only, none of the role's own sections.
  */
 export function memberNavItems(dash: Pick<RoleDashboard, "sections"> & { code?: string }, opts: { limited?: boolean } = {}): NavItem[] {

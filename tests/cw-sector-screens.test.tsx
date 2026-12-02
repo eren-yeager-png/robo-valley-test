@@ -75,7 +75,7 @@ describe("the Member portals' navigation (src/lib/memberNav.ts, the same in ever
       const dash = getRoleDashboard(code);
       if (!dash) continue;
       const items = memberNavItems(dash);
-      // the role portals add "Contribute" after them (src/lib/portals/portalMap.ts); the Student's portal is unchanged until phase 6
+      // the role portals add "Contribute" after them (hasPortalShell in src/lib/portals/portalMap.ts: all 12 member roles since phase 6)
       const shared = items.map((i) => i.label).filter((l) => l !== "Contribute");
       expect(shared.slice(-4), code).toEqual(["Sectors", "My Contributions", "Notifications", "Profile & settings"]);
       expect(items.at(-1)!.label === "Contribute", code).toBe(hasPortalShell(code));
