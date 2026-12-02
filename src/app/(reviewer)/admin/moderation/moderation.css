@@ -34,7 +34,7 @@
 .rv .adm .mod-cat{margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .rv .adm .mod-cat h4{margin:0 0 4px}
 .rv .adm .mod-cat ul{margin:4px 0 0;padding-left:18px}
-.rv .adm .mod-cat a{word-break:break-all}
+.rv .adm .mod-cat a{overflow-wrap:anywhere}
 .rv .adm .mod-remarks{margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--bg);font-size:.88rem}
 .rv .adm .mod-detail dl.mod-robots{display:grid;gap:6px;margin:12px 0 0}
 .rv .adm .mod-robots div{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}

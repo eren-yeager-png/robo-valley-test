@@ -800,7 +800,7 @@ function renderPublicCard(r) {
   const about = r.resource ? `<div style="font-size:13px;color:#475569;margin:0 0 10px">${esc(r.kind)} for ${r.resource.url
     ? `<a href="${esc(r.resource.url)}" style="color:#1d4ed8">${esc(r.resource.path)}</a>` : esc(r.resource.path)}</div>` : "";
   const refs = r.references && r.references.length ? `<div style="font-size:13px;margin:10px 0 0"><b>Further reading</b>${r.references.map((x) =>
-    `<div style="margin-top:4px"><a href="${esc(x.url)}" style="color:#1d4ed8;word-break:break-all" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a>${x.remarks
+    `<div style="margin-top:4px"><a href="${esc(x.url)}" style="color:#1d4ed8;overflow-wrap:anywhere" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a>${x.remarks
       ? ` <span style="color:#64748b">– ${esc(x.remarks)}</span>` : ""}</div>`).join("")}</div>` : "";
   return `<article style="border:1px solid #e2e8f0;border-radius:10px;padding:16px;background:#fff;max-width:640px;margin:0 auto;text-align:left;font-family:Arial,Helvetica,sans-serif;color:#202938">
   <div style="font-size:12px;color:#1d4ed8;font-weight:bold;text-transform:uppercase;letter-spacing:.05em">${esc(r.sectorName)} · ${esc(r.robotTypeName)}</div>

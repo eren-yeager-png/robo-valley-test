@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.20
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.21
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -197,3 +197,11 @@ NEW IN 0.1.20 (shipped inside RoboValley Contribution 1.10.1; this folder is the
   * The app's answer about a photo's description is shown at that photo (they are uploaded one by one), not always at photo 1.
   * A Sectors problem is also read out on the Sectors button that gets the focus (aria-describedby), not only on the closed list's
     search box. The two checks left from the fixed sector line (gone since 0.1.19) are removed.
+
+NEW IN 0.1.21 (shipped inside RoboValley Contribution 1.10.2; this folder is the source of the built-in copy)
+  * Long text stays inside its box: a photo's file name in its row's heading ("Photo 1 · <file name>"), a long link or a long word
+    wraps onto the next line instead of sticking out of the form (before, a long file name made the whole page scroll sideways).
+  * The form loads rv-text-wrap.css first: the ONE set of wrapping rules every RoboValley screen shares (made from the app's
+    public/cw/text-wrap.css by the build script). Its rules apply only inside the form (.rv-c2) and add no specificity, so the form's
+    own styles still win; the theme is untouched.
+  * Only the PHP (the extra stylesheet) and the version changed; the page markup, the script and the form's own stylesheets are the same.

@@ -1,6 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "../../public/cw/text-wrap.css"; // long text stays inside its box: the ONE set of wrapping rules (the plugin gets copies)
 
 export const metadata: Metadata = {
   title: "RoboValley | Sign Up",

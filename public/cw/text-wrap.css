@@ -1,0 +1,62 @@
+/* Long text stays inside its box: the ONE place for these rules, for the app and the plugin.
+   The app loads this file on every page (src/app/layout.tsx); the plugin gets byte-identical copies from
+   scripts/build-contribution-workflow.mjs (the website's contribution pages and the Contribute form).
+   Every rule is NAMESPACED: it applies only inside RoboValley's own boxes (the roots below), never to the theme or to another plugin,
+   and every selector sits in :where(), so it adds no specificity and a component's own rule always wins.
+   - Text wraps at the edge of its box: a word longer than the line (a file name, a link, an email address) breaks there instead of
+     sticking out. overflow-wrap only; word-break: break-all is never used (it breaks every word, not only the ones that do not fit).
+   - Flex and grid children that hold text may shrink below their longest word (min-width: 0), so that word can wrap.
+   - One-line fields never get wider than their box: a long value scrolls inside the field. Textareas wrap.
+   - A wide table scrolls sideways inside its own box, never the page.
+   Roots: .rv (the app's pages), .rv-app and .rv-cw-root (the contribution screens, in the app and on the website), .rv-c2 (the Contribute form on
+   the website), .rv-sector-headrow / .rv-fields-root / .rv-sector-card (a website sector page's parts) and .rv-header-menu (the
+   header's account menu). */
+
+/* 1. Every text inside our boxes wraps at the box's edge (overflow-wrap is inherited by everything inside). With "anywhere" a long
+      word also stops counting as the narrowest a box can be, so it can never push a box (a card, a flex or grid child, a box sized
+      to its content) wider than its parent; it breaks at the edge instead. Ordinary words still wrap at their spaces. */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-sector-headrow, .rv-fields-root, .rv-sector-card, .rv-header-menu) {
+  overflow-wrap: anywhere;
+}
+/* 1b. Tables keep their columns: inside a table a long word may still break where it sticks out (break-word), but it keeps its width
+       in the table's layout, so the columns are never squeezed until ordinary words break; a wide table scrolls sideways inside its
+       own box instead. A column that holds long texts gives them room with its own rule (e.g. .adm-table td.cell-wrap). */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-fields-root, .rv-sector-card) :where(table) {
+  overflow-wrap: break-word;
+}
+
+/* 2. Texts that are often one long string (file names, links, email addresses): they may break anywhere, and their box may shrink
+      below the string's width, so they never push a card, a row or a table cell wider than its box. */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-sector-headrow, .rv-fields-root, .rv-sector-card, .rv-header-menu)
+  :where(.rv-wrap-any, a[href^="http"], a[href^="mailto:"], .cw-links a, .cw-ref a, .mod-cat a, fieldset.reference > legend) {
+  overflow-wrap: anywhere;
+}
+
+/* 2b. Flex and grid children that hold text (a card's title next to its status, a chip in a row of chips) may shrink below their
+       longest word, so that word wraps at the box's edge instead of pushing the card wider. For an element that is not a flex or grid
+       child, min-width does nothing; for one that is, it only matters when the text is wider than its box. */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2) :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, legend, figcaption, blockquote, summary) {
+  min-width: 0;
+}
+
+/* 3. Fields: never wider than their box; a long value scrolls inside a one-line field, a textarea wraps. A fieldset no longer grows
+      to its longest line (browsers give it min-width: min-content). */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2) :where(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2) :where(textarea) {
+  overflow-wrap: break-word;
+}
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2) :where(fieldset) {
+  min-width: 0;
+}
+
+/* 4. Pictures and code: never wider than their box (code scrolls inside its own box). */
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-fields-root, .rv-sector-card) :where(img, video, canvas, iframe) {
+  max-width: 100%;
+}
+:where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-fields-root, .rv-sector-card) :where(pre) {
+  max-width: 100%;
+  overflow-x: auto;
+}

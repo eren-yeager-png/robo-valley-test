@@ -109,7 +109,11 @@ function rv_c2_markup( $sign_out = true ) {
 function rv_c2_enqueue() {
 	// 0.1.18: every problem shown in red at its own field, with a list at the top: the ONE error display all Contribute forms share
 	// (rv-field-errors.js/.css, made from the app's public/cw/js/field-errors.js and public/cw/field-errors.css by the build script)
-	wp_enqueue_style( 'rv-field-errors', plugins_url( 'assets/rv-field-errors.css', __FILE__ ), array(), RV_C2_VERSION );
+	// 0.1.21: long text (a photo's file name, a link, a long word) stays inside its box: the ONE set of wrapping rules every RoboValley
+	// screen shares (rv-text-wrap.css, made from the app's public/cw/text-wrap.css by the build script). Loaded first; the form's own
+	// rules come after it and always win (its selectors add no specificity).
+	wp_enqueue_style( 'rv-text-wrap', plugins_url( 'assets/rv-text-wrap.css', __FILE__ ), array(), RV_C2_VERSION );
+	wp_enqueue_style( 'rv-field-errors', plugins_url( 'assets/rv-field-errors.css', __FILE__ ), array( 'rv-text-wrap' ), RV_C2_VERSION );
 	wp_enqueue_script( 'rv-field-errors', plugins_url( 'assets/rv-field-errors.js', __FILE__ ), array(), RV_C2_VERSION, true );
 	wp_enqueue_style( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.css', __FILE__ ), array( 'rv-field-errors' ), RV_C2_VERSION );
 	wp_enqueue_script( 'rv-contribution-v2', plugins_url( 'assets/rv-contribution-v2.js', __FILE__ ), array( 'rv-field-errors' ), RV_C2_VERSION, true );
