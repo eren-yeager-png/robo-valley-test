@@ -23,6 +23,7 @@
 	// type question and sent 'resource' for everything; the app shows those as "Type: not asked (older form)".
 	var typeBoxes = Array.prototype.slice.call( root.querySelectorAll( '#type-choices input[name="type"]' ) ), typeOlder = $( '#type-older' );
 	var me = null, draftId = null, busy = false, photos = [];
+	var uploading = -1; // 0.1.20: the photo being uploaded (its index), so the app's answer about a description lands at that photo
 	var removedPhotos = [], wantSectors = null; // 0.1.5 Edit: saved photos the member removed; the saved sectors to tick once the list is loaded
 	var openedFromSector = false; // 0.1.19: the page was opened from a sector page's link and that sector is chosen (sent as the origin)
 	var signOutHere = root.getAttribute( 'data-sign-out' ) !== 'no'; // 0.1.6: the Contribute page has no Sign Out (the header menu has it)
@@ -196,17 +197,26 @@
 		}
 		return 'Sectors could not be loaded: RoboValley answered with an error (' + ( code ? code + ', ' : '' ) + 'HTTP ' + r.status + '). Please reload the page; if it keeps happening, please tell the RoboValley team.';
 	}
+	var sectorsLoading = false; // 0.1.18: the list is on its way (its own problem message says so)
+	function recheckSectors() { // 0.1.18: a Sectors message shown while the list was loading now says what is true
+		if ( errs && errs.has( 'sectors' ) ) {
+			errs.check( 'sectors' );
+		}
+	}
 	function loadSectors() {
 		if ( sectorBox.getAttribute( 'data-loaded' ) ) {
 			return;
 		}
+		sectorsLoading = true;
 		call( 'GET', '/api/contributions/sectors' ).then( function ( r ) {
 			var list = r.ok && Array.isArray( r.body.sectors ) ? r.body.sectors : [];
+			sectorsLoading = false;
 			sectorBox.textContent = '';
 			if ( ! list.length ) { // an answer with no sectors is not the same as no answer; a failed answer says why (0.1.15)
 				sectorStatus.textContent = r.ok ? 'No sectors are set up yet. Please try again later.' : sectorsProblem( r );
 				sectorStatus.hidden = false;
 				sectorToggle.disabled = true;
+				recheckSectors();
 				return;
 			}
 			sectorBox.setAttribute( 'data-loaded', '1' );
@@ -230,6 +240,7 @@
 				tickSectors( wantSectors );
 			}
 			sectorsChanged();
+			recheckSectors();
 		} );
 	}
 	/* The picker: a button opens a searchable list; the chosen sectors show as chips with a remove button; at 20 the rest are disabled */
@@ -498,7 +509,13 @@
 		}
 		return bytes.length >= 3 && bytes[ 0 ] === 0xff && bytes[ 1 ] === 0xd8 && bytes[ 2 ] === 0xff ? 'image/jpeg' : null;
 	}
+	var photoProblem = ''; // 0.1.18: the last chosen file's problem, shown at the Photos field
 	function photoError( text ) {
+		photoProblem = text;
+		if ( errs ) {
+			errs.check( 'photo' );
+			return;
+		}
 		photoFile.setCustomValidity( text );
 		photoFile.reportValidity();
 	}
@@ -514,12 +531,16 @@
 		}
 		if ( file.size > L.photoBytes ) {
 			photoFile.value = '';
-			return photoError( 'That photo is larger than 4 MB. Choose a smaller one.' );
+			return photoError( 'Only JPG or PNG files are allowed (max 4 MB)' );
 		}
 		file.slice( 0, 16 ).arrayBuffer().then( function ( buf ) {
 			if ( ! kindOf( new Uint8Array( buf ) ) ) {
 				photoFile.value = '';
-				return photoError( 'Photos must be JPG or PNG.' );
+				return photoError( 'Only JPG or PNG files are allowed (max 4 MB)' );
+			}
+			photoProblem = '';
+			if ( errs ) {
+				errs.check( 'photo' );
 			}
 			var row = root.querySelector( '#photo-template' ).content.firstElementChild.cloneNode( true );
 			var entry = { file: file, row: row, alt: row.querySelector( 'input' ), sent: false };
@@ -537,6 +558,62 @@
 			entry.alt.focus();
 		} );
 	} );
+
+	/* ---------- 0.1.18: every problem shown at its field, with a list at the top (public/cw/js/field-errors.js, window.RVFieldErrors) ---------- */
+	var FE = window.RVFieldErrors || null;
+	var REQ = FE ? FE.REQUIRED : 'This field is not completed yet';
+	function selectedPanels() { return panels.filter( function ( p ) { return p.choice.checked; } ); }
+	function v2Fields() {
+		var title = form.elements.title, desc = form.elements.description, submit = form.querySelector( 'button[type=submit]' );
+		var list = [
+			{ key: 'type', label: 'What would you like to share?', control: typeBoxes[ 0 ], controls: function () { return typeBoxes; }, box: $( '#type-field' ),
+				check: function () { return chosenType() ? '' : REQ; } },
+			{ key: 'title', label: 'Feature title', control: title, check: function () {
+				var v = title.value.trim();
+				return ! v ? REQ : v.length < L.titleMin ? 'Title must be at least ' + L.titleMin + ' characters' : '';
+			} },
+			{ key: 'description', label: 'Brief description', control: desc, check: function () {
+				var v = desc.value.trim(), sel = selectedPanels();
+				if ( ! v ) { return REQ; }
+				if ( v.length < L.descMin ) { return 'Description must be at least ' + L.descMin + ' characters'; }
+				return sel.length && folded( sel ).length > L.folded ? 'Your description, remarks and links are too long together (' + L.folded + ' characters at most). Please shorten them.' : '';
+			} },
+			{ key: 'categories', label: 'Directory categories', control: choices[ 0 ], controls: function () { return choices; }, box: choices[ 0 ].closest( 'fieldset' ),
+				check: function () { return selectedPanels().length ? '' : REQ; } },
+		];
+		var n = 0;
+		selectedPanels().forEach( function ( p ) {
+			Array.prototype.forEach.call( p.links.children, function ( row ) {
+				var k = ++n, type = row.querySelector( 'select' ), url = row.querySelector( '[name=referenceUrl]' ), gist = row.querySelector( '[name=referenceGist]' );
+				list.push( { key: 'link-' + k + '-type', label: p.choice.value + ', link ' + k + ': Link type', control: type, check: function () { return type.value ? '' : REQ; } } );
+				list.push( { key: 'link-' + k + '-url', label: p.choice.value + ', link ' + k + ': URL', control: url, check: function () {
+					var v = url.value.trim();
+					return ! v ? REQ : /^https?:\/\/[^\s/$.?#][^\s]*$/i.test( v ) ? '' : 'Please enter a valid link (it starts with https:// or http://)';
+				} } );
+				list.push( { key: 'link-' + k + '-gist', label: p.choice.value + ', link ' + k + ': What does the link provide?', control: gist, check: function () { return gist.value.trim() ? '' : REQ; } } );
+			} );
+		} );
+		list.push( { key: 'sectors', label: 'Sectors', control: sectorSearch, focus: sectorToggle, box: $( '#sector-field' ), check: function () {
+			if ( ! sectorBox.getAttribute( 'data-loaded' ) ) {
+				return sectorsLoading ? 'The list of sectors is still loading. Please wait a moment, then choose at least one.' : ( sectorStatus.textContent || 'Sectors could not be loaded. Please reload the page.' );
+			}
+			var sel = selectedSectors();
+			return ! sel.length ? REQ : sel.length > L.sectorsMax ? 'Choose at most ' + L.sectorsMax + ' sectors' : '';
+		} } );
+		var robot = robotChoices.querySelector( 'select' );
+		if ( robot && ! robotField.hidden ) { // optional ("Not sure" is an answer): only the server's word can make it a problem
+			list.push( { key: 'robots', label: 'Which robot is it about?', control: robot, box: robotField } );
+		}
+		photos.forEach( function ( ph, i ) {
+			list.push( { key: 'photo-' + ( i + 1 ) + '-alt', label: 'Photo ' + ( i + 1 ) + ': description', control: ph.alt, check: function () {
+				return ph.alt.value.trim() ? '' : 'Please add alt text for each photo';
+			} } );
+		} );
+		list.push( { key: 'photo', label: 'Photos', control: photoFile, check: function () { return photoProblem; } } );
+		list.push( { key: 'form', label: 'Sending', control: submit, box: form.querySelector( '.actions' ) } ); // the server's other answers
+		return list;
+	}
+	var errs = FE ? FE.createFieldErrors( form, { fields: v2Fields } ) : null;
 
 	/* ---------- checking and sending ---------- */
 	form.addEventListener( 'input', function () {
@@ -646,6 +723,28 @@
 		}
 		var saved = draftId ? ' Your draft is saved; fix this and press Submit for Review again.' : '';
 		var fe = b.fieldErrors || {}, keys = Object.keys( fe );
+		if ( errs ) { // 0.1.18: every problem at its own field (title, description, type, sectors, photos, robot), the rest at Send
+			var at = {}, text0 = b.message || 'Something went wrong. Please try again.';
+			if ( res.status === 429 ) {
+				text0 = 'Lots of people are sending contributions right now. Please try again in a minute.';
+			} else if ( res.status === 503 ) {
+				text0 = 'Contributions are not open yet. Please try again later.';
+			}
+			keys.forEach( function ( k ) {
+				// a photo's description the app refused: at the photo that was being uploaded (they go one by one), else the first
+				var key = k === 'alt' ? ( photos.length ? 'photo-' + ( uploading >= 0 && uploading < photos.length ? uploading + 1 : 1 ) + '-alt' : 'photo' ) : k;
+				at[ key ] = ( at[ key ] ? at[ key ] + ' ' : '' ) + fe[ k ];
+			} );
+			if ( ! keys.length ) {
+				at[ 'DUPLICATE' === b.error ? 'title' : 'form' ] = text0; // "the same as something already sent": about its title
+			}
+			if ( keys.length && b.message && ! fe.title && 'DUPLICATE' === b.error ) {
+				at.title = b.message;
+			}
+			errs.showServer( at, 'form' );
+			say( saved.trim() );
+			return;
+		}
 		for ( var i = 0; i < keys.length; i++ ) {
 			var k = keys[ i ], el = null;
 			if ( FIELD[ k ] ) {
@@ -680,11 +779,20 @@
 			return;
 		}
 		say( '' );
-		var selected = check();
-		if ( ! selected ) {
-			return;
+		var selected;
+		if ( errs ) { // 0.1.18: every problem at once, the page moves to the first one
+			if ( ! errs.validate() ) {
+				return;
+			}
+			selected = selectedPanels();
+		} else {
+			selected = check();
+			if ( ! selected ) {
+				return;
+			}
 		}
 		busy = true;
+		uploading = -1;
 		form.querySelector( 'button[type=submit]' ).disabled = true;
 		var payload = { type: chosenType(), typeChosen: true, sectors: selectedSectors(), title: form.elements.title.value.trim(), description: folded( selected ), directory: directoryOf( selected ), shareContact: !! form.elements.shareContact.checked, fromSectorPage: draftId === null && openedFromSector, robots: robotAnswers(), fromRobotPage: draftId === null && !! pageRobot && selectedSectors().indexOf( pageRobot.sector ) >= 0, robotType: '', role: me.stakeholder || '', district: '', website: form.elements.website.value };
 		var first = draftId === null ? call( 'POST', '/api/contributions', payload ) : call( 'PATCH', '/api/contributions/' + draftId, payload );
@@ -722,10 +830,12 @@
 		data.append( 'photo', photos[ i ].file );
 		data.append( 'alt', oneLine( photos[ i ].alt.value ) );
 		say( 'Uploading photo ' + ( i + 1 ) + '…' );
+		uploading = i;
 		return call( 'POST', '/api/contributions/' + draftId + '/photos', data, true ).then( function ( r ) {
 			if ( ! r.ok ) {
-				return fail( r );
+				return fail( r ); // (fail() reads uploading: the app's answer is about this photo)
 			}
+			uploading = -1;
 			photos[ i ].sent = true;
 			return sendPhotos( i + 1 );
 		} );
@@ -745,6 +855,10 @@
 	}
 	function resetContribution() {
 		form.reset();
+		photoProblem = '';
+		if ( errs ) {
+			errs.clearAll();
+		}
 		draftId = null;
 		form.querySelector( 'button[type=submit]' ).disabled = false;
 		Array.prototype.forEach.call( form.elements, function ( field ) { if ( field.setCustomValidity ) { field.setCustomValidity( '' ); } } );

@@ -7,7 +7,7 @@ import * as R from "./rules.js";
 import { ADM_FILTERS, MESSAGES, MOD_FILTERS, STATUS, STATUS_LABEL } from "./lists.js";
 
 export class ApiError extends Error {
-  constructor(status, error, message) { super(message || MESSAGES.failed); this.status = status; this.error = error || "ERROR"; }
+  constructor(status, error, message, fieldErrors = null) { super(message || MESSAGES.failed); this.status = status; this.error = error || "ERROR"; this.fieldErrors = fieldErrors; }
 }
 
 // ------------------------------------------------------------------------------------------------ RestAdapter (production)
@@ -22,7 +22,7 @@ export class RestAdapter {
     }
     let body = {};
     try { body = await res.json(); } catch { /* not JSON */ }
-    if (!res.ok || body.success === false) throw new ApiError(res.status, body.error, body.message);
+    if (!res.ok || body.success === false) throw new ApiError(res.status, body.error, body.message, body.fieldErrors && typeof body.fieldErrors === "object" ? body.fieldErrors : null);
     return body;
   }
   post(path, payload) { return this.call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); }
@@ -75,12 +75,12 @@ export class MockAdapter {
   async formConfig() { return { sectors: clone(this.sectors) }; }
   async me() { return { signedIn: true, name: this.meInfo.name, type: this.meInfo.type, minor: this.meInfo.minor === true, reviewer: false }; }
   async submit(data, file, who = this.meInfo) {
-    const { errors, value } = R.validateSubmission(data, { sectors: this.sectors, name: who.name, minor: who.minor === true });
+    const { errors, value, fieldErrors } = R.validateSubmission(data, { sectors: this.sectors, name: who.name, minor: who.minor === true });
     if (file) {
-      if (file.size > 4 * 1024 * 1024) errors.push(MESSAGES.attachmentSize);
-      else if (!R.attachmentAllowed(file.type)) errors.push(MESSAGES.attachmentType);
+      if (file.size > 4 * 1024 * 1024) { errors.push(MESSAGES.attachmentSize); fieldErrors.attachment = MESSAGES.attachmentSize; }
+      else if (!R.attachmentAllowed(file.type)) { errors.push(MESSAGES.attachmentType); fieldErrors.attachment = MESSAGES.attachmentType; }
     }
-    if (errors.length) throw new ApiError(400, "VALIDATION_FAILED", errors.join("\n"));
+    if (errors.length) throw new ApiError(400, "VALIDATION_FAILED", errors.join("\n"), fieldErrors);
     const id = this.seq++;
     const original = { title: value.title, description: value.description, sector: value.sector, robotType: value.robotType, categories: value.categories, suitableFor: value.suitableFor, learningPath: value.learningPath };
     const it = {
