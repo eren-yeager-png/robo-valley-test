@@ -25,7 +25,11 @@ export const measure = (MARKS) => `(function(){
   }
   var controls = Array.prototype.filter.call(document.querySelectorAll('button, .btn, [role="button"], img, svg, input, select, textarea'), function(c){
     var r = c.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !gone(c) && !c.closest('.recharts-wrapper');
-  }).map(function(c){ return { el: c, r: c.getBoundingClientRect() }; });
+  }).map(function(c){ // only the part of a control on the screen counts (a row scrolled out of view inside its table's box is not there)
+    var r = c.getBoundingClientRect(), k = clipOf(c.parentElement || c);
+    if (k) r = { left: Math.max(r.left, k.left), right: Math.min(r.right, k.right), top: Math.max(r.top, k.top), bottom: Math.min(r.bottom, k.bottom) };
+    return { el: c, r: r };
+  }).filter(function(c){ return c.r.right - c.r.left > 1 && c.r.bottom - c.r.top > 1; });
   var LAYERS = 'dialog, [role="dialog"], [aria-modal="true"], .rv-pp-drawer, .rv-pp-modal, .cw-modal, .cw-drawer';
   // the box that cuts a text off (overflow hidden or clip, e.g. a one-line name with "…"; or a box that scrolls, e.g. a table with its
   // own height: the rows scrolled out of view are not on the screen): only the part inside it can cover anything
