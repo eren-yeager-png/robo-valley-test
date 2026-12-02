@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // Every Member portal's "Sectors" (public/cw/js/sectors.js): the shared sector grid and the selected sector's panel, and one sector drawn
-// with the SAME shared sector page component as the website (sector.js). The GUARD: for EVERY sector the page has its header button and no rendered field is without
-// its button; a sector or field added later appears by itself.
+// with the SAME shared sector page component as the website (sector.js). The GUARDS: in the grid's panel, for EVERY sector the header button
+// and no field card without its Contribute; on ONE sector's page (/dashboard/sectors/<sector>), for EVERY sector exactly ONE contribute
+// button, the heading's (with the sector filled in), and no field button, not even on a card added later (the owner's one-button rule of
+// 02-12-2026, the website's since 1.9.1, #103); a sector or field added later appears by itself.
 import { beforeEach, describe, expect, it } from "vitest";
 import { mount, fieldsOf } from "../public/cw/js/sectors.js";
 import { missingButtons } from "../public/cw/js/fields.js";
@@ -45,32 +47,55 @@ describe("the Sectors list: the sector grid and the selected sector's panel", ()
   });
 });
 
-describe("one sector (the same component as the website)", () => {
-  it("EVERY sector: the header button with the sector filled in, a button on every field, and + Suggest a field", async () => {
+// every contribute button on one sector's page: the heading's, any field button (.rv-contribute-btn--field and its wrapper), and any
+// visible "Contribute to this sector" wherever it is (so a button at the bottom of a card or of the page is counted too)
+const contributeButtons = () => ({
+  header: el.querySelectorAll(".rv-contribute-btn--header").length,
+  all: el.querySelectorAll(".rv-contribute-btn").length,
+  field: el.querySelectorAll(".rv-contribute-btn--field, .rv-contribute-field").length,
+  named: Array.from(el.querySelectorAll("a, button")).filter((a) => /contribute to this sector/i.test(a.textContent || "")).length,
+});
+const ONE = { header: 1, all: 1, field: 0, named: 1 };
+
+describe("one sector (the same component as the website): ONE contribute button, the heading's", () => {
+  it("EVERY sector: exactly one contribute button, the heading's, with the sector filled in; every field card is there without a button; + Suggest a field stays", async () => {
     for (const s of DEMO_SECTORS as any[]) {
       await open(DEMO_SECTORS as any[], s.slug);
-      const header = el.querySelectorAll(".rv-contribute-btn--header");
-      expect(header, s.slug).toHaveLength(1);
-      expect(new URL((header[0] as HTMLAnchorElement).href).searchParams.get("sector")).toBe(s.slug);
-      expect(missingButtons(document, { sector: s.slug, root: el }), s.slug).toEqual([]);
-      expect(el.querySelectorAll(".rv-contribute-btn--field").length, s.slug).toBe(fieldsOf(s).length);
+      expect(contributeButtons(), s.slug).toEqual(ONE);
+      const header = new URL((el.querySelector(".rv-contribute-btn--header") as HTMLAnchorElement).href);
+      expect([header.searchParams.get("sector"), header.searchParams.get("field")], s.slug).toEqual([s.slug, null]); // sector preselection kept
+      expect(Array.from(el.querySelectorAll(".rv-sector-card[data-rv-field]")).map((c) => c.getAttribute("data-rv-field")), s.slug).toEqual(fieldsOf(s).map((f: any) => f.id));
+      expect(missingButtons(document, { sector: s.slug, root: el }), s.slug).toHaveLength(fieldsOf(s).length); // no field has its button
       expect(el.querySelector(".rv-sector-suggest a")!.textContent).toBe("+ Suggest a field");
       expect(new URL((el.querySelector(".rv-sector-suggest a") as HTMLAnchorElement).href).searchParams.get("kind")).toBe("Suggestion");
     }
   });
-  it("the demo's suggested and plugin-added fields, a long address and a wide table (scrolling inside its card)", async () => {
+  it("the demo's suggested and plugin-added fields are shown without a button; a long address and a wide table (scrolling inside its card)", async () => {
     await open(DEMO_SECTORS as any[], "agriculture-dairy");
-    expect(el.querySelector('[data-rv-field-source="suggested"] .rv-contribute-btn--field')).not.toBeNull();
-    expect(el.querySelector('[data-rv-field-source="plugin"] .rv-contribute-btn--field')).not.toBeNull();
+    expect(el.querySelector('[data-rv-field-source="suggested"]')).not.toBeNull();
+    expect(el.querySelector('[data-rv-field-source="plugin"]')).not.toBeNull();
+    expect(el.querySelector('[data-rv-field-source="suggested"] .rv-contribute-btn, [data-rv-field-source="plugin"] .rv-contribute-btn')).toBeNull();
+    expect(contributeButtons()).toEqual(ONE);
     expect(el.querySelector("table")!.parentElement!.classList.contains("rv-table-scroll")).toBe(true);
   });
-  it("the app's data (no ready-made fields): an About card and one field per robot type from Sector Forms, each with its button", async () => {
+  it("the app's data (no ready-made fields): an About card and one card per robot type from Sector Forms, none with a button; the heading's button names no field", async () => {
     const s = { slug: "healthcare", name: "Healthcare", robots: [{ slug: "pharmacy-robots", name: "Pharmacy robots" }, { slug: "delivery-robots", name: "Delivery robots" }] };
     await open([s], "healthcare");
-    expect(Array.from(el.querySelectorAll("[data-rv-field-id]")).map((f) => f.getAttribute("data-rv-field-id"))).toEqual(["about-this-sector", "pharmacy-robots", "delivery-robots"]);
-    expect(missingButtons(document, { sector: "healthcare", root: el })).toEqual([]);
-    const f = new URL((el.querySelector('[data-rv-field-id="pharmacy-robots"] .rv-contribute-btn--field') as HTMLAnchorElement).href);
-    expect([f.searchParams.get("sector"), f.searchParams.get("field")]).toEqual(["healthcare", "pharmacy-robots"]);
+    expect(Array.from(el.querySelectorAll(".rv-sector-card[data-rv-field]")).map((f) => f.getAttribute("data-rv-field"))).toEqual(["about-this-sector", "pharmacy-robots", "delivery-robots"]);
+    expect(contributeButtons()).toEqual(ONE);
+    const h = new URL((el.querySelector(".rv-contribute-btn--header") as HTMLAnchorElement).href);
+    expect([h.searchParams.get("sector"), h.searchParams.get("field"), h.searchParams.get("return_to")]).toEqual(["healthcare", null, "https://app.example/dashboard/sectors/x"]);
+  });
+  it("the field buttons never come back: a card added later (a plugin, a script) and a page change leave the heading's button the only one", async () => {
+    const s = { slug: "healthcare", name: "Healthcare", robots: [{ slug: "pharmacy-robots", name: "Pharmacy robots" }] };
+    await open([s], "healthcare");
+    const added = document.createElement("section");
+    added.className = "rv-sector-card"; added.setAttribute("data-rv-field", "lab-robots"); added.innerHTML = "<h2>Lab robots</h2><p>Added later.</p>";
+    el.querySelector(".rv-fields-root")!.appendChild(added);
+    el.ownerDocument.dispatchEvent(new Event("rv:fields-changed"));
+    await settle();
+    expect(contributeButtons()).toEqual(ONE);
+    expect(el.querySelector('[data-rv-field="lab-robots"]')).not.toBeNull();
   });
   it("an unknown sector says so", async () => {
     await open(DEMO_SECTORS as any[], "no-such-sector");

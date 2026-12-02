@@ -521,8 +521,16 @@ try {
     (await ev("document.querySelectorAll('.rv-sg button.rv-sg-card[data-sector]').length")) >= 3 && (await ev("!!document.querySelector('.rv-pp-panel .rv-contribute-btn--header')")) === true && (await navCurrent()).includes("Sectors"));
   await go(APP + "/dashboard/sectors/agriculture-dairy", "!!document.querySelector('.rv-contribute-btn--header')");
   await sleep(300);
-  const portal = await ev("({header:document.querySelectorAll('.rv-contribute-btn--header').length,fields:document.querySelectorAll('[data-rv-field-id]').length,missing:Array.from(document.querySelectorAll('[data-rv-field-id]')).filter(function(f){return !f.querySelector(':scope > .rv-contribute-field .rv-contribute-btn--field[href]')}).length})");
-  check("M2 a sector's page in the Member portal: the same header button and a button on every field", portal.header === 1 && portal.fields >= 3 && portal.missing === 0, portal);
+  const portal = await ev(`(function(){var h=document.querySelector('.rv-contribute-btn--header');return {header:document.querySelectorAll('.rv-contribute-btn--header').length,
+    all:document.querySelectorAll('.rv-contribute-btn').length,fieldButtons:document.querySelectorAll('.rv-contribute-btn--field, .rv-contribute-field').length,
+    named:Array.from(document.querySelectorAll('a,button')).filter(function(a){return a.offsetWidth>0&&/contribute to this sector/i.test(a.textContent)}).length,
+    cards:document.querySelectorAll('.rv-sector-card[data-rv-field]').length,href:h?h.getAttribute('href'):null};})()`);
+  const portalHref = portal.href ? new URL(portal.href, APP) : null;
+  // App sector pages (/dashboard/sectors/<sector>): one Contribute button next to the heading only, as on the website. The bottom button
+  // must never return. See #103 (the owner's decision for the app of 02-12-2026).
+  check("M2 a sector's page in the Member portal: ONE contribute button, the heading's, with the sector filled in; every field card is there without a button and there is none at the bottom",
+    portal.header === 1 && portal.all === 1 && portal.named === 1 && portal.fieldButtons === 0 && portal.cards >= 3
+    && !!portalHref && portalHref.searchParams.get("sector") === "agriculture-dairy" && !portalHref.searchParams.has("field"), portal);
   await shot(join(out, "m-member-sector-desktop.png"));
   await go(APP + "/my-contributions", "!!document.querySelector('table, [data-empty]')");
   const mine = { text: await text(), current: await navCurrent() };

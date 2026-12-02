@@ -7,7 +7,8 @@
 //     tabs Published ideas | Safe for kids | My contributions (read-only: Title, Status, Sent); no publishing, no moderation;
 //   contributor: each card counts "my ideas"; the panel is "Contribute to <Sector>"; with opts.quickForm the buttons open the short form
 //     (Title, Field, Description, Attachment) in a dialog, the field's button with the field filled in, and the idea goes to review.
-// opts.slug draws ONE sector's full page instead (the SAME shared sector page component as the website: sector.js).
+// opts.slug draws ONE sector's full page instead (the SAME shared sector page component as the website: sector.js), with ONE contribute
+// button, the heading's, and no field buttons (fieldButtons: false, as on the website).
 import { esc } from "./utils.js";
 import { RestAdapter } from "./api.js";
 import { EARN } from "./lists.js";
@@ -58,7 +59,10 @@ export async function mount(el, opts = {}) {
     const href = contributeHref(form, { sector: s.slug, returnTo: here() });
     const suggestHref = `${contributeHref(form, { sector: s.slug, resourcePath: `Robots by Sector › ${s.name}`, returnTo: here() })}&kind=Suggestion`;
     el.innerHTML = sectorPageHtml({ sector: s, fields: fieldsOf(s), href, suggestHref, intro: opts.intro || "" });
-    return startSectorPage({ sector: s.slug, sectorName: s.name, form, off: opts.off || [], header: false, returnTo: here(), root: el }, el.ownerDocument);
+    // ONE contribute button, as on the website since plugin 1.9.1 (#103): the heading's "Contribute to this sector" (it opens the form with
+    // this sector chosen); no field card gets a button and there is none at the bottom (fieldButtons: false). The owner's decision of
+    // 02-12-2026. The cards stay; a member picks the robot type in the form.
+    return startSectorPage({ sector: s.slug, sectorName: s.name, form, off: opts.off || [], header: false, fieldButtons: false, returnTo: here(), root: el }, el.ownerDocument);
   }
 
   const variant = VARIANTS[opts.variant] ? opts.variant : "student";
