@@ -474,7 +474,7 @@ body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; backgro
 /* a field row has five actions: they wrap onto a second line in their cell instead of widening the table past its card */
 .rv-pp-table--fields .rv-pp-col-actions { white-space: normal; width: 1%; min-width: 300px; }
 .rv-pp-table--fields .rv-pp-rowact { flex-wrap: wrap; row-gap: 6px; }
-.rv-pp-table .rv-pp-col-title, .rv-pp-table .rv-pp-col-text { min-width: 200px; } /* free text: a long word breaks there (text-wrap.css) */
+.rv-pp-table .rv-pp-col-title, .rv-pp-table .rv-pp-col-text { min-width: 200px; overflow-wrap: anywhere; } /* free text: a long word breaks inside its column, so one long title never makes the whole table scroll; the other columns keep their words whole */
 .rv-pp-table .rv-pp-col-sent, .rv-pp-table .rv-pp-col-num { white-space: nowrap; }
 .rv-pp-table .rv-pp-col-actions { text-align: right; white-space: nowrap; }
 .rv-pp-rowact { gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
@@ -694,12 +694,6 @@ form.rv-err-scope .rv-err-msg { display: block; margin: 6px 0 0; color: var(--rv
       below the string's width, so they never push a card, a row or a table cell wider than its box. */
 :where(.rv, .rv-app, .rv-cw-root, .rv-c2, .rv-sector-headrow, .rv-fields-root, .rv-sector-card, .rv-header-menu)
   :where(.rv-wrap-any, a[href^="http"], a[href^="mailto:"], .cw-links a, .cw-ref a, .mod-cat a, fieldset.reference > legend) {
-  overflow-wrap: anywhere;
-}
-
-/* 2a. In a table, the columns that hold free text (a title, details) let a long word break too, so one long word never makes the
-       whole table scroll sideways; they keep a readable width (their own min-width) and every other column keeps its words whole. */
-:where(.rv, .rv-app, .rv-cw-root) :where(td.rv-pp-col-title, td.rv-pp-col-text) {
   overflow-wrap: anywhere;
 }
 

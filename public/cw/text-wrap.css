@@ -32,12 +32,6 @@
   overflow-wrap: anywhere;
 }
 
-/* 2a. In a table, the columns that hold free text (a title, details) let a long word break too, so one long word never makes the
-       whole table scroll sideways; they keep a readable width (their own min-width) and every other column keeps its words whole. */
-:where(.rv, .rv-app, .rv-cw-root) :where(td.rv-pp-col-title, td.rv-pp-col-text) {
-  overflow-wrap: anywhere;
-}
-
 /* 2b. Flex and grid children that hold text (a card's title next to its status, a chip in a row of chips) may shrink below their
        longest word, so that word wraps at the box's edge instead of pushing the card wider. For an element that is not a flex or grid
        child, min-width does nothing; for one that is, it only matters when the text is wider than its box. */
