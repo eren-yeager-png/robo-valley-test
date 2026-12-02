@@ -70,7 +70,7 @@ Every container these scripts make carries the label `rvcw-e2e=1`. `down` remove
 - **Ways to remove a button.** The administrator's per-field setting cannot bring a field button back (S13). CSS that tries to hide the buttons cannot. A script that removes them sees them come straight back.
 - **Other pages and layouts.** A page with its title switched off still has the header button. Pages that are not sector pages have no buttons.
 - **On a phone.** The header button sits below the title at full width, and it is the only one: no field buttons (S19). There is no sideways scrolling, long addresses wrap, and wide tables scroll inside their own box.
-- **Switch ON.** The redirect works and is never cached, and the heading's button opens Share Your Idea with the sector; there are no field buttons (B4). A signed-out visitor goes to the app's sign-in page and comes back to the form with everything still filled in.
+- **Switch ON.** The redirect works and is never cached, and the heading's button opens Share Your Idea with the sector; there are no field buttons (B4). A signed-out visitor who presses it goes to the app's sign-in page and comes back to the form with the sector still preselected (B6, B7).
 - **The workflow.**
   - A member shares an idea with a photo.
   - The Moderator edits it and sends it to the Admin.

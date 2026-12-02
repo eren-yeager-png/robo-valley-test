@@ -40,7 +40,10 @@ const SECTOR_INFO = `(function(){
   function ours(a){return !a.closest('.rv-sector-bar');}
   var named=Array.from(document.querySelectorAll('a,button')).filter(function(a){return ours(a)&&vis(a)&&/contribute to this sector/i.test(a.textContent);});
   var extra=['plugin-weather-station','js-feed-planner'].map(function(id){var s=document.querySelector('[data-rv-field="'+id+'"]');return {id:id,present:!!s,buttons:s?s.querySelectorAll('.rv-contribute-btn, .rv-contribute-field').length:0};});
-  return {headers:hb.length,href:h?h.getAttribute('href'):null,text:h?h.textContent.trim():'',head:r(h),title:r(t),visible:vis(h),
+  // every card of the page's content (the plugin marks the content as .rv-fields-root after every other content filter): the page's own
+  // blocks (one of them empty), the plugin's field, an approved suggested field, the field added by JavaScript; since #103 none has a button
+  var cards=Array.from(document.querySelectorAll('.rv-fields-root > *')).map(function(c){var hd=c.querySelector('h1,h2,h3,h4');return {field:c.getAttribute('data-rv-field')||'',heading:hd?hd.textContent.trim():'',empty:!c.textContent.trim(),box:r(c),buttons:c.querySelectorAll('.rv-contribute-btn, .rv-contribute-field').length};});
+  return {cards:cards,headers:hb.length,href:h?h.getAttribute('href'):null,text:h?h.textContent.trim():'',head:r(h),title:r(t),visible:vis(h),
     style:cs?{border:cs.borderTopColor,bg:cs.backgroundColor,color:cs.color,radius:cs.borderTopLeftRadius,weight:cs.fontWeight}:null,
     fields:fields,hscroll:document.documentElement.scrollWidth>window.innerWidth+1,vw:window.innerWidth,vh:window.innerHeight,
     tables:tables,buttons:Array.from(document.querySelectorAll('.rv-contribute-btn')).filter(ours).length,named:named.length,
@@ -92,7 +95,6 @@ const answerDialog = async (reason) => { await waitFor("!!document.querySelector
 // waits for the field the test plugin adds with JavaScript after loading (no field gets a button since 1.9.1, #103), then gives the sector
 // script time to (not) add anything
 const sectorPage = async (url = SECTOR) => { await go(url, "!!document.querySelector('.rv-contribute-btn--header')"); await waitFor("!!document.querySelector('[data-rv-field=\"js-feed-planner\"]')", 8000); await sleep(700); return ev(SECTOR_INFO); };
-const fieldOf = (info, id) => info.fields.find((f) => f.id === id);
 // 1.8.0: every contribute button goes through the app's /contribute (it routes by role on the server), carrying the form it opens
 const routed = (href, form, sector, field) => { try { const u = new URL(href); return u.origin + u.pathname === `${APP}/contribute` && u.searchParams.get("form") === form
   && u.searchParams.get("sector") === sector && (field === undefined || u.searchParams.get("field") === field); } catch { return false; } };
@@ -149,34 +151,43 @@ try {
   check("S2 title on the left, the button on the right of the same heading row, vertically centred on it", info.title && info.head && info.title.right <= info.head.left
     && Math.abs((info.head.top + info.head.bottom) / 2 - (info.title.top + info.title.bottom) / 2) <= 6, { title: info.title, head: info.head });
   check("S3 white with a green border, green bold text, 8px corners", info.style && info.style.border === "rgb(35, 122, 51)" && info.style.bg === "rgb(255, 255, 255)" && info.style.color === "rgb(35, 122, 51)" && info.style.radius === "8px" && Number(info.style.weight) >= 700, info.style);
-  const ids = info.fields.map((f) => f.id);
+  const ids = info.cards.map((c) => c.field).filter(Boolean); // the cards marked with data-rv-field (the plugin's, the suggested, the JS one)
   // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
   check("S4 ONE contribute button, the heading's: no field has a button (not the page's fields, not the plugin's field, not the field added by JavaScript after loading) and there is none at the bottom",
     info.headers === 1 && info.visible && info.buttons === 1 && info.named === 1 && info.fieldButtons === 0 && info.inContent === 0 && info.extra.every((x) => x.present && x.buttons === 0),
     { headers: info.headers, buttons: info.buttons, named: info.named, fieldButtons: info.fieldButtons, inContent: info.inContent, extra: info.extra });
-  check("S5 an empty block gets no button (nothing to contribute to)", info.fields.length === 5, ids);
-  const mh = new URL(fieldOf(info, "milking-robots").href);
-  check("S6 a field's button: through the app's /contribute with the form, the sector, the field, the resource path and the way back",
-    routed(mh.toString(), `${W}/contribute-now/`, "agriculture-dairy", "milking-robots")
-    && mh.searchParams.get("resource_path") === "Robots by Sector › Agriculture and Dairy › Milking robots" && mh.searchParams.get("return_to") === SECTOR, mh.toString());
-  check("S7 the header button never covers a card", info.fields.every((f) => !overlap(info.head, f.box)), { head: info.head, boxes: info.fields.map((f) => f.box) });
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S5 no card of the page gets a button, the empty block included (the page's own blocks, the plugin's field, the field added after loading)",
+    info.cards.length >= 6 && info.cards.some((c) => c.empty) && info.cards.every((c) => c.buttons === 0), info.cards.map((c) => [c.field || c.heading || "(empty)", c.buttons]));
+  const hh = new URL(info.href);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S6 the heading's button: through the app's /contribute with the form, the sector and the way back to this page; no field and no resource path (it is the sector's button)",
+    routed(hh.toString(), `${W}/contribute-now/`, "agriculture-dairy") && hh.searchParams.get("return_to") === SECTOR
+    && !hh.searchParams.has("field") && !hh.searchParams.has("resource_path"), hh.toString());
+  check("S7 the heading's button never covers a card", info.cards.length >= 6 && info.cards.every((c) => !overlap(info.head, c.box)), { head: info.head, boxes: info.cards.map((c) => c.box) });
   check("S8 long addresses wrap (no sideways scrolling); every table sits in its own scroll box", !info.hscroll && info.tables.length >= 2 && info.tables.every((t) => t.wrapped && t.inside)
     && (await ev("Array.from(document.querySelectorAll('.rv-fields-root p')).every(function(p){return p.scrollWidth<=p.clientWidth+1})")), { hscroll: info.hscroll, tables: info.tables });
   await shot(join(out, "s-sector-desktop.png"));
   check("S9 THE heading row: the theme's own title moved into it (inside the theme's header, so its styles still apply), the button after it",
     await ev("(function(){var row=document.querySelector('.entry-header > .rv-sector-headrow');return !!row&&!!row.querySelector('.rv-sector-headrow__text > h1.entry-title')&&row.lastElementChild.matches('.rv-sector-headrow__cta')})()"));
   await viewport(1366, 560); await ev("window.scrollTo(0, 0)"); await sleep(200);
-  const about = fieldOf(await ev(SECTOR_INFO), "about-this-sector");
+  const aboutCard = (i) => i.cards.find((c) => c.heading === "About this sector");
+  const about = aboutCard(await ev(SECTOR_INFO));
   await ev(`window.scrollTo(0, ${about.box.top + 120})`); await sleep(300);
-  const inField = fieldOf(await ev(SECTOR_INFO), "about-this-sector");
-  check("S10 a field's button sticks to the bottom of the screen while you are inside that field (and stays inside the field)",
-    inField.box.height > 560 && inField.box.bottom > 560 && Math.abs(inField.btn.bottom - (560 - 12)) <= 6 && inField.btn.top >= inField.box.top, { box: inField.box, btn: inField.btn });
+  const deep = await ev(SECTOR_INFO), inField = aboutCard(deep);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S10 scrolled inside a long field: no button appears at the bottom of the screen or in the field; the heading's is still the only one",
+    inField.box.height > 560 && inField.box.bottom > 560 && inField.buttons === 0 && deep.buttons === 1 && deep.fieldButtons === 0 && deep.inContent === 0,
+    { box: inField.box, cardButtons: inField.buttons, buttons: deep.buttons, fieldButtons: deep.fieldButtons, inContent: deep.inContent });
   await viewport(1366, 900); await ev("window.scrollTo(0, 0)");
-  check("S11 a suggested field that is still pending is not on the page", !ids.includes("inspection-cameras"));
+  check("S11 a suggested field that is still pending is not on the page (the plugin's own field is, so the list was read)",
+    ids.includes("plugin-weather-station") && !ids.includes("inspection-cameras"), ids);
   wp(["option", "update", "rv_e2e_suggested_fields", J([{ id: "inspection-cameras", label: "Inspection cameras", status: "approved" }]), "--format=json"]);
   info = await sectorPage();
-  const cam = fieldOf(info, "inspection-cameras");
-  check("S12 once approved, the suggested field appears with its own button (no code for that field)", cam && cam.visible && new URL(cam.href).searchParams.get("field") === "inspection-cameras", cam);
+  const cam = info.cards.find((c) => c.field === "inspection-cameras");
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S12 once approved, the suggested field appears (no code for that field) with no button of its own: the heading's is still the only one",
+    !!cam && cam.buttons === 0 && info.buttons === 1 && info.fieldButtons === 0, { cam, buttons: info.buttons, fieldButtons: info.fieldButtons });
   wp(["option", "update", "rv_contrib_fields_off", "agriculture-dairy/drone-sprayers"]);
   info = await sectorPage();
   const edu = await sectorPage(`${W}/robots-by-sector/education/`);
@@ -187,13 +198,21 @@ try {
   wp(["option", "delete", "rv_contrib_fields_off"]);
   wp(["option", "update", "rv_e2e_hostile_css", "1"]);
   info = await sectorPage();
-  check("S14 CSS that tries to hide the buttons (display/visibility/opacity, without !important) cannot", (await ev("!!document.getElementById('rv-e2e-hostile')")) && info.visible && info.fields.length >= 6 && info.fields.every((f) => f.visible), { header: info.visible, fields: info.fields.map((f) => [f.id, f.visible]) });
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S14 CSS that tries to hide the button (display/visibility/opacity, without !important) cannot hide the heading's; no field button appears",
+    (await ev("!!document.getElementById('rv-e2e-hostile')")) && info.visible && info.headers === 1 && info.fieldButtons === 0, { header: info.visible, headers: info.headers, fieldButtons: info.fieldButtons });
   wp(["option", "delete", "rv_e2e_hostile_css"]);
   info = await sectorPage();
-  await ev("document.querySelectorAll('.rv-contribute-field').forEach(function(w){w.remove()}); var h=document.querySelector('.rv-contribute-btn--header'); h.style.display='none'; h.setAttribute('hidden','');");
+  await ev("var h=document.querySelector('.rv-contribute-btn--header'); h.style.display='none'; h.setAttribute('hidden','');");
   await sleep(700);
   const back = await ev(SECTOR_INFO);
-  check("S15 removed or hidden by a script, the buttons come straight back", back.visible && back.fields.length === info.fields.length && back.fields.every((f) => f.visible), { header: back.visible, fields: back.fields.map((f) => [f.id, f.visible]) });
+  await ev("var h=document.querySelector('.rv-contribute-btn--header'); if (h) h.remove();");
+  await sleep(700);
+  const again = await ev(SECTOR_INFO);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("S15 hidden or removed by a script, the heading's button comes straight back, and putting it back adds no field button",
+    back.visible && back.headers === 1 && back.fieldButtons === 0 && again.visible && again.headers === 1 && again.fieldButtons === 0,
+    { hidden: [back.visible, back.headers, back.fieldButtons], removed: [again.visible, again.headers, again.fieldButtons] });
   check("S16 a sector page with its title switched off still has the header button", (await sectorPage(`${W}/robots-by-sector/healthcare/`)).headers === 1 && (await ev(SECTOR_INFO)).visible);
   for (const p of ["/about-us/", "/news/"]) {
     await go(W + p);
@@ -249,8 +268,10 @@ try {
     wp(["post", "update", parentId, `--post_content=${before.trim()}<h2>Space Robotics</h2><p>Robots in orbit and on other planets.</p>`]);
     list = await listPage(`${W}/robots-by-sector/`);
     info = await go(`${W}/robots-by-sector/space-robotics/`, "!!document.querySelector('.rv-contribute-btn--header')").then(() => ev(SECTOR_INFO));
-    check("H6 a sector published later: its heading on the list and its own page get their buttons by themselves (sector space-robotics)",
-      asked(rowOf(list, "Space Robotics")).sector === "space-robotics" && info.headers === 1 && new URL(info.href).searchParams.get("sector") === "space-robotics" && info.fields.every((f) => f.visible), { row: rowOf(list, "Space Robotics"), header: info.href });
+    // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+    check("H6 a sector published later: its heading on the list and its own page get their button by themselves, the heading's only (sector space-robotics)",
+      asked(rowOf(list, "Space Robotics")).sector === "space-robotics" && info.headers === 1 && new URL(info.href).searchParams.get("sector") === "space-robotics"
+      && info.buttons === 1 && info.fieldButtons === 0, { row: rowOf(list, "Space Robotics"), header: info.href, buttons: info.buttons, fieldButtons: info.fieldButtons });
   } finally {
     wp(["post", "delete", newId, "--force"]);
     wp(["post", "update", parentId, `--post_content=${before.trim()}`]);
@@ -281,9 +302,9 @@ try {
   check("R1 administrator: the header button opens Admin > Moderation on that sector", at === `${APP}/admin/moderation?sector=agriculture-dairy`
     && (await waitFor("/Contributors for Agriculture/.test(document.body.innerText)", 15000)), at);
   info = await sectorPage();
-  at = await land(fieldOf(info, "milking-robots").href);
-  check("R2 administrator: a field's button opens Moderation on that sector with that field chosen in the Field filter", at === `${APP}/admin/moderation?sector=agriculture-dairy&field=milking-robots`
-    && (await waitFor("(document.querySelector('select[data-f=\"field\"]')||{}).value === 'milking-robots'", 15000)), at);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("R2 administrator: the sector page has no field button for the administrator either; the heading's (R1) is the only one",
+    info.headers === 1 && info.buttons === 1 && info.fieldButtons === 0, { headers: info.headers, buttons: info.buttons, fieldButtons: info.fieldButtons });
   list = await listPage(`${W}/robots-by-sector/`);
   at = await land(rowOf(list, "Robots in schools").href);
   check("R2b administrator: a list page's sector button opens Moderation on that sector", at === `${APP}/admin/moderation?sector=education`, at);
@@ -330,16 +351,19 @@ try {
   // signed out: the button, the app's sign-in page, and then (routed as a member) the form with everything filled in
   await visitor();
   info = await sectorPage();
-  at = await land(fieldOf(info, "milking-robots").href);
+  at = await land(info.href);
   const wayBack = at.startsWith(`${APP}/login?`) ? new URL(at).searchParams.get("returnTo") || "" : "";
-  check("B6 signed out: the field's button opens the app's sign-in page; the way back is /contribute with the form, the sector and the field",
-    routed(`${APP}${wayBack}`, `${W}/share-your-idea/`, "agriculture-dairy", "milking-robots") && (await waitFor("!!document.querySelector('#login-email')", 15000)), at);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("B6 signed out: the heading's button opens the app's sign-in page; the way back is /contribute with the form and the sector (no field)",
+    routed(`${APP}${wayBack}`, `${W}/share-your-idea/`, "agriculture-dairy") && !new URL(`${APP}${wayBack}`).searchParams.has("field")
+    && (await waitFor("!!document.querySelector('#login-email')", 15000)), at);
   await setVal("#login-email", WHO.member.email); await setVal("#login-password", pw.member);
   await click('button[type="submit"]');
   await waitFor(`location.href.indexOf(${J(`${W}/share-your-idea/`)}) === 0 && !!document.querySelector('#rv-f-title')`, 25000);
   const came = await ev("(function(){function v(s){var e=document.querySelector(s);return e?(e.type==='checkbox'?e.checked:e.value):null}return {href:location.href,sector:v('#rv-f-sector'),robot:v('#rv-f-robot'),refers:v('input[name=\"rv-refers\"]'),path:v('#rv-f-rpath')}})()");
-  check("B7 after signing in the visitor is back on the form: sector, robot type, 'refers' and the resource path are filled in",
-    came.sector === "agriculture-dairy" && came.robot === "milking-robots" && came.refers === true && came.path === "Robots by Sector › Agriculture and Dairy › Milking robots", came);
+  // Website sector pages: one Contribute button next to the heading only. The bottom button must never return. See #103.
+  check("B7 after signing in the visitor is back on the form with the sector preselected (the heading's button names the sector; there is no field to fill in)",
+    came.sector === "agriculture-dairy", came);
 
   // ---------------------------------------------------------------- C. a member shares an idea on WordPress
   check("app sign-in (member)", (await signIn("member")) === 200);
