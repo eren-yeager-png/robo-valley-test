@@ -82,6 +82,10 @@
 .rv .adm-table tbody tr:hover{background:#fafaf6}
 .rv .adm-table tr:last-child td{border-bottom:0}
 .rv .adm-table td.cell-wrap{overflow-wrap:anywhere;min-width:160px}
+/* Users & Roles (the only admin table with "View as" links): from 1024px its buttons, pills and dates stay on one line, and the name
+   and email columns, which wrap anywhere, give up the room (with the Verification column too); a table that is still too wide
+   scrolls inside its own box. Phones keep the wrapping. */
+@media (min-width:1024px){.rv .adm-table:has(a[href$="/view"]) td:not(.cell-wrap){white-space:nowrap}.rv .adm-table:has(a[href$="/view"]) td.cell-wrap{min-width:120px}}
 .rv .adm-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rv .adm-table tbody th{text-align:left;font-weight:700;white-space:nowrap}
 .rv .adm-table tr.adm-total th,.rv .adm-table tr.adm-total td{background:var(--bg);font-weight:700}

@@ -28,9 +28,9 @@ export async function mount(el, opts = {}) {
     const d = st.data;
     const setup = d.setup === "missing" ? noticeHtml("info", esc(NOT_SET_UP)) : d.setup === "partial" ? noticeHtml("info", esc(PARTLY)) : "";
     return `${setup}${tableHtml({ caption: "Audit log", empty: st.q || st.action ? "Nothing matches these filters." : d.setup === "missing" ? "Nothing to show until it is set up." : "Nothing has been recorded yet.",
-      head: [["When", "rv-pp-col-sent"], ["Who"], ["Role"], ["Action"], ["Item", "rv-pp-col-title"], ["Details"]],
+      head: [["When", "rv-pp-col-sent"], ["Who"], ["Role"], ["Action"], ["Item", "rv-pp-col-title"], ["Details", "rv-pp-col-text"]],
       rows: d.rows.map((r) => `<tr><td class="rv-pp-col-sent">${sentHtml(r.at)}</td><td>${esc(r.actor)}</td><td>${esc(r.role)}</td><td><span class="rv-pp-tag">${esc(r.actionLabel)}</span></td>
-        <td class="rv-pp-col-title">${esc(r.target)}</td><td>${esc(r.details)}</td></tr>`) })}
+        <td class="rv-pp-col-title">${esc(r.target)}</td><td class="rv-pp-col-text">${esc(r.details)}</td></tr>`) })}
       ${d.pages > 1 ? `<nav class="rv-pp-pager" aria-label="Pages"><button type="button" class="btn small" data-page="${d.page - 1}"${d.page <= 1 ? " disabled" : ""}>← Newer</button>
         <span>Page ${d.page} of ${d.pages} · ${d.total} entries</span><button type="button" class="btn small" data-page="${d.page + 1}"${d.page >= d.pages ? " disabled" : ""}>Older →</button></nav>` : ""}`;
   };
