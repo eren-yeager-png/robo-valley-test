@@ -87,7 +87,7 @@ video {
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Telugu",Arial,sans-serif;
   --mono:ui-monospace,Menlo,Consolas,monospace;
   margin:-32px; /* cancels the 32px body padding from globals.css so the design is full-bleed */
-  min-height:var(--vh,100vh);background:var(--bg);color:var(--fg);font:16px/1.55 var(--font);overflow-wrap:break-word;
+  min-height:var(--vh,100vh);background:var(--bg);color:var(--fg);font:16px/1.55 var(--font); /* overflow-wrap: the shared text-wrapping rules (public/cw/text-wrap.css) */
 }
 @media (min-width:768px) and (pointer:fine){.rv{font-size:15.5px}} /* body text is 16px on every touch screen (phones also in landscape); 15.5px with a mouse from 768px */
 @media (prefers-color-scheme:dark){.rv{
@@ -395,6 +395,13 @@ video {
 .rv .adm-table tbody tr:hover{background:#fafaf6}
 .rv .adm-table tr:last-child td{border-bottom:0}
 .rv .adm-table td.cell-wrap{overflow-wrap:anywhere;min-width:160px}
+/* Users & Roles (the only admin table with "View as" links): from 1024px every button and pill keeps its words on one line, and so do
+   the cells that hold only text (the date "Joined", "—"); a cell with a pill and a button may stack them. The name and email columns,
+   which wrap anywhere, give up the room, and its cells' side padding is 10px instead of 14px, so the table fits a 1366px screen
+   with the Verification column too; a table that is still too wide scrolls inside its own box. Phones keep the wrapping. */
+@media (min-width:1024px){.rv .adm-table:has(a[href$="/view"]) :is(.btn,.adm-pill),.rv .adm-table:has(a[href$="/view"]) td:not(.cell-wrap):not(:has(*)){white-space:nowrap}
+  .rv .adm-table:has(a[href$="/view"]) td.cell-wrap{min-width:120px}
+  .rv .adm-table:has(a[href$="/view"]) :is(th,td){padding-left:10px;padding-right:10px}}
 .rv .adm-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rv .adm-table tbody th{text-align:left;font-weight:700;white-space:nowrap}
 .rv .adm-table tr.adm-total th,.rv .adm-table tr.adm-total td{background:var(--bg);font-weight:700}
@@ -545,7 +552,7 @@ video {
 .rv .adm .mod-cat{margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .rv .adm .mod-cat h4{margin:0 0 4px}
 .rv .adm .mod-cat ul{margin:4px 0 0;padding-left:18px}
-.rv .adm .mod-cat a{word-break:break-all}
+.rv .adm .mod-cat a{overflow-wrap:anywhere}
 .rv .adm .mod-remarks{margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--bg);font-size:.88rem}
 .rv .adm .mod-detail dl.mod-robots{display:grid;gap:6px;margin:12px 0 0}
 .rv .adm .mod-robots div{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
