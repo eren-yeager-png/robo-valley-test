@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "../../lib/currentUser";
 import { pool } from "../../lib/db";
 import { reviewerLanding } from "../../lib/reviewerHome";
-import { destinationFor, resolveReturnTo } from "../../lib/session";
+import { resolveReturnTo, siteUrl } from "../../lib/session";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = {
@@ -34,7 +34,8 @@ export default async function LoginPage({ searchParams }: { searchParams?: Searc
     if (returnTo && /^\/contribute(\?|$)/.test(returnTo)) redirect(returnTo); // a contribute button: /contribute routes by role
     const landing = await reviewerLanding(pool as never, Number(user.id), user.role); // a signed-in reviewer (not an administrator): the Admin Portal
     if (landing) redirect(landing);
-    const to = returnTo ?? destinationFor(user.role);
+    // the website, exactly as before: the portal landing happens only once, right after signing in (the sign-in API's redirectTo)
+    const to = returnTo ?? siteUrl();
     if (!isThisHost(to, (await headers()).get("host"))) redirect(to);
   }
   return <LoginForm returnTo={returnTo ?? undefined} />;

@@ -21,7 +21,6 @@ import RootPage, { metadata as rootMetadata } from "../src/app/page";
 import LoginPage, { metadata as loginMetadata } from "../src/app/login/page";
 import DashboardHome from "../src/app/dashboard/page";
 import JoinFlow from "../src/app/join/JoinFlow";
-import { destinationFor } from "../src/lib/session";
 
 const row = (role: string) => ({
   id: "7", full_name: "Asha Rao", email: "asha@example.com", role, mobile: null, district: "Guntur", preferred_language: "English",
@@ -94,8 +93,9 @@ describe("no redirect loop", () => {
     "a signed-in %s is redirected (server-side) from / and /login to the website: no form, no banner",
     async (role) => {
       signInAs(role);
-      const target = destinationFor(role);
-      expect(target).toBe("https://techytree.in/"); // the normal website, same for every role (SITE_URL unset)
+      // an already signed-in visitor on / or /login goes to the website, exactly as before; the role portals' landing is only the sign-in
+      // API's redirectTo right after signing in (destinationFor, tested in session.test.ts and role-portals.test.tsx)
+      const target = "https://techytree.in/"; // the normal website, same for every role (SITE_URL unset)
       await expect(RootPage()).rejects.toThrow("REDIRECT:" + target);
       await expect(LoginPage()).rejects.toThrow("REDIRECT:" + target);
     }

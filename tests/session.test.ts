@@ -75,13 +75,14 @@ describe("email verification policy", () => {
 });
 
 describe("destination", () => {
-  it("every role, admin included, lands on the same normal website", () => {
-    for (const r of ["ST", "PA", "TC", "SA", "admin"]) expect(destinationFor(r)).toBe("https://techytree.in/");
+  it("right after sign-in: the role portals land on their dashboard (src/lib/portals/portalMap.ts AFTER_SIGN_IN); the admin keeps the normal website", () => {
+    for (const r of ["admin", "moderator", "XX"]) expect(destinationFor(r)).toBe("https://techytree.in/");
+    for (const r of ["ST", "PA", "TC", "SA", "MG", "ME", "TR", "AR", "KS", "FS", "SP", "IP"]) expect(destinationFor(r)).toBe("/dashboard");
   });
 
   it("SITE_URL overrides the destination, and a bad value falls back to the default", () => {
     expect(destinationFor("admin", { SITE_URL: "http://localhost:8080/" } as never)).toBe("http://localhost:8080/");
-    expect(destinationFor("ST", { SITE_URL: "javascript:alert(1)" } as never)).toBe("https://techytree.in/");
-    expect(destinationFor("ST", { SITE_URL: "not a url" } as never)).toBe("https://techytree.in/");
+    expect(destinationFor("admin", { SITE_URL: "javascript:alert(1)" } as never)).toBe("https://techytree.in/"); // a role that keeps the website
+    expect(destinationFor("admin", { SITE_URL: "not a url" } as never)).toBe("https://techytree.in/");
   });
 });

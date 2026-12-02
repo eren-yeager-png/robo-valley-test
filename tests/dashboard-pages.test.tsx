@@ -46,7 +46,9 @@ import NotificationsPage from "../src/app/dashboard/notifications/page";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
 const dbUser = (role: unknown, over: Record<string, unknown> = {}) => ({
   id: "7", full_name: "Asha Rao", email: "asha@example.com", mobile: "9876543210", district: "Guntur", preferred_language: "English",
-  role, age_category: "adult", email_verification: "email", created_at: "2026-10-01T00:00:00.000Z", profile: {}, consents: {}, ...over,
+  role, age_category: "adult", email_verification: "email", created_at: "2026-10-01T00:00:00.000Z", profile: {}, consents: {},
+  role_verified_at: "2026-11-01T00:00:00.000Z", // an account whose role an administrator has verified (Role verification has its own tests)
+  ...over,
 });
 const token = (id = "7", role = "ST") => createSessionToken({ id, role }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
 function signInAs(role: unknown, over: Record<string, unknown> = {}) {

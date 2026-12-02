@@ -54,10 +54,11 @@ describe("signing in", () => {
       expect(body.redirectTo).toBe("/moderation"); expect(body.reviewer).toBe(true);
     }
   });
-  it("administrators and members keep their own landing (the website); nothing says reviewer", async () => {
-    for (const p of [await person("admin"), await person("ST")]) {
+  it("administrators and members keep their own landing (an admin the website, a Student its portal); nothing says reviewer", async () => {
+    // role portals phase 6: a Student lands on its portal (/dashboard) right after signing in; an administrator keeps the website
+    for (const [p, landing] of [[await person("admin"), "https://techytree.in/"], [await person("ST"), "/dashboard"]] as const) {
       const body = await (await login(post("/api/auth/login", { email: p.email, password: PASSWORD }))).json();
-      expect(body.redirectTo).toBe("https://techytree.in/"); expect(body.reviewer).toBeUndefined();
+      expect(body.redirectTo).toBe(landing); expect(body.reviewer).toBeUndefined();
     }
   });
   it("a dedicated moderator account whose flag was removed is not sent to the portal (and gets no access there)", async () => {

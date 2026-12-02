@@ -10,8 +10,16 @@ import "./dashboard.css";
 
 export type NavItem = { href: string; label: string };
 
-export default function DashboardShell({ userName, roleLabel, items, site, children }: {
+// Role portals (src/lib/portals/shell.ts) pass four more things; a role without the portal's pieces passes none and looks as before:
+//   website     "View website" in the header, and the brand links to the website (the landing page is never blocked);
+//   portalName  the portal's name over the sidebar and a line above the shared items;
+//   counts      a number beside a sidebar item (My Contributions);
+//   row         phones and tablets: the sidebar as a row that scrolls sideways under the header, instead of behind Menu (the new
+//               portals). Without it (the Parent) main's Menu and drawer stay exactly as they are; on phones the header has no room
+//               for "View website" beside Menu, so it is in the drawer there.
+export default function DashboardShell({ userName, roleLabel, items, site, children, website, portalName, counts, row }: {
   userName: string; roleLabel: string; items: NavItem[]; site?: string; children: React.ReactNode;
+  website?: string; portalName?: string; counts?: Record<string, number>; row?: boolean;
 }) {
   const pathname = usePathname();
   // Below 1024px the navigation is an off-canvas drawer, the same pattern as the admin portal (src/app/_components/useDrawer.ts):
@@ -21,11 +29,13 @@ export default function DashboardShell({ userName, roleLabel, items, site, child
   const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : pathname === href || pathname?.startsWith(href + "/"));
 
   return (
-    <div className={`rv dshell${open ? " open" : ""}`}>
+    <div className={`rv dshell${open ? " open" : ""}${row ? " rvp-row" : ""}`}>
       <a className="skip" href="#main">Skip to main content</a>
       <header className="dtop" inert={open || undefined}>
-        <div className="brand">RoboValley Community<small>{roleLabel}</small></div>
+        {website ? <a className="brand rvp-brand" href={website} title="View website">RoboValley Community<small>{roleLabel}</small></a>
+          : <div className="brand">RoboValley Community<small>{roleLabel}</small></div>}
         <div className="dtop-right">
+          {website && <a className="btn rvp-site" href={website}>View website</a>}
           <span className="who" title={userName}>{userName}</span>
           <HeaderMenuSlot site={site} />
           <button ref={toggle} type="button" className="btn menu" aria-expanded={open} aria-controls="dash-nav" onClick={() => setOpen((o) => !o)}>
@@ -38,13 +48,15 @@ export default function DashboardShell({ userName, roleLabel, items, site, child
         <aside className={`dside${open ? " open" : ""}`} ref={panel}>
           <div className="dside-head"><span className="brand">RoboValley</span><button type="button" className="dclose" aria-label="Close menu" onClick={close}>✕</button></div>
           <nav id="dash-nav" aria-label="Dashboard">
+            {portalName && <p className="rvp-portal">{portalName}</p>}
             <ul>
               {items.map((it) => (
-                <li key={it.href}>
-                  <a href={it.href} className={isActive(it.href) ? "active" : undefined} aria-current={isActive(it.href) ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}</a>
+                <li key={it.href} className={portalName && it.href === "/dashboard/sectors" ? "rvp-sep" : undefined}>
+                  <a href={it.href} className={isActive(it.href) ? "active" : undefined} aria-current={isActive(it.href) ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}{counts?.[it.href] !== undefined && <span className="rvp-cnt"><span className="rvp-sr">(</span>{counts[it.href]}<span className="rvp-sr"> {counts[it.href] === 1 ? "item" : "items"})</span></span>}</a>
                 </li>
               ))}
             </ul>
+            {website && !row && <p className="rvp-site-d"><a href={website}>View website</a></p>}
           </nav>
           <div className="dside-foot"><LogoutButton /></div>
         </aside>

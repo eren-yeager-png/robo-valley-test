@@ -175,13 +175,16 @@ describe("POST /api/admin/change-password", () => {
 });
 
 describe("admin sign-in", () => {
-  it("login sends an admin and everyone else to the same normal website (no separate admin dashboard)", async () => {
+  it("login sends an admin to the normal website and a role portal's member to their portal (right after sign-in)", async () => {
     await seedUser({ email: "admin@robovalley.com", role: "admin" });
     await seedUser({ email: "asha@example.com", role: "TC" });
+    await seedUser({ email: "ravi@example.com", role: "ST" });
     const a = await (await login(post("/api/auth/login", { email: "admin@robovalley.com", password: PW }))).json();
     expect(a).toMatchObject({ success: true, redirectTo: "https://techytree.in/", user: { role: "admin" } });
     const t = await (await login(post("/api/auth/login", { email: "asha@example.com", password: PW }))).json();
-    expect(t).toMatchObject({ success: true, redirectTo: "https://techytree.in/" });
+    expect(t).toMatchObject({ success: true, redirectTo: "/dashboard" }); // the School portal (src/lib/portals/portalMap.ts)
+    const s = await (await login(post("/api/auth/login", { email: "ravi@example.com", password: PW }))).json();
+    expect(s).toMatchObject({ success: true, redirectTo: "/dashboard" }); // phase 6: the Student's portal (the Student Dashboard)
   });
 
   it("self-signup can never create an admin", async () => {
@@ -210,7 +213,8 @@ describe("admin dashboard access end to end", () => {
   it("a regular user cannot reach the admin dashboard: /dashboard shows their own page and /admin/dashboard sends them back", async () => {
     const u = await seedUser({ email: "asha@example.com", role: "TC" });
     signIn(u.id, "TC");
-    expect(renderToStaticMarkup(await DashboardHome())).toContain("Welcome, Asha!");
+    // a Teacher not yet verified by an administrator gets the limited portal Home (role portals), still their own page
+    expect(renderToStaticMarkup(await DashboardHome())).toContain("Your account is being checked");
     await expect(AdminDashboard()).rejects.toThrow("REDIRECT:/dashboard");
   });
 

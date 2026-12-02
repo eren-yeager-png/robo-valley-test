@@ -20,7 +20,9 @@
     "seed:contribution-demo": "node --env-file-if-exists=.env.local scripts/seed-contribution-demo.mjs",
     "demo:remove": "node --env-file-if-exists=.env.local scripts/remove-demo-data.mjs",
     "seed:student-demo": "node --env-file-if-exists=.env.local scripts/seed-student-demo.mjs",
-    "demo:student:remove": "node --env-file-if-exists=.env.local scripts/remove-student-demo.mjs"
+    "demo:student:remove": "node --env-file-if-exists=.env.local scripts/remove-student-demo.mjs",
+    "seed:portals-demo": "node --env-file-if-exists=.env.local scripts/seed-role-portals-demo.mjs",
+    "demo:portals:remove": "node --env-file-if-exists=.env.local scripts/remove-role-portals-demo.mjs"
   },
   "keywords": [],
   "author": "",

@@ -3,6 +3,7 @@
 // collapsed block clearly marked as sample data.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { HomeExtras, PendingHome, portalPending } from "./_portals/pages";
 import { getDashboardContext } from "../../lib/dashboardContext";
 import { deriveTasks, loadAccount, profileCompleteness } from "../../lib/dashboardData";
 import { ROLE_SAMPLES } from "../../lib/dashboardSamples";
@@ -19,18 +20,21 @@ export default async function DashboardHome() {
   if (ctx.status === "anonymous") redirect("/login");
   if (ctx.status === "unknown-role") return <UnauthorizedState title="Your account has no dashboard yet" body="Your account's role isn't recognised." action="signout" />;
   const { user, dash } = ctx;
+  if (portalPending(ctx)) return <PendingHome ctx={ctx} />; // Role verification: not verified yet (src/app/dashboard/_portals)
 
   const res = await loadAccount(user.id);
   if (!res.ok) return <ErrorState body="We couldn't load your account details. Please try again in a moment." />;
   const a = res.account;
   // A student's home is the Student Dashboard (summary, progress, activity); every other role keeps the page below.
   if (isStudentRole(user.role)) {
+    let home: React.ReactNode;
     try {
-      return await studentHomePage(a, dash);
+      home = await studentHomePage(a, dash);
     } catch {
       console.error("dashboard: the student home could not be loaded");
       return <ErrorState body="We couldn't load your dashboard. Please try again in a moment." />;
     }
+    return <>{home}<HomeExtras ctx={ctx} /></>; // phase 6: the portal's additions after the Student Dashboard's Home, which is unchanged
   }
   const comp = profileCompleteness(a.role, a.profile);
   const tasks = deriveTasks(a);
@@ -114,6 +118,7 @@ export default async function DashboardHome() {
       </section>
 
       {sample && <SamplePreview sample={sample} roleLabel={dash.label} />}
+      <HomeExtras ctx={ctx} />
     </>
   );
 }

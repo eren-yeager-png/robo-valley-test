@@ -216,3 +216,26 @@ above. No robot types and no sector questions are added: the form does not need 
 
 Undo: `db/rollback/036_down.sql`. It refuses (and changes nothing) while any of the three sectors is used anywhere, and it keeps a
 row an administrator has changed since.
+
+## 11. Migration 035: role verification (apply it before the deploy)
+
+036 may already be applied (section 10): that is fine. The runner refuses a migration only when an EARLIER-numbered one is
+missing, so 035 runs after 036 like any other.
+
+035 only **adds** two columns to `users`, and the code before this release never reads them, so apply it first. Take a fresh backup
+(section 5), `--status`, dry run, apply **035** (section 4), `--status` again. Then deploy.
+
+- `users.role_verified_at`: when an administrator approved the person's role;
+- `users.role_verified_by`: who approved it (a foreign key to `users`, `ON DELETE SET NULL`).
+
+Only Admin → Role verification writes them (Approve), and each approval is in the Audit Log ("Roles and sectors"). The roles that need
+the check are Teacher, School administrator, Management official, Mentor, Trainer, CSR sponsor and College / industry partner. Until
+an administrator approves them they see "Your account is being checked" and only the shared items. That includes accounts that existed
+before 035: approve them in Admin → Role verification.
+
+The release fails closed without 035: those roles see "Your account is being checked", Role verification says "Not set up yet" (its
+Approve answers 503), and the start-up log line lists 035 as missing like any other migration.
+
+`npm run seed:portals-demo` (sample accounts for every role at `@demo.robovalley.test`) and `npm run demo:portals:remove` follow the rules
+of section 7. Undo: `db/rollback/035_down.sql` drops both columns. It refuses while any approval would be lost, unless the session sets
+`rv.allow_role_data_loss = 'yes'`.

@@ -48,9 +48,10 @@ describe("admin layout and navigation", () => {
   it("lists every admin section as a working link; the header account menu slot (the avatar) is the only account control: no green Admin button, no email, no sign-out button", async () => {
     signIn(admin.id);
     const h = await html(AdminLayout({ children: <p>PAGE BODY</p> }));
-    expect(ADMIN_NAV).toHaveLength(15); // the Contribution Portal's eight pages first (the Plugins module was removed), then the data pages and Settings (no Moderator Workspace, no My Contributions: merged into Moderation / View as)
+    expect(ADMIN_NAV).toHaveLength(16); // + Role verification at the end (role portals, added; nothing removed); the Contribution Portal's eight pages first (the Plugins module was removed), then the data pages and Settings (no Moderator Workspace, no My Contributions: merged into Moderation / View as)
     for (const n of ADMIN_NAV) { expect(h).toContain(`href="${n.href}"`); expect(h).toContain(n.label.replace("&", "&amp;")); }
-    for (const label of ["Overview", "Publish Requests", "Moderation", "Sector Forms", "Sectors", "Users &amp; Roles", "Community Ideas", "Audit Log", "Manage Categories", "Manage Datasets", "Upload Files", "Upload History", "Login Activity", "Reports &amp; Analytics", "Settings"]) expect(h).toContain(label);
+    for (const label of ["Overview", "Publish Requests", "Moderation", "Sector Forms", "Sectors", "Users &amp; Roles", "Community Ideas", "Audit Log", "Manage Categories", "Manage Datasets", "Upload Files", "Upload History", "Login Activity", "Reports &amp; Analytics", "Settings", "Role verification"]) expect(h).toContain(label);
+    expect(ADMIN_NAV.at(-1)).toMatchObject({ href: "/admin/role-verification", label: "Role verification" }); // appended last: every earlier item keeps its place
     expect(ADMIN_NAV.map((n) => n.label).slice(0, 8)).toEqual(["Overview", "Publish Requests", "Moderation", "Sector Forms", "Sectors", "Users & Roles", "Community Ideas", "Audit Log"]);
     expect(h).not.toContain("/admin/plugins"); expect(ADMIN_NAV.some((n) => /plugin/i.test(n.label))).toBe(false); // the Plugins module is gone
     expect(h).not.toMatch(/Moderator Workspace|Admin Approval Dashboard|User Management/);

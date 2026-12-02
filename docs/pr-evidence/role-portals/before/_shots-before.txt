@@ -1,0 +1,37 @@
+landing-signed-out.png  1366x900  /  "Local"
+join.png  1366x900  /join  "Join the RoboValley Community"
+login.png  1366x900  /login  "Sign in | RoboValley"
+sign-in portal.admin -> redirectTo http://127.0.0.1:8099/
+admin-overview.png  1366x900  /admin/dashboard  "Admin overview | RoboValley"
+admin-users.png  1366x900  /admin/users  "Users & Roles | RoboValley admin"
+admin-users-scrolled-right.png  1366x900  /admin/users  "Users & Roles | RoboValley admin"
+admin-overview-phone.png  390x844  /admin/dashboard  "Admin overview | RoboValley"
+sign-in portal.moderator -> redirectTo /moderation
+moderator-moderation.png  1366x900  /admin/moderation  "Moderation | RoboValley admin"
+moderator-moderation-phone.png  390x844  /admin/moderation  "Moderation | RoboValley admin"
+sign-in portal.contributor -> redirectTo http://127.0.0.1:8099/
+contributor-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+contributor-my-contributions.png  1366x900  /my-contributions  "My Contributions | RoboValley"
+contributor-sectors.png  1366x900  /dashboard/sectors  "Sectors | RoboValley"
+sign-in portal.parent -> redirectTo http://127.0.0.1:8099/
+parent-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+parent-section-my-child.png  1366x900  /dashboard/children  "Dashboard | RoboValley"
+sign-in portal.student -> redirectTo http://127.0.0.1:8099/
+student-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+student-section-projects.png  1366x900  /dashboard/projects  "Dashboard | RoboValley"
+sign-in portal.teacher -> redirectTo http://127.0.0.1:8099/
+teacher-home.png  1366x900  /dashboard  "Dashboard | RoboValley"
+teacher-section-lesson-plans.png  1366x900  /dashboard/lessons  "Dashboard | RoboValley"
+sign-in portal.teacher -> redirectTo http://127.0.0.1:8099/
+home-teacher-phone.png  390x844  /dashboard  "Dashboard | RoboValley"
+teacher-section-lesson-plans-phone.png  390x844  /dashboard/lessons  "Dashboard | RoboValley"
+browser errors:
+  log: Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3044/favicon.ico
+sign-in portal.parent -> redirectTo http://127.0.0.1:8099/
+parent-home-phone.png  390x844  /dashboard  "Dashboard | RoboValley"  Menu shown: true
+parent-phone-menu-open.png  390x844  drawer open: true  links: ✕ | Home | My child | Upcoming events | Courses & fees | Consent & controls | Sectors | My Contributions | Notifications | Profile & settings | Sign out
+browser errors:
+  log: Failed to load resource: the server responded with a status of 404 (Not Found) http://127.0.0.1:3044/favicon.ico
+sign-in portal.student -> redirectTo http://127.0.0.1:8099/
+student-home-phone.png  390x844  /dashboard  "Dashboard | RoboValley"  Menu shown: true
+student-phone-menu-open.png  390x844  drawer open: true  links: ✕ | Home | Projects | Mentors | Clubs & teams | Competitions | Portfolio & certificates | Sectors | My Contributions | Notifications | Profile & settings | Sign out

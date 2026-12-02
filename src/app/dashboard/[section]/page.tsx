@@ -6,6 +6,7 @@ import { loadAccount } from "../../../lib/dashboardData";
 import { isStudentRole } from "../../../lib/student/access";
 import { EmptyState, ErrorState, UnauthorizedState } from "../states";
 import { studentSectionPage } from "../_student/pages";
+import { portalPending } from "../_portals/pages";
 
 export const metadata: Metadata = { title: "Dashboard | RoboValley" };
 
@@ -17,6 +18,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   const ctx = await getDashboardContext();
   if (ctx.status === "anonymous") redirect("/login");
   if (ctx.status === "unknown-role") return <UnauthorizedState title="Your account has no dashboard yet" body="Your account's role isn't recognised." action="signout" />;
+  if (portalPending(ctx)) redirect("/dashboard"); // Role verification: a role not verified yet sees only its limited Home
 
   const section = sectionOf(ctx.user.role, slug);
   if (!section) {

@@ -70,15 +70,20 @@ describe("the Member portals' navigation (src/lib/memberNav.ts, the same in ever
     const { memberNavItems } = await import("../src/lib/memberNav");
     const { getRoleDashboard } = await import("../src/lib/dashboardConfig");
     const { ROLE_CODES } = await import("../src/lib/roles");
+    const { hasPortalShell } = await import("../src/lib/portals/portalMap");
     for (const code of ROLE_CODES) {
       const dash = getRoleDashboard(code);
       if (!dash) continue;
       const items = memberNavItems(dash);
-      expect(items.map((i) => i.label).slice(-4), code).toEqual(["Sectors", "My Contributions", "Notifications", "Profile & settings"]);
+      // the role portals add "Contribute" after them (hasPortalShell in src/lib/portals/portalMap.ts: all 12 member roles since phase 6)
+      const shared = items.map((i) => i.label).filter((l) => l !== "Contribute");
+      expect(shared.slice(-4), code).toEqual(["Sectors", "My Contributions", "Notifications", "Profile & settings"]);
+      expect(items.at(-1)!.label === "Contribute", code).toBe(hasPortalShell(code));
       expect(items[0]).toEqual({ href: "/dashboard", label: "Home" });
       for (const i of items) {
         const page = i.href === "/dashboard" ? "src/app/dashboard/page.tsx" : i.href.startsWith("/dashboard/") && !["/dashboard/sectors", "/dashboard/notifications", "/dashboard/profile"].includes(i.href) ? "src/app/dashboard/[section]/page.tsx" : `src/app${i.href}/page.tsx`;
-        expect(existsSync(page), `${code} ${i.href}`).toBe(true);
+        // "Contribute" (/contribute) is a route handler that sends each role to its form or to Moderation (src/app/contribute/route.ts)
+        expect(existsSync(page) || existsSync(page.replace(/page\.tsx$/, "route.ts")), `${code} ${i.href}`).toBe(true);
       }
     }
   });

@@ -262,6 +262,11 @@ export const MIGRATIONS = [
     { kind: "constraint", name: "certificates_file_ck" },
     { kind: "constraint", name: "portfolio_items_file_ck" },
   ] },
+  { id: "035", title: "role verification", feature: "Role verification: an administrator approves the sensitive roles (Teacher, School administrator, Management official, Mentor, Trainer, CSR sponsor, College partner) before their portals open (users.role_verified_at / role_verified_by)", requires: [], checks: [
+    { kind: "column", table: "users", column: "role_verified_at" },
+    { kind: "column", table: "users", column: "role_verified_by" },
+    { kind: "constraint", name: "users_role_verified_by_fk" },
+  ] },
   // 036 adds data only (three sectors), so its checks are those rows: a sector that exists (whatever an administrator changed since).
   { id: "036", title: "website sectors", feature: "The website's other sector pages in the Contribute form: Healthcare, Automotive & Mobility and Manufacturing & Industrial (before it, their \"Contribute to this sector\" said the sector is not open)", requires: ["012", "016"], checks: [
     { kind: "sector", slug: "automotive-mobility" },

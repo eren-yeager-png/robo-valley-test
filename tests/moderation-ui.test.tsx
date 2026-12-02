@@ -167,12 +167,12 @@ describe("the layout and the forms", () => {
     const h = renderToStaticMarkup(await Layout({ children: null }));
     // the admin portal's shell; a moderator's sidebar holds Moderation (the Workspace is merged into it) and My Contributions, Moderation marked as the current page
     expect(h).toContain('class="adm-side"'); expect(h).toContain('class="adm-top"'); expect(h).toContain("<small>Moderator</small>");
-    expect(h.match(/href="\/admin\/[^"]*"/g)).toEqual(['href="/admin/moderation"']);
+    expect(h.match(/href="\/admin\/[^"]*"/g)).toEqual(['href="/admin/moderation"', 'href="/admin/review/ideas"', 'href="/admin/review/replies"', 'href="/admin/review/work-log"']); // role portals added the last three (read-only); nothing removed
     expect(h).toContain('href="/my-contributions"');
     expect(h).toMatch(/<a aria-current="page" class="active" href="\/admin\/moderation">/);
     state.isAdmin = true;
     const a = renderToStaticMarkup(await Layout({ children: null }));
-    expect(a.match(/href="\/admin\/[^"]*"/g)).toHaveLength(15); expect(a).not.toContain('href="/admin/plugins"'); expect(a).toContain("<small>Admin</small>"); expect(a.match(/aria-current="page"/g)).toHaveLength(1); // 15: the Plugins module was removed; the moderator's has none (above)
+    expect(a.match(/href="\/admin\/[^"]*"/g)).toHaveLength(16); expect(a).toContain('href="/admin/role-verification"'); expect(a).not.toContain('href="/admin/plugins"'); // 16: + Role verification (role portals, added) expect(a).toContain("<small>Admin</small>"); expect(a.match(/aria-current="page"/g)).toHaveLength(1); // 15: the Plugins module was removed; the moderator's has none (above)
     expect(h).not.toMatch(/Sign Out|sign-out|logout/i);
     for (const f of ["page.tsx", "DecisionForm.tsx", "ReplyNoteForm.tsx", "layout.tsx", "sector/[slug]/page.tsx", "[id]/page.tsx"]) expect(fs.readFileSync(path.join(__dirname, "../src/app/(reviewer)/admin/moderation", f), "utf8"), f).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
   });
