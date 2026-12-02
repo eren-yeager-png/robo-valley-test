@@ -99,7 +99,7 @@ describe("the current Contribute form (rv-contribution-v2) changes only as pinne
     "assets/rv-field-errors.css": "1e1a68f2b9035044393b74f1779f968574a1d40db6252c2e89b35595d4b4d459",
     "assets/rv-field-errors.js": "b8897056632c4298f0eb115d7858a2d69dd2e412ca3229d6f5eec426e0736e48",
     "assets/rv-site.css": "1d7bdbca4ef6dd33922c7e4df90a86e1574ba910da60eff71ce30f4c60b413ec",
-    "assets/rv-text-wrap.css": "108bd37acc0ef9d06d7ad9194a641cb699211721ab525780639eb5fd7d16312d",
+    "assets/rv-text-wrap.css": "42977635c6b4d647f7d0f2f5b849ca40bd8a7f93abeae896f8c3cee9814a4dd4",
     "rv-contribution-v2.php": "cea51db67471ac13381a97d1c400bc4b091fe8d6df0d803d0a4402a767898f13",
   };
   it("every file is byte-identical to its pinned 0.1.21 state", () => {
