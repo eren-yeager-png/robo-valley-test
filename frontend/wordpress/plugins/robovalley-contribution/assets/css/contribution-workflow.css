@@ -47,7 +47,6 @@
 .rv-app .rv-refrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 46px; gap: 8px; align-items: start; }
 .rv-app .rv-refrow input { margin: 0 0 8px; }
 .rv-app .rv-refrow .rv-btn { padding: 0; height: 42px; }
-.rv-app .rv-refrow > .rv-err-msg { grid-column: 1 / -1; margin-top: -4px; } /* a link row's own problem: under the whole row */
 .rv-app .rv-notice { padding: 10px 12px; border-radius: 8px; font-size: .92rem; margin: 10px 0; border: 1px solid; }
 .rv-app .rv-n-info { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
 .rv-app .rv-n-warn { background: #fff7ed; color: #7c2d12; border-color: #fed7aa; }
@@ -128,42 +127,3 @@
 @media (prefers-reduced-motion: reduce) {
 .rv-app .rv-sg-card { transition: none; }
 .rv-app .rv-sg-card:hover { transform: none; } }
-
-/* ONE look for problems in every Contribute form (public/cw/js/field-errors.js puts class rv-err-scope on the form). Copied as it is
-   into the WordPress plugin by scripts/build-contribution-workflow.mjs. The colour is the design system's error red: the app's --red
-   (#b42318 on a light page, #ff8a80 on the dark theme) where the page has it, else #b42318; the light red fill is that red at 9%, so it
-   stays readable on a dark page too. Every rule is scoped under form.rv-err-scope (above the forms' own field rules). */
-form.rv-err-scope { --rv-err: var(--red, #b42318); --rv-err-bg: #fef3f2; }
-@supports (background: color-mix(in srgb, red 9%, transparent)) {
-  form.rv-err-scope { --rv-err-bg: color-mix(in srgb, var(--rv-err) 9%, transparent); }
-}
-
-/* the box at the top */
-form.rv-err-scope .rv-err-summary {
-  margin: 0 0 18px; padding: 12px 16px; border: 1px solid var(--rv-err); border-radius: 10px; background: var(--rv-err-bg); color: var(--rv-err);
-}
-form.rv-err-scope .rv-err-summary:focus { outline: 3px solid var(--rv-err); outline-offset: 2px; }
-form.rv-err-scope .rv-err-summary-title { margin: 0 0 6px; font-weight: 700; }
-form.rv-err-scope .rv-err-summary ul { margin: 0; padding: 0; list-style: none; }
-form.rv-err-scope .rv-err-summary li { margin: 2px 0; }
-form.rv-err-scope .rv-err-summary a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-
-/* the field: a red bar at its left edge (the content does not move), a red border and a light red fill on what was asked */
-form.rv-err-scope .rv-err-field { border-left: 3px solid var(--rv-err); padding-left: 9px; margin-left: -12px; }
-form.rv-err-scope .rv-err-field input:not([type="checkbox"]):not([type="radio"]),
-form.rv-err-scope .rv-err-field select,
-form.rv-err-scope .rv-err-field textarea,
-form.rv-err-scope .rv-err-field .picker-toggle {
-  border-color: var(--rv-err); background-color: var(--rv-err-bg); box-shadow: 0 0 0 1px var(--rv-err);
-}
-form.rv-err-scope .rv-err-field .choices label,
-form.rv-err-scope .rv-err-field .rv-pill,
-form.rv-err-scope .rv-err-field .rv-chip { border-color: var(--rv-err); }
-form.rv-err-scope input[aria-invalid="true"]:not([type="checkbox"]):not([type="radio"]),
-form.rv-err-scope select[aria-invalid="true"],
-form.rv-err-scope textarea[aria-invalid="true"] { border-color: var(--rv-err); background-color: var(--rv-err-bg); }
-
-form.rv-err-scope .rv-err-control { border-color: var(--rv-err); box-shadow: 0 0 0 1px var(--rv-err); }
-
-/* the message right under the field */
-form.rv-err-scope .rv-err-msg { display: block; margin: 6px 0 0; color: var(--rv-err); font-size: 0.9em; font-weight: 600; line-height: 1.4; }

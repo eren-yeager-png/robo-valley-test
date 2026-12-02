@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.10.1
+RoboValley Contribution - WordPress plugin, version 1.9.1
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -92,24 +92,6 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
-  1.10.1 1.10.0's header account menu and red field errors, now on top of 1.9.1: a sector page keeps ONE "Contribute to this sector"
-         (next to its heading), it preselects its sector as a chip, "+ Contribution" opens the form with nothing chosen, and Edit shows
-         the sector list. The built-in Contribute form is 0.1.20 (0.1.18's error display with 0.1.19's sectors). Also new: members get
-         "My dashboard" in the menu (their portal home: a student's Student Dashboard); on the website the menu never loads Bootstrap
-         (its own dropdown instead, so the site's and its plugins' scripts are left alone); the header's Sign In keeps the Contribute
-         form's chosen sector; a problem in one reference link of "Share Your Idea" is shown at that link's row; the app's answer
-         about a photo's description is shown at that photo. Purge LiteSpeed (Purge All) after uploading.
-  1.10.0 (uploaded once on 01-12-2026, then replaced by 1.9.0 again; superseded by 1.10.1) The header account menu on EVERY page of the website: the app's shared rv-header-menu.js (the menu every portal of the
-         app shows), loaded from the app with this plugin's version, deferred, marked so LiteSpeed neither delays nor combines it.
-         Visitors get "Sign In" styled exactly like the theme's "Contact Us" button (same border, corners, padding, font, hover and
-         transition; a green keyboard focus ring); signed-in people get the avatar with the first letter of their name (the
-         Student dashboard's green avatar; administrators the admin dashboard's) and the same menu as in the app. "My contributions"
-         now opens the portal's My Contributions page and "Contribute" the contribute form (both through the app). The theme's old
-         account widget (.rv-account-corner in Astra's "HTML 1": a grey "Sign In", a grey user icon, its own Dashboard / My Profile /
-         Logout menu) is hidden from the first paint and taken out of the page. Not in the Customizer's preview.
-         The Contribute forms show every problem in red at its own field, with a list at the top that links to each one, and move to
-         the FIRST problem after Send (the built-in Contribute form 0.1.18 and "Share Your Idea"; the shared error display
-         rv-field-errors.js/.css). Purge LiteSpeed (Purge All) after uploading.
   1.9.1  A sector page has ONE "Contribute to this sector": the one next to its heading. The button the script added at the bottom
          of every field (the one inside "If you work in this field") is gone, and the script that keeps the heading's button in place
          no longer puts it back. That button opens the Contribute form with its sector chosen as a chip in the normal list, where

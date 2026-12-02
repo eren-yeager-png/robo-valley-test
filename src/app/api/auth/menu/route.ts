@@ -10,8 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The shared header account menu (public/rv-header-menu.js, on techytree.in and on the app's own pages) asks here who is signed in.
- * The answer (src/lib/headerMenu.ts) has only what the menu draws: the display name (the avatar's tooltip), never the email or id.
- * Never cached.
+ * The answer (src/lib/headerMenu.ts) has only what the menu draws: no email, no id, no full name. Never cached.
  * Same origin rule as /api/auth/session: the configured site origins (ALLOWED_ORIGINS) and this app itself; anything else gets 403.
  */
 function allowedOrigin(req: Request): string | null | false {

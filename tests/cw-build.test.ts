@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { builtInFormPhp, C2_ASSETS, C2_ERRORS, fieldErrorsScript, OUT, outputs, PARITY, toModule } from "../scripts/build-contribution-workflow.mjs";
+import { builtInFormPhp, C2_ASSETS, OUT, outputs, PARITY, toModule } from "../scripts/build-contribution-workflow.mjs";
 
 const read = (f: string) => readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const walk = (d: string): string[] => (existsSync(d) ? readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
@@ -29,12 +29,8 @@ describe("generated files", () => {
 describe("the Contribute form built into robovalley-contribution (1.7.0: ONE plugin, ONE ZIP)", () => {
   const SRC = "frontend/wordpress/plugins/rv-contribution-v2/", PLUG = "frontend/wordpress/plugins/robovalley-contribution/", IN = PLUG + "rv-contribution-v2/";
   it("its assets are the source's, byte for byte", () => {
-    for (const f of [...C2_ASSETS, ...C2_ERRORS]) expect(readFileSync(IN + "assets/" + f).equals(readFileSync(SRC + "assets/" + f)), f).toBe(true);
-    expect(readdirSync(IN + "assets").sort()).toEqual([...C2_ASSETS, ...C2_ERRORS].sort()); // and nothing else
-    // the ONE error display of every Contribute form (public/cw/js/field-errors.js + public/cw/field-errors.css), for this form too
-    expect(read(SRC + "assets/rv-field-errors.js")).toBe(fieldErrorsScript());
-    expect(read(SRC + "assets/rv-field-errors.js")).toContain('window.RVFieldErrors = __req("field-errors.js");');
-    expect(read(SRC + "assets/rv-field-errors.css")).toBe(read("public/cw/field-errors.css"));
+    for (const f of C2_ASSETS) expect(readFileSync(IN + "assets/" + f).equals(readFileSync(SRC + "assets/" + f)), f).toBe(true);
+    expect(readdirSync(IN + "assets").sort()).toEqual([...C2_ASSETS].sort()); // and nothing else
   });
   it("its PHP is the source's, function for function: only the plugin header is left out and the version is the plugin's", () => {
     const src = read(SRC + "rv-contribution-v2.php"), built = read(IN + "rv-contribution-v2.php");
@@ -82,14 +78,10 @@ describe("only HTML, CSS and plain JavaScript in this feature's files (acceptanc
     }
     expect(readdirSync(".").some((f) => /^tailwind\.config/.test(f))).toBe(false);
   });
-  it("the plugin's stylesheet = the source stylesheet + the portal's sector grid, every grid rule scoped under .rv-app too (plugin 1.6.0) + the shared error display (1.10.0)", () => {
-    const out = read(OUT.pluginCss), src = read("public/cw/contribution-workflow.css"), errors = "\n" + read("public/cw/field-errors.css");
+  it("the plugin's stylesheet = the source stylesheet + the portal's sector grid, every grid rule scoped under .rv-app too (plugin 1.6.0)", () => {
+    const out = read(OUT.pluginCss), src = read("public/cw/contribution-workflow.css");
     expect(out.startsWith(src)).toBe(true);
-    expect(out.endsWith(errors)).toBe(true);
-    for (const sel of errors.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@(media|supports)[^{]+\{/g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean)) {
-      for (const one of sel.split(",")) expect(one.trim(), sel).toMatch(/^form\.rv-err-scope\b/); // it cannot restyle the theme either
-    }
-    const grid = out.slice(src.length, out.length - errors.length).replace(/\/\*[\s\S]*?\*\//g, "");
+    const grid = out.slice(src.length).replace(/\/\*[\s\S]*?\*\//g, "");
     const selectors = grid.replace(/@media[^{]+\{/g, "").split("}").map((b) => b.split("{")[0].trim()).filter(Boolean);
     expect(selectors.length).toBeGreaterThan(20);
     for (const s of selectors) for (const one of s.split(",")) expect(one.trim(), s).toMatch(/^\.rv-app\b/);

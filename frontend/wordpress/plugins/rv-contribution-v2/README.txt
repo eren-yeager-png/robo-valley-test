@@ -1,4 +1,4 @@
-RoboValley Contribution (v2) - WordPress plugin, version 0.1.20
+RoboValley Contribution (v2) - WordPress plugin, version 0.1.19
 
 WHAT IT IS
 The new Contribute form for the Contribution and Contributor pages. It only shows the form and talks to the RoboValley app.
@@ -158,25 +158,6 @@ NEW IN 0.1.16
     repeated on the page.
   * Only the script and the version changed; the page markup and both stylesheets are still the same files as in 0.1.14.
 
-NEW IN 0.1.17 (shipped inside RoboValley Contribution 1.9.0; this folder is the source of the built-in copy)
-  * An administrator or moderator never sees the member panel: until the app says who is signed in, nothing of the form shows
-    (the panel and the page's own heading carry rv-c2-checking), and a reviewer is then sent on, through the TOP window, to the
-    app's /contribute, which opens Moderation on the same sector and field. Members and signed-out visitors see the page as before.
-  * The "Reviewers do not send contributions" note stays only as the last-resort fallback (the browser did not leave the page),
-    now with a "Go to Moderation" button. If the script never runs, the stylesheet shows the form after 5 seconds anyway.
-
-NEW IN 0.1.18 (shipped inside RoboValley Contribution 1.10.0; this folder is the source of the built-in copy)
-  * Every problem is shown in red at its own field, the same way in every Contribute form: a red box at the top
-    ("5 things need your attention before you can send") lists them, each line links to its field; each field gets a red border,
-    a light red background and a message with a warning sign right under it ("This field is not completed yet", "Title must be at
-    least 5 characters", "Please enter a valid link", "Please add alt text for each photo", "Only JPG or PNG files are allowed").
-  * After Submit for Review the page moves to the FIRST problem (not to the top) and focuses it. A message goes as soon as its field
-    is fixed; a field is checked when you leave it, but only once you have changed it. What you typed is never cleared.
-  * The app's answers are shown at their fields too (a title already used in the sector: at the title); others at the button.
-  * aria-invalid and aria-describedby on each field with a problem; the box at the top is announced (role="alert").
-  * Two files more: assets/rv-field-errors.js and assets/rv-field-errors.css, the ONE error display all Contribute forms share
-    (made by the app's build script from public/cw/js/field-errors.js and public/cw/field-errors.css; do not edit them here).
-
 NEW IN 0.1.19 (shipped inside RoboValley Contribution 1.9.1; this folder is the source of the built-in copy)
   * "Contribute to this sector" opens the form with that sector chosen as a chip in the normal sector list. The list stays open
     for more (at least one, up to 20, searchable), so only the sector the member came from is chosen and others can be added.
@@ -190,10 +171,9 @@ NEW IN 0.1.19 (shipped inside RoboValley Contribution 1.9.1; this folder is the 
   * A sector in the link that is not open keeps today's message; nothing else is chosen instead.
   * Only the script and the version changed; the page markup and both stylesheets are the same files as in 0.1.17.
 
-NEW IN 0.1.20 (shipped inside RoboValley Contribution 1.10.1; this folder is the source of the built-in copy)
-  * 0.1.18's error display (every problem in red at its own field, a list at the top) together with 0.1.19's sectors (the link's
-    sector as a chip in the normal list; Edit shows the list for every contribution). 0.1.18 was built into 1.10.0 only, before
-    0.1.19 (built into 1.9.1), so neither had the other's changes.
-  * The app's answer about a photo's description is shown at that photo (they are uploaded one by one), not always at photo 1.
-  * A Sectors problem is also read out on the Sectors button that gets the focus (aria-describedby), not only on the closed list's
-    search box. The two checks left from the fixed sector line (gone since 0.1.19) are removed.
+NEW IN 0.1.17 (shipped inside RoboValley Contribution 1.9.0; this folder is the source of the built-in copy)
+  * An administrator or moderator never sees the member panel: until the app says who is signed in, nothing of the form shows
+    (the panel and the page's own heading carry rv-c2-checking), and a reviewer is then sent on, through the TOP window, to the
+    app's /contribute, which opens Moderation on the same sector and field. Members and signed-out visitors see the page as before.
+  * The "Reviewers do not send contributions" note stays only as the last-resort fallback (the browser did not leave the page),
+    now with a "Go to Moderation" button. If the script never runs, the stylesheet shows the form after 5 seconds anyway.

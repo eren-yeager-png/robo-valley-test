@@ -47,7 +47,6 @@
 .rv-app .rv-refrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 46px; gap: 8px; align-items: start; }
 .rv-app .rv-refrow input { margin: 0 0 8px; }
 .rv-app .rv-refrow .rv-btn { padding: 0; height: 42px; }
-.rv-app .rv-refrow > .rv-err-msg { grid-column: 1 / -1; margin-top: -4px; } /* a link row's own problem: under the whole row */
 .rv-app .rv-notice { padding: 10px 12px; border-radius: 8px; font-size: .92rem; margin: 10px 0; border: 1px solid; }
 .rv-app .rv-n-info { background: #eff6ff; color: #1e3a8a; border-color: #bfdbfe; }
 .rv-app .rv-n-warn { background: #fff7ed; color: #7c2d12; border-color: #fed7aa; }

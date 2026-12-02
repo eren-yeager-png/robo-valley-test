@@ -1,6 +1,5 @@
 // GET /api/auth/menu: what the shared header account menu draws, for a visitor, a member, a moderator and an administrator.
-// Real migrations (PGlite); only "who is signed in" is stubbed (getCurrentUser has its own tests). No email or id leaves; the full name
-// does since 1.1.0 of the menu (the avatar's tooltip and the button's label), only to the person themselves.
+// Real migrations (PGlite); only "who is signed in" is stubbed (getCurrentUser has its own tests). No email, id or full name leaves.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const who = vi.hoisted(() => ({ u: null as null | { id: string; fullName: string; email: string; role: string } }));
@@ -40,56 +39,30 @@ describe("GET /api/auth/menu", () => {
     expect(await res.json()).toEqual({ authenticated: false });
   });
 
-  it("a member: their names, initial, stakeholder label, where My contributions and Contribute go, and how many items My Contributions lists (all of theirs: current form AND new workflow; nobody else's)", async () => {
+  it("a member: their first name, initial, stakeholder label and how many contributions they have (all of theirs, nobody else's)", async () => {
     const me = await asUser({ email: "asha@example.com", role: "ST", fullName: "Asha Rao" });
     const other = await seedUser({ email: "other@example.com", fullName: "Other Person" });
     await item(me.id, "draft"); await item(me.id, "pending_review"); await item(me.id, "changes_requested");
     await item(other.id, "pending_review");
-    const idea = (userId: string) => testDb().raw.query(
-      `INSERT INTO cw_contributions (user_id, contributor_name, contributor_type, kind, original, proposed) VALUES ($1, 'X', 'ST', 'New idea', '{"title":"Soil sensor"}'::jsonb, '{"title":"Soil sensor"}'::jsonb)`, [userId]);
-    await idea(me.id); await idea(other.id);
     const res = await ask();
     expect(res.headers.get("cache-control")).toBe("no-store");
     const b = await res.json();
-    expect(b).toEqual({
-      authenticated: true, role: "member", firstName: "Asha", name: "Asha Rao", initial: "A", stakeholder: "Student", counts: { myContributions: 4 },
-      links: { myContributions: "/my-contributions", contribute: "/contribute" }, // the Member portal's own constants (src/lib/memberNav.ts, contributeRouting.ts)
-    });
-    expect(JSON.stringify(b)).not.toMatch(/asha@|"id"|email/i);
-  });
-
-  it("the dropdown's links are the SAME constants the portal's sidebar and the contribute buttons use", async () => {
-    const { MY_CONTRIBUTIONS } = await import("../src/lib/memberNav");
-    const { ROUTE_PATH } = await import("../src/lib/contributeRouting");
-    const { MEMBER_LINKS } = await import("../src/lib/headerMenu");
-    expect(MEMBER_LINKS).toEqual({ myContributions: MY_CONTRIBUTIONS.href, contribute: ROUTE_PATH });
-  });
-
-  it("the avatar's letter: the first LETTER of the name (spaces, digits and symbols skipped), else of the email, else none", async () => {
-    const { initialOf } = await import("../src/lib/headerMenu");
-    expect(initialOf("Pilla Yasaswini", "p@example.com")).toBe("P");
-    expect(initialOf("ravi", "r@example.com")).toBe("R");
-    expect(initialOf("   @#1 ravi", "x@example.com")).toBe("R");
-    expect(initialOf("", "meena.k@example.com")).toBe("M");
-    expect(initialOf("  ", "  9x@example.com")).toBe("X");
-    expect(initialOf(null, "123@example.com")).toBeNull();
-    expect(initialOf(undefined, undefined)).toBeNull();
-    expect(initialOf("élan", "")).toBe("É");
-    expect(initialOf("రవి కుమార్", "")).toBe("ర");
+    expect(b).toEqual({ authenticated: true, role: "member", firstName: "Asha", initial: "A", stakeholder: "Student", counts: { myContributions: 3 } });
+    expect(JSON.stringify(b)).not.toMatch(/asha@|Rao|"id"|email/i);
   });
 
   it("a moderator: role moderator, no stakeholder line, and the pending review count (not drafts, not demo items)", async () => {
     await asUser({ email: "ravi@example.com", role: "TC", fullName: "Ravi Kumar", moderator: true });
     const m = await seedUser({ email: "m@example.com", fullName: "Mem Ber" });
     await item(m.id, "pending_review"); await item(m.id, "pending_review"); await item(m.id, "pending_review", true); await item(m.id, "draft"); await item(m.id, "changes_requested");
-    expect(await body()).toEqual({ authenticated: true, role: "moderator", firstName: "Ravi", name: "Ravi Kumar", initial: "R", stakeholder: null, counts: { reviewQueue: 2 } });
+    expect(await body()).toEqual({ authenticated: true, role: "moderator", firstName: "Ravi", initial: "R", stakeholder: null, counts: { reviewQueue: 2 } });
   });
 
   it("an administrator: role admin and the same pending review count", async () => {
     await asUser({ email: "admin@example.com", role: "admin", fullName: "Ola Admin" });
     const m = await seedUser({ email: "m2@example.com", fullName: "Mem Ber" });
     await item(m.id, "pending_review");
-    expect(await body()).toEqual({ authenticated: true, role: "admin", firstName: "Ola", name: "Ola Admin", initial: "O", stakeholder: null, counts: { reviewQueue: 1 } });
+    expect(await body()).toEqual({ authenticated: true, role: "admin", firstName: "Ola", initial: "O", stakeholder: null, counts: { reviewQueue: 1 } });
   });
 
   it("a name that starts with a non-ASCII letter keeps the whole letter as the initial", async () => {
