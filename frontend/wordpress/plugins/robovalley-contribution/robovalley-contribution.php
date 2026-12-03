@@ -484,19 +484,21 @@ const RV_CONTRIB_SIGNIN_FALLBACK_JS = <<<'JS'
 JS;
 
 /** 1.10.3: the fallback "Sign In" looks like the menu's own (public/rv-header-menu.css .rv-signin-btn: the theme's "Contact Us" button,
- *  transparent like it), sized down at Astra's 921px and 544px steps and again at 400px (narrower sides), 12px from its neighbour (6px
- *  before the phone menu button). Like the menu's own, the ONE rule beyond its own class: in the theme's phone header row that holds it
- *  (:has()), the logo may shrink so logo, Sign In and the menu button fit the screen (no sideways page, the cookie notice on screen). */
-const RV_CONTRIB_SIGNIN_FALLBACK_CSS = '#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{display:inline-flex;align-items:center;justify-content:center;align-self:center;margin:0 0 0 12px;padding:12px 24px;border:2px solid var(--ast-global-color-0,#377a00);border-radius:5px;background:transparent;color:var(--ast-global-color-0,#377a00);font-family:"Rubik",sans-serif;font-size:16px;font-weight:500;line-height:1.3;letter-spacing:0;text-transform:capitalize;text-decoration:none;white-space:nowrap;box-shadow:none;transition:all .2s linear}'
-	. '#masthead a.rv-signin-fallback:hover,a.rv-signin-fallback.rv-signin-fallback:hover{color:#fff;background:var(--ast-global-color-1,#2f6a00);border-color:var(--ast-global-color-1,#2f6a00)}'
+ *  transparent like it), sized down at Astra's 921px and 544px steps, 12px from its neighbour (6px before the phone menu button).
+ *  Its colours are CSS variables (--rv-signin-color, -bg, -border, -hover-color, -hover-bg) defaulting to that look, so a site theme
+ *  (a dark/light switch) can restyle it by setting them. Small phones (420px and below): the theme's phone header row has no room for
+ *  a full Sign In below 416px (logo 185px + menu button + gaps), so the PHONE Sign In (this fallback and the menu's own, which these
+ *  rules also cover on the website) takes no width in the row (negative margins = its width) and sits in the empty space between the
+ *  logo and the menu button: a short "Sign In" (70px) from 360px, a 32px person icon below (the words stay for screen readers). The
+ *  theme's row then fits the screen exactly; the logo, the menu button and Contact Us are untouched, and so is every width above 420px. */
+const RV_CONTRIB_SIGNIN_FALLBACK_CSS = '#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{display:inline-flex;align-items:center;justify-content:center;align-self:center;margin:0 0 0 12px;padding:12px 24px;border:2px solid var(--rv-signin-border,var(--ast-global-color-0,#377a00));border-radius:5px;background:var(--rv-signin-bg,transparent);color:var(--rv-signin-color,var(--ast-global-color-0,#377a00));font-family:"Rubik",sans-serif;font-size:16px;font-weight:500;line-height:1.3;letter-spacing:0;text-transform:capitalize;text-decoration:none;white-space:nowrap;box-shadow:none;transition:all .2s linear}'
+	. '#masthead a.rv-signin-fallback:hover,a.rv-signin-fallback.rv-signin-fallback:hover{color:var(--rv-signin-hover-color,#fff);background:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00));border-color:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00))}'
 	. '#masthead a.rv-signin-fallback:focus-visible,a.rv-signin-fallback.rv-signin-fallback:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(55,122,0,.6)}'
 	. '#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 6px 0 0}'
 	. '@media (max-width:921px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 24px;font-size:14px}}'
 	. '@media (max-width:544px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 22px;font-size:14px}}'
-	. '@media (max-width:400px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 14px;font-size:14px}}'
-	. '#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone){grid-template-columns:minmax(0,1fr) auto}'
-	. '#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone)>.site-header-section-left,#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone)>.site-header-section-left>.site-header-focus-item,#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone) .site-branding{min-width:0;max-width:100%}'
-	. '#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone) .site-branding img{max-width:100%;height:auto}';
+	. '@media (max-width:420px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{width:70px;height:40px;padding:0 6px;font-size:13px}#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -64px}}'
+	. '@media (max-width:359px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn),#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -26px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{width:32px;height:32px;padding:0;font-size:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::before,#masthead a.rv-signin-fallback--phone::before,a.rv-signin-fallback--phone.rv-signin-fallback::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat}}';
 add_action(
 	'wp_enqueue_scripts',
 	function () {

@@ -318,39 +318,47 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     const rule = (sel: string) => css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
     const base = rule(".rv-header-menu a.rv-signin-btn");
     // 12-2026: transparent like Contact Us (no white fill); white only on a dark bar
-    for (const d of ["padding: 12px 24px;", "border: 2px solid var(--ast-global-color-0, #377a00);", "border-radius: 5px;", "background: transparent;",
-      "color: var(--ast-global-color-0, #377a00);", "font-size: 16px;", "font-weight: 500;", "line-height: 1.3;", "letter-spacing: 0;", "text-transform: capitalize;", "transition: all 0.2s linear;"]) expect(base, d).toContain(d);
+    // 12-2026: the colours are CSS variables (a site theme sets them) defaulting to the theme's Contact Us look
+    for (const d of ["padding: 12px 24px;", "border: 2px solid var(--rv-signin-border, var(--ast-global-color-0, #377a00));", "border-radius: 5px;", "background: var(--rv-signin-bg, transparent);",
+      "color: var(--rv-signin-color, var(--ast-global-color-0, #377a00));", "font-size: 16px;", "font-weight: 500;", "line-height: 1.3;", "letter-spacing: 0;", "text-transform: capitalize;", "transition: all 0.2s linear;"]) expect(base, d).toContain(d);
     // the theme's own declaration ('Rubik', sans-serif), fallback included: both buttons look the same even before Rubik has loaded
     expect(base).toContain('font-family: "Rubik", sans-serif;');
     const hover = rule(".rv-header-menu a.rv-signin-btn:hover");
-    for (const d of ["color: #fff;", "background: var(--ast-global-color-1, #2f6a00);", "border-color: var(--ast-global-color-1, #2f6a00);"]) expect(hover, d).toContain(d);
+    for (const d of ["color: var(--rv-signin-hover-color, #fff);", "background: var(--rv-signin-hover-bg, var(--ast-global-color-1, #2f6a00));", "border-color: var(--rv-signin-hover-bg, var(--ast-global-color-1, #2f6a00));"]) expect(hover, d).toContain(d);
     expect(rule(".rv-header-menu a.rv-signin-btn:focus-visible")).toMatch(/rgba\(55, 122, 0/);
     expect(css).toContain("@media (max-width: 921px) { .rv-header-menu a.rv-signin-btn { padding: 10px 24px; font-size: 14px; } }");
     expect(css).toContain("@media (max-width: 544px) { .rv-header-menu a.rv-signin-btn { padding: 10px 22px; font-size: 14px; } }");
-    expect(css).toContain("@media (max-width: 400px) { .rv-header-menu a.rv-signin-btn { padding: 10px 14px; font-size: 14px; } }");
-    expect(css.match(/background: #fff;/g) ?? []).toHaveLength(2); // the open menu's panel, and Sign In on a dark bar only
-    expect(rule(".rv-header-menu.rv-header-menu--on-dark a.rv-signin-btn")).toContain("background: #fff;");
+    expect(css.match(/background: #fff;/g) ?? []).toHaveLength(1); // the open menu's panel; Sign In is white only on a dark bar:
+    expect(rule(".rv-header-menu.rv-header-menu--on-dark a.rv-signin-btn")).toContain("background: var(--rv-signin-bg, #fff);");
   });
 
-  it("every rule in rv-header-menu.css is scoped under .rv-header-menu (it cannot restyle the theme or the app), except the phone header row that holds the menu", () => {
+  it("every rule in rv-header-menu.css is scoped under .rv-header-menu (it cannot restyle the theme or the app)", () => {
     const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(",")).map((s) => s.replace(/@media[^{]*$/, "").trim()).filter(Boolean);
     expect(selectors.length).toBeGreaterThan(30);
-    const ROW = "#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone)";
-    expect(selectors.filter((s) => !s.replace(/^@media[^)]*\)\s*/, "").startsWith(".rv-header-menu") && !s.startsWith(ROW + " ") && s !== ROW)).toEqual([]);
-    expect(selectors.filter((s) => s.startsWith(ROW))).toHaveLength(5);
+    expect(selectors.filter((s) => !s.replace(/^@media[^)]*\)\s*/, "").startsWith(".rv-header-menu"))).toEqual([]);
+    expect(css).not.toMatch(/site-branding|custom-logo|ast-builder-grid-row|menu-toggle|ast-custom-button/); // the logo, the row, the menu button, Contact Us: untouched
   });
 
-  it("12-2026: small phones: in the phone header row that holds the menu, the logo may shrink (same proportions) so logo, Sign In and the menu button fit; nothing else changes", () => {
-    const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
-    const ROW = "#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone)";
-    expect(css).toContain(`${ROW} { grid-template-columns: minmax(0, 1fr) auto; }`);
-    expect(css).toContain(`${ROW} > .site-header-section-left,\n${ROW} > .site-header-section-left > .site-header-focus-item,\n${ROW} .site-branding { min-width: 0; max-width: 100%; }`);
-    expect(css).toContain(`${ROW} .site-branding img { max-width: 100%; height: auto; }`);
-    // no width, display, visibility or hiding of any theme element: only room to shrink
-    const theirs = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(":has(")).map((m) => m[2]).join(";");
-    expect(theirs).not.toMatch(/display|visibility|(^|[;\s])width:|opacity|position|!important/);
-    expect(css).toContain(".rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; padding: 0; }");
+  it("12-2026: small phones (420px and below): the phone Sign In takes no width in the theme's header row (negative margins = its width), so the row fits the screen; a 70px 'Sign In' from 360px, a 32px icon below", () => {
+    const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n");
+    const block = (q: string) => { const i = css.indexOf(`@media (max-width: ${q}) {\n`); expect(i, q).toBeGreaterThan(0); return css.slice(i, css.indexOf("\n}\n", i)); };
+    const b420 = block("420px"), b359 = block("359px");
+    expect(b420).toContain(".rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -64px; padding: 0; }");
+    expect(b420).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }");
+    // takes no width: width 70 = 64 + 6 (left and right negative margins); the icon: 32 = 26 + 6
+    expect(b359).toContain(".rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -26px; }");
+    expect(b359).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 32px; height: 32px; padding: 0; font-size: 0; }");
+    expect(b359).toMatch(/a\.rv-signin-btn::before \{[^}]*background: currentColor;[^}]*mask: url\("data:image\/svg\+xml,/);
+    // only the signed-out Sign In: the avatar keeps its place; above 420px nothing changes
+    expect(css).toContain(".rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; }");
+    expect(css).not.toMatch(/@media \(max-width: 400px\)/);
+  });
+
+  it("12-2026: Sign In's colours are CSS variables a site theme can set (no override needed)", () => {
+    const css = readFileSync("public/rv-header-menu.css", "utf8");
+    for (const v of ["--rv-signin-color", "--rv-signin-bg", "--rv-signin-border", "--rv-signin-hover-color", "--rv-signin-hover-bg"]) expect(css, v).toContain(`var(${v},`);
+    expect(css).not.toMatch(/--rv-signin-[a-z-]+\s*:/); // read, never set here: the theme's value wins
   });
 
   it("every item comes from one list; 'Moderator dashboard' is there but switched off", () => {

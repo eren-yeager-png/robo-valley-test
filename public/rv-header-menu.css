@@ -1,7 +1,6 @@
 /*
  * RoboValley header account menu - rv-header-menu.css (loaded by rv-header-menu.js).
- * Every rule is scoped under .rv-header-menu, so it cannot restyle the WordPress theme or the app, with ONE exception (12-2026, at the
- * end): in the theme's phone header row that holds this menu, the logo may shrink so the row fits the screen. No Bootstrap CSS is loaded.
+ * Every rule is scoped under .rv-header-menu, so it cannot restyle the WordPress theme or the app. No Bootstrap CSS is loaded.
  * Colours: member #2f7d1f, moderator #1f4d3f + gold shield, admin #1e3a5f + orange star, Sign Out #b42318. Signed out (1.1.0): the
  * "Sign In" button, styled exactly like the website's "Contact Us" button (see .rv-signin-btn below; transparent since 12-2026).
  */
@@ -59,17 +58,19 @@
    The theme's own colour variables are used, so a palette change follows; the fallbacks are the site's colours (#377a00, #2f6a00).
    12-2026: transparent like Contact Us (no white fill): its green text on the light-green header (#377a00 on #eaf7eb) is 4.8:1, as
    readable as Contact Us itself; on a dark bar (--on-dark, below) it keeps a white fill. A green ring shows keyboard focus. The class is
-   ours and every rule is scoped under .rv-header-menu (higher than the theme's own link rules), so the theme cannot restyle it. */
+   ours and every rule is scoped under .rv-header-menu (higher than the theme's own link rules), so the theme cannot restyle it.
+   Its colours are CSS variables (--rv-signin-color, -bg, -border, -hover-color, -hover-bg), each defaulting to the look above, so a
+   site theme (e.g. a dark/light switch) can restyle Sign In by setting them, without overriding these rules. */
 .rv-header-menu a.rv-signin-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin: 0;
   padding: 12px 24px;
-  border: 2px solid var(--ast-global-color-0, #377a00);
+  border: 2px solid var(--rv-signin-border, var(--ast-global-color-0, #377a00));
   border-radius: 5px;
-  background: transparent;
-  color: var(--ast-global-color-0, #377a00);
+  background: var(--rv-signin-bg, transparent);
+  color: var(--rv-signin-color, var(--ast-global-color-0, #377a00));
   font-family: "Rubik", sans-serif;
   font-size: 16px;
   font-weight: 500;
@@ -83,9 +84,9 @@
   transition: all 0.2s linear;
 }
 .rv-header-menu a.rv-signin-btn:hover {
-  color: #fff;
-  background: var(--ast-global-color-1, #2f6a00);
-  border-color: var(--ast-global-color-1, #2f6a00);
+  color: var(--rv-signin-hover-color, #fff);
+  background: var(--rv-signin-hover-bg, var(--ast-global-color-1, #2f6a00));
+  border-color: var(--rv-signin-hover-bg, var(--ast-global-color-1, #2f6a00));
 }
 .rv-header-menu a.rv-signin-btn:focus { outline: none; }
 .rv-header-menu a.rv-signin-btn:focus-visible {
@@ -94,8 +95,6 @@
 }
 @media (max-width: 921px) { .rv-header-menu a.rv-signin-btn { padding: 10px 24px; font-size: 14px; } }
 @media (max-width: 544px) { .rv-header-menu a.rv-signin-btn { padding: 10px 22px; font-size: 14px; } }
-/* 12-2026: small phones (400px wide and below): narrower sides, same 42px height, so logo, Sign In and the menu button share the row */
-@media (max-width: 400px) { .rv-header-menu a.rv-signin-btn { padding: 10px 14px; font-size: 14px; } }
 
 /* Item rules carry .rv-hm-list so the host page's own link rules (e.g. ".rv .adm a" in the admin) cannot recolour them. */
 /* the dropdown (Bootstrap's dropdown adds .show) */
@@ -205,21 +204,35 @@
 .rv-header-menu.rv-header-menu--on-dark .rv-hm-toggle:focus-visible,
 .rv-header-menu.rv-header-menu--on-dark .rv-hm-toggle.show { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55); }
 .rv-header-menu.rv-header-menu--on-dark .rv-hm-toggle:focus-visible { outline-color: #fff; }
-.rv-header-menu.rv-header-menu--on-dark a.rv-signin-btn { background: #fff; }
+.rv-header-menu.rv-header-menu--on-dark a.rv-signin-btn { background: var(--rv-signin-bg, #fff); }
 
 /* techytree.in: sit in the theme's header row like the old account corner did */
 .rv-header-menu.rv-header-menu--site { margin-left: 12px; }
-.rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; padding: 0; }
+.rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; }
 
-/* 12-2026, the ONE exception to "scoped under .rv-header-menu": the theme's phone header row (Astra) has room for its logo at full width
-   (185px), Sign In and the menu button only from 390px up. In the row that holds this menu (:has(), so no other page or row is touched),
-   the logo's column may shrink and the logo with it (same proportions), so nothing is pushed past the right edge of the screen:
-   no sideways page, the menu button and the cookie notice fully on screen. Where there is room, the logo keeps its own size. */
-#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone) { grid-template-columns: minmax(0, 1fr) auto; }
-#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone) > .site-header-section-left,
-#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone) > .site-header-section-left > .site-header-focus-item,
-#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone) .site-branding { min-width: 0; max-width: 100%; }
-#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone) .site-branding img { max-width: 100%; height: auto; }
+/* 12-2026: small phones (420px wide and below). The theme's phone header row (logo 185px, menu button 55px, 20px gap, 24px sides)
+   leaves no room for a full Sign In below 416px; it would widen the row past the screen and phones zoom out. So the phone Sign In
+   takes NO width in the row (its negative margins equal its width): the theme's own row fits the screen exactly, unchanged, and
+   Sign In sits in the empty space between the logo and the menu button (4px before the button, at least 6px after the logo):
+   a short "Sign In" (fixed 70px) from 360px, a 32px person icon below 360px (the words stay for screen readers). Only the
+   signed-out Sign In; the logo, the menu button, Contact Us and every width above 420px are untouched. The plugin (1.10.3) prints
+   the same rules on the website, for its own fallback Sign In too. */
+@media (max-width: 420px) {
+  .rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -64px; padding: 0; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -26px; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 32px; height: 32px; padding: 0; font-size: 0; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .rv-header-menu .rv-hm-toggle,

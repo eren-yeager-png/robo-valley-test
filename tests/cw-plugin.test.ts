@@ -355,7 +355,10 @@ describe("1.10.0 to 1.10.3: the header account menu on every page of the website
     const menu = read("public/rv-header-menu.js");
     expect(menu).toContain('var VERSION = "1.2.0";');
     expect(menu).toContain('el("a", "rv-signin-btn", "Sign In")');
-    expect(code).not.toMatch(/rv-signin-btn|rv-hm-/);
+    // the PHP never draws it; since 1.10.3 it only sizes it on small phones, inside the fallback's stylesheet (the one place it is named)
+    const css = (/const RV_CONTRIB_SIGNIN_FALLBACK_CSS = ([\s\S]*?);\n/.exec(code) ?? [])[0] ?? "";
+    expect(css).toContain("a.rv-signin-btn");
+    expect(code.replace(css, "")).not.toMatch(/rv-signin-btn|rv-hm-/);
   });
 });
 
@@ -428,25 +431,32 @@ describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", 
     const none = page(""); none.fail(); none.loaded();
     expect(none.links()).toHaveLength(0);
   });
-  it("looks like the menu's own Sign In (the theme's Contact Us button, transparent), sized down at Astra's 921px and 544px steps and at 400px", () => {
-    for (const rule of ["padding:12px 24px", "border:2px solid var(--ast-global-color-0,#377a00)", "border-radius:5px", "background:transparent", "color:var(--ast-global-color-0,#377a00)",
-      'font-family:"Rubik",sans-serif', "font-size:16px", "font-weight:500", "line-height:1.3", "text-transform:capitalize", "white-space:nowrap"]) expect(CSS).toContain(rule);
+  it("looks like the menu's own Sign In (the theme's Contact Us button, transparent, colours as CSS variables), sized down at Astra's 921px and 544px steps", () => {
+    for (const rule of ["padding:12px 24px", "border:2px solid var(--rv-signin-border,var(--ast-global-color-0,#377a00))", "border-radius:5px", "background:var(--rv-signin-bg,transparent)",
+      "color:var(--rv-signin-color,var(--ast-global-color-0,#377a00))", 'font-family:"Rubik",sans-serif', "font-size:16px", "font-weight:500", "line-height:1.3", "text-transform:capitalize", "white-space:nowrap",
+      "color:var(--rv-signin-hover-color,#fff);background:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00))"]) expect(CSS).toContain(rule);
     expect(CSS).toContain("@media (max-width:921px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 24px;font-size:14px}}");
     expect(CSS).toContain("@media (max-width:544px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 22px;font-size:14px}}");
-    expect(CSS).toContain("@media (max-width:400px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 14px;font-size:14px}}");
     expect(CSS).not.toMatch(/background:#fff/); // no white fill (white is only the hover text and the focus ring's inner edge)
     // the same numbers as the menu's button (public/rv-header-menu.css)
-    const menuCss = read("public/rv-header-menu.css").replace(/\r\n/g, "\n");
-    expect(menuCss).toMatch(/padding: 12px 24px;\n {2}border: 2px solid var\(--ast-global-color-0, #377a00\);\n {2}border-radius: 5px;\n {2}background: transparent;/);
-    expect(menuCss).toContain("@media (max-width: 400px) { .rv-header-menu a.rv-signin-btn { padding: 10px 14px; font-size: 14px; } }");
-    // every selector is the fallback's own class, except the phone header row that holds the phone fallback (the logo may shrink)
-    const ROW = "#ast-mobile-header .ast-builder-grid-row:has(.rv-signin-fallback--phone)";
+    expect(read("public/rv-header-menu.css").replace(/\r\n/g, "\n")).toMatch(/padding: 12px 24px;\n {2}border: 2px solid var\(--rv-signin-border, var\(--ast-global-color-0, #377a00\)\);\n {2}border-radius: 5px;\n {2}background: var\(--rv-signin-bg, transparent\);/);
+    // its selectors: the fallback's own class, or the menu's own phone Sign In; never the logo, the row, the menu button or Contact Us
     const selectors = [...CSS.matchAll(/(?:^|[{}])([^{}@]+)\{/g)].flatMap((m) => m[1].split(","));
     expect(selectors.length).toBeGreaterThan(8);
-    expect(selectors.filter((s) => !/a\.rv-signin-fallback/.test(s) && !s.startsWith(ROW))).toEqual([]);
-    expect(CSS).toContain(`${ROW}{grid-template-columns:minmax(0,1fr) auto}`);
-    expect(CSS).toContain(`${ROW}>.site-header-section-left,${ROW}>.site-header-section-left>.site-header-focus-item,${ROW} .site-branding{min-width:0;max-width:100%}`);
-    expect(CSS).toContain(`${ROW} .site-branding img{max-width:100%;height:auto}`);
+    expect(selectors.filter((s) => !/a\.rv-signin-fallback/.test(s) && !s.startsWith("#masthead .rv-header-menu.rv-header-menu--phone"))).toEqual([]);
+    expect(CSS).not.toMatch(/site-branding|custom-logo|ast-builder-grid-row|menu-toggle|ast-custom-button/);
+  });
+  it("small phones (420px and below): the phone Sign In (the fallback's and, on the website, the menu's own) takes no width in the header row: a 70px 'Sign In' from 360px, a 32px icon below; the same numbers as public/rv-header-menu.css", () => {
+    const PH = "#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback", MENU = "#masthead .rv-header-menu.rv-header-menu--phone";
+    expect(CSS).toContain(`@media (max-width:420px){${MENU}:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}${MENU} a.rv-signin-btn,${PH}{width:70px;height:40px;padding:0 6px;font-size:13px}${PH}{margin:0 -6px 0 -64px}}`);
+    expect(CSS).toContain(`@media (max-width:359px){${MENU}:has(>a.rv-signin-btn),${PH}{margin:0 -6px 0 -26px}${MENU} a.rv-signin-btn,${PH}{width:32px;height:32px;padding:0;font-size:0}`);
+    expect(CSS).toMatch(/::before\{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url\("data:image\/svg\+xml,[^"']+"\) center\/contain no-repeat;mask:/);
+    const menu = read("public/rv-header-menu.css");
+    for (const v of ["margin: 0 -6px 0 -64px;", "width: 70px; height: 40px; padding: 0 6px; font-size: 13px;", "margin: 0 -6px 0 -26px;", "width: 32px; height: 32px; padding: 0; font-size: 0;"]) expect(menu, v).toContain(v);
+    // the icon is the same picture in both
+    const icon = (t: string) => (/data:image\/svg\+xml,([^"]+)"/.exec(t) ?? [])[1];
+    expect(icon(CSS)).toBeTruthy();
+    expect(icon(CSS)).toBe(icon(menu));
   });
   it("only with a usable app address: when it is missing or this website's own domain (with or without www.), no header script and no hidden theme control", () => {
     expect(code).toMatch(/function rv_contrib_host\( \$url \) \{\s*\$h = strtolower\( \(string\) wp_parse_url\( \(string\) \$url, PHP_URL_HOST \) \);\s*return 0 === strpos\( \$h, 'www\.' \) \? substr\( \$h, 4 \) : \$h;/);
