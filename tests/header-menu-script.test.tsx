@@ -317,7 +317,8 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n");
     const rule = (sel: string) => css.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
     const base = rule(".rv-header-menu a.rv-signin-btn");
-    for (const d of ["padding: 12px 24px;", "border: 2px solid var(--ast-global-color-0, #377a00);", "border-radius: 5px;", "background: #fff;",
+    // 12-2026: transparent like Contact Us (no white fill); white only on a dark bar
+    for (const d of ["padding: 12px 24px;", "border: 2px solid var(--ast-global-color-0, #377a00);", "border-radius: 5px;", "background: transparent;",
       "color: var(--ast-global-color-0, #377a00);", "font-size: 16px;", "font-weight: 500;", "line-height: 1.3;", "letter-spacing: 0;", "text-transform: capitalize;", "transition: all 0.2s linear;"]) expect(base, d).toContain(d);
     // the theme's own declaration ('Rubik', sans-serif), fallback included: both buttons look the same even before Rubik has loaded
     expect(base).toContain('font-family: "Rubik", sans-serif;');
@@ -326,13 +327,30 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(rule(".rv-header-menu a.rv-signin-btn:focus-visible")).toMatch(/rgba\(55, 122, 0/);
     expect(css).toContain("@media (max-width: 921px) { .rv-header-menu a.rv-signin-btn { padding: 10px 24px; font-size: 14px; } }");
     expect(css).toContain("@media (max-width: 544px) { .rv-header-menu a.rv-signin-btn { padding: 10px 22px; font-size: 14px; } }");
+    expect(css).toContain("@media (max-width: 400px) { .rv-header-menu a.rv-signin-btn { padding: 10px 14px; font-size: 14px; } }");
+    expect(css.match(/background: #fff;/g) ?? []).toHaveLength(2); // the open menu's panel, and Sign In on a dark bar only
+    expect(rule(".rv-header-menu.rv-header-menu--on-dark a.rv-signin-btn")).toContain("background: #fff;");
   });
 
-  it("every rule in rv-header-menu.css is scoped under .rv-header-menu (it cannot restyle the theme or the app)", () => {
+  it("every rule in rv-header-menu.css is scoped under .rv-header-menu (it cannot restyle the theme or the app), except the phone header row that holds the menu", () => {
     const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const selectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(",")).map((s) => s.replace(/@media[^{]*$/, "").trim()).filter(Boolean);
     expect(selectors.length).toBeGreaterThan(30);
-    expect(selectors.filter((s) => !s.replace(/^@media[^)]*\)\s*/, "").startsWith(".rv-header-menu"))).toEqual([]);
+    const ROW = "#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone)";
+    expect(selectors.filter((s) => !s.replace(/^@media[^)]*\)\s*/, "").startsWith(".rv-header-menu") && !s.startsWith(ROW + " ") && s !== ROW)).toEqual([]);
+    expect(selectors.filter((s) => s.startsWith(ROW))).toHaveLength(5);
+  });
+
+  it("12-2026: small phones: in the phone header row that holds the menu, the logo may shrink (same proportions) so logo, Sign In and the menu button fit; nothing else changes", () => {
+    const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+    const ROW = "#ast-mobile-header .ast-builder-grid-row:has(.rv-header-menu--phone)";
+    expect(css).toContain(`${ROW} { grid-template-columns: minmax(0, 1fr) auto; }`);
+    expect(css).toContain(`${ROW} > .site-header-section-left,\n${ROW} > .site-header-section-left > .site-header-focus-item,\n${ROW} .site-branding { min-width: 0; max-width: 100%; }`);
+    expect(css).toContain(`${ROW} .site-branding img { max-width: 100%; height: auto; }`);
+    // no width, display, visibility or hiding of any theme element: only room to shrink
+    const theirs = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes(":has(")).map((m) => m[2]).join(";");
+    expect(theirs).not.toMatch(/display|visibility|(^|[;\s])width:|opacity|position|!important/);
+    expect(css).toContain(".rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; padding: 0; }");
   });
 
   it("every item comes from one list; 'Moderator dashboard' is there but switched off", () => {

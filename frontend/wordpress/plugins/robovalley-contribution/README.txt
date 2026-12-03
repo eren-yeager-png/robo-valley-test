@@ -97,8 +97,10 @@ CHANGELOG
          account control stays as it was, and administrators (only them, in wp-admin) get a warning with the value to set, e.g.
          define( 'RV_CONTRIBUTION_APP_URL', 'https://app.<this domain>' ); (2) If the app's header script does not load (404, the
          app is down, a blocker) or draws no menu, a plain "Sign In" styled like "Contact Us" takes its place, opens the app's /login
-         and comes back to the page (keeping ?sector=). The sector pages' script and stylesheet are unchanged: one "Contribute to this
-         sector", next to the heading. Purge LiteSpeed (Purge All) after uploading.
+         and comes back to the page (keeping ?sector=). It is transparent like "Contact Us" (no white fill) and fits small phones
+         like the menu's own Sign In: narrower sides at 400px and below, and in the phone header row that holds it the logo may
+         shrink, so logo, Sign In and the menu button stay on the screen from 320px up. The sector pages' script and stylesheet are
+         unchanged: one "Contribute to this sector", next to the heading. Purge LiteSpeed (Purge All) after uploading.
   1.10.2 Long text stays inside its box: a long word, a photo's file name, a link or an email address wraps onto the next line instead
          of sticking out of its card, field, table cell or dialog, on the website's contribution screens (Community Ideas and the portal
          screens, whose stylesheet now ends with the shared rules) and in the built-in Contribute form (0.1.21: a photo's file name in
