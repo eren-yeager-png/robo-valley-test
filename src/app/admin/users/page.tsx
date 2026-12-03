@@ -69,16 +69,16 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
       </form>
       <DataTable caption="Registered users" head={[...(mods.ready ? ["Name", "Moderator", "Email", "Role", "Joined", ""] : ["Name", "Email", "Role", "Joined", ""]), "Verification"]} empty="No accounts match."
         rows={result.rows.map((u) => (
-          <tr key={u.id}><td className="cell-wrap">{u.name}</td>
+          <tr key={u.id} className="adm-urow"><td className="cell-wrap adm-uname">{u.name}</td>
           {mods.ready && (
-            <td>
-              <span className={"adm-pill" + (mods.flags.get(u.id) ? "" : " mute")}>{mods.flags.get(u.id) ? "Moderator" : "No"}</span>
-              <ModeratorToggle userId={u.id} name={u.name} moderator={mods.flags.get(u.id) === true} self={u.id === admin.id} />
+            <td className="col-moderator">
+              <ModeratorToggle userId={u.id} name={u.name} moderator={mods.flags.get(u.id) === true} self={u.id === admin.id}
+                status={<span className={"adm-pill" + (mods.flags.get(u.id) ? "" : " mute")}>{mods.flags.get(u.id) ? "Yes" : "No"}</span>} />
               {perSector.ready && mods.flags.get(u.id) === true && u.role !== "admin" && (
                 <ModeratorSectors userId={u.id} name={u.name} sectors={sectorChoices} current={perSector.map.get(u.id) ?? []} />
               )}
             </td>
-          )}<td className="cell-wrap"><EmailText email={u.email} /></td><td><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><JoinedCell iso={u.joined} /><td><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
+          )}<td className="cell-wrap adm-uemail"><EmailText email={u.email} /></td><td className="adm-urole"><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><JoinedCell iso={u.joined} /><td className="adm-uview"><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
           <VerificationCell state={verified.map.get(u.id) ?? ""} /></tr>
         ))} />
       {mods.ready && changes.length > 0 && (
@@ -95,11 +95,11 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
   );
 }
 
-/** An email address that a narrow column breaks only at sensible points: after "@", ".", "_" and "+" (a hyphen is already one), never
- *  inside a word such as "exam|ple". A <wbr> adds no character, so the address reads and copies exactly as it is. A part longer than
- *  the whole column (rare) may still break inside, as a last resort, instead of leaving the table's box. */
+/** An email address that a narrow column breaks only at sensible points: after "@", ".", "-", "_" and "+", never inside a word such as
+ *  "exam|ple". A <wbr> adds no character, so the address reads and copies exactly as it is (React escapes the text). A part longer
+ *  than the whole column (rare) may still break inside, as a last resort, instead of leaving the table's box. */
 function EmailText({ email }: { email: string }) {
-  const parts = email.split(/(?<=[@._+])/);
+  const parts = email.split(/(?<=[@._+-])/);
   return <>{parts.map((p, i) => <Fragment key={i}>{i > 0 && <wbr />}{p}</Fragment>)}</>;
 }
 
@@ -108,13 +108,13 @@ function EmailText({ email }: { email: string }) {
 function JoinedCell({ iso }: { iso: string | Date | null }) {
   const text = when(iso);
   const cut = text.indexOf(" ");
-  if (cut < 0) return <td>{text}</td>;
+  if (cut < 0) return <td className="adm-ujoined">{text}</td>;
   return <td className="adm-joined"><span>{text.slice(0, cut)}</span> <span>{text.slice(cut + 1)}</span></td>;
 }
 
 /** Added for Role verification (one extra column at the end; the columns before it are unchanged): "Verified" or "Pending" for the
  *  roles an administrator checks, "—" for every other role (and for administrators and moderator accounts). */
 function VerificationCell({ state }: { state: "verified" | "pending" | "" }) {
-  if (!state) return <td>—</td>;
-  return <td><span className={"adm-pill" + (state === "verified" ? "" : " warn")}>{state === "verified" ? "Verified" : "Pending"}</span></td>;
+  if (!state) return <td className="adm-uverif none">—</td>;
+  return <td className="adm-uverif"><span className={"adm-pill" + (state === "verified" ? "" : " warn")}>{state === "verified" ? "Verified" : "Pending"}</span></td>;
 }

@@ -1,5 +1,5 @@
-// Admin › Users & Roles at 1280px (owner, 03-12-2026): an email breaks only at sensible points (after "@", ".", "_" or "+"; a hyphen
-// is one already), never inside a word, and "Joined" is the date and the time, each kept whole, so the table fits its card. Only
+// Admin › Users & Roles at 1280px (owner, 03-12-2026): an email breaks only at sensible points (after "@", ".", "-", "_" or "+"),
+// never inside a word, and "Joined" is the date and the time, each kept whole, so the table fits its card. Only
 // this page changes: the shared text-wrap.css is not touched. Real SQL on the in-process database (tests/helpers.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -41,20 +41,20 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("Users & Roles: emails break only at sensible points", () => {
-  it("puts a break point after every @ . _ and + of the address, and nowhere else", async () => {
-    const emails = cellsOf(await raw(), "cell-wrap").filter((c) => c.includes("@"));
-    expect(emails).toContain("e2e-member-bboy@<wbr/>example.<wbr/>com");
+  it("puts a break point after every @ . - _ and + of the address, and nowhere else", async () => {
+    const emails = cellsOf(await raw(), "cell-wrap adm-uemail").filter((c) => c.includes("@"));
+    expect(emails).toContain("e2e-<wbr/>member-<wbr/>bboy@<wbr/>example.<wbr/>com");
     expect(emails).toContain("first_<wbr/>last+<wbr/>robots@<wbr/>mail.<wbr/>school.<wbr/>example.<wbr/>com");
     expect(emails).toContain("boss@<wbr/>example.<wbr/>com");
     for (const e of emails) {
-      // every break point follows one of the four characters, and every one of those characters (but the last) is followed by one
-      expect(e.split("<wbr/>").slice(0, -1).every((part) => /[@._+]$/.test(part))).toBe(true);
-      expect(e.split("<wbr/>").length - 1).toBe((noTags(e).match(/[@._+](?=.)/g) ?? []).length);
+      // every break point follows one of the five characters, and every one of those characters (but the last) is followed by one
+      expect(e.split("<wbr/>").slice(0, -1).every((part) => /[@._+-]$/.test(part))).toBe(true);
+      expect(e.split("<wbr/>").length - 1).toBe((noTags(e).match(/[@._+-](?=.)/g) ?? []).length);
     }
   });
 
   it("adds no character: the address a person reads and copies is exactly the stored one", async () => {
-    const emails = cellsOf(await raw(), "cell-wrap").filter((c) => c.includes("@")).map(noTags);
+    const emails = cellsOf(await raw(), "cell-wrap adm-uemail").filter((c) => c.includes("@")).map(noTags);
     expect(emails.sort()).toEqual(["boss@example.com", "e2e-member-bboy@example.com", "first_last+robots@mail.school.example.com"]);
   });
 });
@@ -70,8 +70,8 @@ describe("Users & Roles: Joined is the date and the time, each kept whole", () =
     expect(CSS).toMatch(/\.rv \.adm-table td\.adm-joined>span\{white-space:nowrap\}/);
     const media = CSS.match(/@media \(min-width:1024px\)\{\.rv \.adm-table td\.adm-joined\{width:calc\(([\d.]+)em \+ 20px\)\}\}/);
     expect(media, "the one-line width of Joined, set from 1024px only").not.toBeNull();
-    // the class is this page's alone (two rules use it), so no other admin table changes
-    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "").match(/adm-joined/g)?.length).toBe(2);
+    // the class is this page's alone (two rules, plus the three phone-card rules), so no other admin table changes
+    expect(CSS.replace(/\/\*[\s\S]*?\*\//g, "").match(/adm-joined/g)?.length).toBe(5);
     expect(filesUsing("src", "adm-joined").sort()).toEqual(["src/app/admin/admin.css", "src/app/admin/users/page.tsx"]);
   });
 

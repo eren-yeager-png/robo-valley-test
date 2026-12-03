@@ -59,7 +59,7 @@ describe("the Users page with migration 015", () => {
     expect((await setModerator(pool as never, Number(admin.id), Number(bob.id), true)).ok).toBe(true);
     const h = await page();
     expect(h).toContain("Remove moderator flag from Bob Sample");
-    expect(h).toMatch(/adm-pill">Moderator</);
+    expect(h).toMatch(/adm-pill">Yes</); // the pill under the "Moderator" heading says Yes or No
     expect(h).toContain("Make a moderator: Ann Sample");
   });
 
