@@ -79,7 +79,7 @@ Every container these scripts make carries the label `rvcw-e2e=1`. `down` remove
   - **A failed publish, then a retry:** this gives exactly one card.
   - **A Moderator's decline:** the Admin's Rejected filter shows who declined, why and when, and **Reopen** sends it back.
 - **Earn (18+).** It is not offered to a learner under 18, and the app refuses it if it is sent anyway.
-- **The Member portal.** Sectors shows the same header and field buttons. My Contributions lists only your own items, and the active nav item is highlighted.
+- **The Member portal.** Sectors shows the sector grid and the selected sector's panel with its header button. A sector's own page (`/dashboard/sectors/<sector>`) has ONE contribute button, the heading's, with the sector filled in; its field cards have no button and there is none at the bottom (M2, as on the website). My Contributions lists only your own items, and the active nav item is highlighted.
 - **The reviewer screens.** They use the same sector header.
 - **Switch OFF again.** Everything is exactly as it was before.
 
