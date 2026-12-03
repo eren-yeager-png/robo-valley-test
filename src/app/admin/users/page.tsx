@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import { pool } from "../../../lib/db";
 import { requireAdminPage } from "../../../lib/adminPage";
 import { listUsers, usersByRole } from "../../../lib/adminStats";
@@ -77,7 +78,7 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
                 <ModeratorSectors userId={u.id} name={u.name} sectors={sectorChoices} current={perSector.map.get(u.id) ?? []} />
               )}
             </td>
-          )}<td className="cell-wrap">{u.email}</td><td><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><td>{when(u.joined)}</td><td><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
+          )}<td className="cell-wrap"><EmailText email={u.email} /></td><td><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><JoinedCell iso={u.joined} /><td><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
           <VerificationCell state={verified.map.get(u.id) ?? ""} /></tr>
         ))} />
       {mods.ready && changes.length > 0 && (
@@ -92,6 +93,23 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
       <Pager base="/admin/users" page={result.page} pages={result.pages} params={params} />
     </>
   );
+}
+
+/** An email address that a narrow column breaks only at sensible points: after "@", ".", "_" and "+" (a hyphen is already one), never
+ *  inside a word such as "exam|ple". A <wbr> adds no character, so the address reads and copies exactly as it is. A part longer than
+ *  the whole column (rare) may still break inside, as a last resort, instead of leaving the table's box. */
+function EmailText({ email }: { email: string }) {
+  const parts = email.split(/(?<=[@._+])/);
+  return <>{parts.map((p, i) => <Fragment key={i}>{i > 0 && <wbr />}{p}</Fragment>)}</>;
+}
+
+/** "Joined" as two pieces, the date and the time ("2026-12-02" "07:17 UTC"), each kept on one line. With room (1366px) the cell
+ *  stays on one line; when the table would not fit its card (1280px) only the time moves under the date (admin.css). */
+function JoinedCell({ iso }: { iso: string | Date | null }) {
+  const text = when(iso);
+  const cut = text.indexOf(" ");
+  if (cut < 0) return <td>{text}</td>;
+  return <td className="adm-joined"><span>{text.slice(0, cut)}</span> <span>{text.slice(cut + 1)}</span></td>;
 }
 
 /** Added for Role verification (one extra column at the end; the columns before it are unchanged): "Verified" or "Pending" for the

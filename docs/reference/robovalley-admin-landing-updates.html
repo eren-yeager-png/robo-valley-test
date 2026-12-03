@@ -402,6 +402,13 @@ video {
 @media (min-width:1024px){.rv .adm-table:has(a[href$="/view"]) :is(.btn,.adm-pill),.rv .adm-table:has(a[href$="/view"]) td:not(.cell-wrap):not(:has(*)){white-space:nowrap}
   .rv .adm-table:has(a[href$="/view"]) td.cell-wrap{min-width:120px}
   .rv .adm-table:has(a[href$="/view"]) :is(th,td){padding-left:10px;padding-right:10px}}
+/* Users & Roles at 1280px: the table fits its card. Emails break only after "@", ".", "_" or "+" (<wbr> points written by the page;
+   a hyphen is one already), never inside a word. "Joined" is the date and the time (td.adm-joined, only on this page), each kept
+   whole. From 1024px the cell asks for its one-line width, and a table gives a cell with a set width its room before the free
+   columns (names, emails): with room (1366px) the date stays on one line; only when the table would not fit its card (1280px) does
+   the time move under the date. */
+.rv .adm-table td.adm-joined>span{white-space:nowrap}
+@media (min-width:1024px){.rv .adm-table td.adm-joined{width:calc(11em + 20px)}}
 .rv .adm-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rv .adm-table tbody th{text-align:left;font-weight:700;white-space:nowrap}
 .rv .adm-table tr.adm-total th,.rv .adm-table tr.adm-total td{background:var(--bg);font-weight:700}
