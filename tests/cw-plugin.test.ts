@@ -374,17 +374,18 @@ describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", 
   </header><main>page</main>`;
   const page = (app = "https://app.example.test", url = "https://site.example.test/automotive-mobility/?sector=automotive-mobility&utm_source=x") => {
     const dom = new JSDOM(`<!doctype html><html><head></head><body>${HEADER}</body></html>`, { url, runScripts: "outside-only" });
-    const w = dom.window as unknown as Window & { eval: (s: string) => unknown; RVHeaderMenuApp?: string; setTimeout: unknown };
+    const win = dom.window; // jsdom's own window type (Event, document, dispatchEvent)
+    const w = win as unknown as { eval: (s: string) => unknown; RVHeaderMenuApp?: string; setTimeout: unknown }; // what the fallback reads
     const timers: Array<() => void> = [];
     w.setTimeout = (f: () => void) => { timers.push(f); return timers.length; };
     w.RVHeaderMenuApp = app;
     w.eval(JS);
-    const d = w.document;
+    const d = win.document;
     const script = d.createElement("script"); script.id = "rv-header-menu-js"; d.body.appendChild(script); // the app's script tag
     return {
       d,
-      fail: () => script.dispatchEvent(new w.Event("error")), // it could not be loaded (404, network, blocked)
-      loaded: () => { w.dispatchEvent(new w.Event("load")); timers.splice(0).forEach((f) => f()); }, // the page loaded; 2 s later
+      fail: () => script.dispatchEvent(new win.Event("error")), // it could not be loaded (404, network, blocked)
+      loaded: () => { win.dispatchEvent(new win.Event("load")); timers.splice(0).forEach((f) => f()); }, // the page loaded; 2 s later
       links: () => [...d.querySelectorAll("a.rv-signin-fallback")] as HTMLAnchorElement[],
     };
   };
