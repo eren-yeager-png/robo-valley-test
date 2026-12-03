@@ -23,7 +23,29 @@ The logo, the menu button and "Contact Us" are not restyled. "after" was measure
 stylesheet with plugin 1.10.2's page, the same with plugin 1.10.3's style added, and 1.10.3's fallback with the header script refused.
 
 Green text on the light-green header (#377a00 on #eaf7eb) is 4.8:1, the same as "Contact Us". The 7 px sideways scroll at
-1280 px comes from the theme's second header row (the sector bar), not from Sign In. It is the same before and after.
+1280 px comes from the theme's second header row (the sector bar), not from Sign In. It is the same before and after
+(tracked separately in #118).
 
 The sector page (Automotive & Mobility) passes at every width: one "Contribute to this sector" next to the heading (below it on
 phones), no field button, and nothing at the bottom of the page.
+
+## Tap area (Gate 1)
+
+On phones the Sign In was smaller than a 44x44px touch target: 70x40 ("Sign In", 360-420px) and 32x32 (the icon, below 360px).
+With the header script refused, the plugin's own Sign In was smaller still, because the theme's menu-button box (its 10px left
+padding) lay over its right 6px: 64x40 and 26x32. An invisible `::after` on the link (no colour, border or content; the
+screenshots are pixel-identical) now makes the tap area larger. Sign In is drawn above the theme's box, so the whole link counts.
+
+Measured in headless Edge with phone emulation: what a tap at each pixel lands on (`elementFromPoint`), then real touch and mouse
+taps at the edges, with the header menu, with plugin 1.10.3's style, and with its fallback (header script refused):
+
+| Width | Sign In tap area | Logo ends | Menu button starts | Overlap |
+|---|---|---|---|---|
+| 360-420 | 76x48 (e.g. 360: x 215-291, y 16-64) | 209 | where the tap area ends (360: 291) | none |
+| 323-359 | 44x48 (e.g. 323: x 210-254) | 209 | where the tap area ends (323: 254) | none |
+| 320-322 | 41x48 (320: x 210-251), all the room left between the logo and the menu button, less 1px | 209 | 251 | none |
+| 421 and up | unchanged (421-544: 92x42, 768: 96x44, desktop 102x49 like "Contact Us") | - | - | none |
+
+At every width and in all three cases: a tap on the menu button's first pixel opened the menu, a tap on Sign In's last pixel
+went to Sign In, and a tap on the logo's last pixel went to the logo. Nothing moved: the logo, the menu button, Sign In and the
+cookie notice have the same positions as before.

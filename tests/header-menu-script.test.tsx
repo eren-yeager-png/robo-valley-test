@@ -345,7 +345,7 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     const block = (q: string) => { const i = css.indexOf(`@media (max-width: ${q}) {\n`); expect(i, q).toBeGreaterThan(0); return css.slice(i, css.indexOf("\n}\n", i)); };
     const b420 = block("420px"), b359 = block("359px");
     expect(b420).toContain(".rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -64px; padding: 0; }");
-    expect(b420).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }");
+    expect(b420).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { position: relative; width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }");
     // takes no width: width 70 = 64 + 6 (left and right negative margins); the icon: 32 = 26 + 6
     expect(b359).toContain(".rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -26px; }");
     expect(b359).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 32px; height: 32px; padding: 0; font-size: 0; }");
@@ -353,6 +353,20 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     // only the signed-out Sign In: the avatar keeps its place; above 420px nothing changes
     expect(css).toContain(".rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; }");
     expect(css).not.toMatch(/@media \(max-width: 400px\)/);
+  });
+
+  it("12-2026: the phone Sign In's tap area is at least 44px where there is room (an invisible ::after, so nothing looks different): 76x48 'Sign In', 44x48 icon, 41x48 at 322px and below; never over the menu button or the logo", () => {
+    const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n");
+    const block = (q: string) => { const i = css.indexOf(`@media (max-width: ${q}) {\n`); expect(i, q).toBeGreaterThan(0); return css.slice(i, css.indexOf("\n}\n", i)); };
+    const AFTER = ".rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after";
+    // insets count from inside the 2px border: 70x40 -> (66 + 6 + 4) x (36 + 6 + 6) = 76x48; it ends exactly at the menu button (4px gap = 6 - 2)
+    expect(block("420px")).toContain(`${AFTER} { content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px; }`);
+    // the icon: 32x32 -> (28 + 6 + 10) x (28 + 10 + 10) = 44x48
+    expect(block("359px")).toContain(`${AFTER} { top: -10px; right: -6px; bottom: -10px; left: -10px; }`);
+    // 322px and below: only 42-44px between the logo and the menu button; the left edge stays 1px clear of the logo
+    expect(block("322px")).toContain(`${AFTER} { left: -7px; }`);
+    // invisible: no background, border, shadow or content on the ::after
+    for (const m of css.matchAll(/a\.rv-signin-btn::after \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/background|border|shadow|content: "[^"]/);
   });
 
   it("12-2026: Sign In's colours are CSS variables a site theme can set (no override needed)", () => {

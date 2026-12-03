@@ -448,11 +448,16 @@ describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", 
   });
   it("small phones (420px and below): the phone Sign In (the fallback's and, on the website, the menu's own) takes no width in the header row: a 70px 'Sign In' from 360px, a 32px icon below; the same numbers as public/rv-header-menu.css", () => {
     const PH = "#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback", MENU = "#masthead .rv-header-menu.rv-header-menu--phone";
-    expect(CSS).toContain(`@media (max-width:420px){${MENU}:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}${MENU} a.rv-signin-btn,${PH}{width:70px;height:40px;padding:0 6px;font-size:13px}${PH}{margin:0 -6px 0 -64px}}`);
+    const PHA = "#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after";
+    expect(CSS).toContain(`@media (max-width:420px){${MENU}:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}${MENU} a.rv-signin-btn,${PH}{position:relative;width:70px;height:40px;padding:0 6px;font-size:13px}${MENU} a.rv-signin-btn::after,${PHA}{content:"";position:absolute;top:-6px;right:-6px;bottom:-6px;left:-4px}${PH}{margin:0 -6px 0 -64px}}`);
     expect(CSS).toContain(`@media (max-width:359px){${MENU}:has(>a.rv-signin-btn),${PH}{margin:0 -6px 0 -26px}${MENU} a.rv-signin-btn,${PH}{width:32px;height:32px;padding:0;font-size:0}`);
     expect(CSS).toMatch(/::before\{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url\("data:image\/svg\+xml,[^"']+"\) center\/contain no-repeat;mask:/);
     const menu = read("public/rv-header-menu.css");
     for (const v of ["margin: 0 -6px 0 -64px;", "width: 70px; height: 40px; padding: 0 6px; font-size: 13px;", "margin: 0 -6px 0 -26px;", "width: 32px; height: 32px; padding: 0; font-size: 0;"]) expect(menu, v).toContain(v);
+    // the tap area (an invisible ::after): 76x48 'Sign In', 44x48 icon, 41x48 at 322px and below; the same insets as the menu's
+    expect(CSS).toContain(`${MENU} a.rv-signin-btn::after,${PHA}{top:-10px;right:-6px;bottom:-10px;left:-10px}`);
+    expect(CSS).toContain(`@media (max-width:322px){${MENU} a.rv-signin-btn::after,${PHA}{left:-7px}}`);
+    for (const v of ['content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px;', "top: -10px; right: -6px; bottom: -10px; left: -10px;", "::after { left: -7px; }"]) expect(menu, v).toContain(v);
     // the icon is the same picture in both
     const icon = (t: string) => (/data:image\/svg\+xml,([^"]+)"/.exec(t) ?? [])[1];
     expect(icon(CSS)).toBeTruthy();

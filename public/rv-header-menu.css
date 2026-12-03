@@ -216,14 +216,21 @@
    Sign In sits in the empty space between the logo and the menu button (4px before the button, at least 6px after the logo):
    a short "Sign In" (fixed 70px) from 360px, a 32px person icon below 360px (the words stay for screen readers). Only the
    signed-out Sign In; the logo, the menu button, Contact Us and every width above 420px are untouched. The plugin (1.10.3) prints
-   the same rules on the website, for its own fallback Sign In too. */
+   the same rules on the website, for its own fallback Sign In too.
+   Touch area: an invisible ::after (part of the link, so a tap on it is a tap on Sign In) makes the tap area 48px tall, 76px wide
+   for "Sign In" and 44px wide for the icon, without changing how anything looks. (Its insets count from inside the 2px border.)
+   On the right it ends exactly where the menu button starts (it covers the 4px gap, never the button); on the left it stays
+   at least 1px after the logo. At 322px and below there are only 42-44px between the logo and the menu button, so the icon's
+   tap area is 41x48 there (1px clear of the logo) rather than reaching over it. */
 @media (max-width: 420px) {
   .rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -64px; padding: 0; }
-  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { position: relative; width: 70px; height: 40px; padding: 0 6px; font-size: 13px; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after { content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px; }
 }
 @media (max-width: 359px) {
   .rv-header-menu.rv-header-menu--phone:has(> a.rv-signin-btn) { margin: 0 -6px 0 -26px; }
   .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { width: 32px; height: 32px; padding: 0; font-size: 0; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after { top: -10px; right: -6px; bottom: -10px; left: -10px; }
   .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::before {
     content: "";
     width: 18px;
@@ -232,6 +239,9 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center / contain no-repeat;
   }
+}
+@media (max-width: 322px) {
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after { left: -7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
