@@ -1,0 +1,466 @@
+/*
+ * RoboValley Site Theme 1.0.0
+ *
+ * LIGHT = the site exactly as it is. Nothing in this file matches light, apart from the switch's own look (section 1).
+ * DARK  = html[data-rv-theme="dark"] only (set before paint by the plugin's early script). Every dark rule starts with it.
+ *
+ * Rules for this file: colours only (no size, spacing, layout, display or behaviour), no !important, re-point the site's own colour
+ * variables first, and add a scoped rule only where a plugin hard-codes a colour that would be unreadable on dark. Photos,
+ * illustrations, the logo, maps, videos and third-party form fields are left as they are.
+ *
+ * Dark palette (every text pair at WCAG AA or better; tests/site-theme-plugin.test.ts measures them):
+ *   page #0f1a17 · card #15231f · tint #1b2e27 · line #2b3f38 · text #e7efeb · headings #f1f6f3 · muted #a7bab2
+ *   brand text #6cc9a3 · links (Astra colour 0) #7fd14a, hover #9be06c · filled brand buttons keep #17694f with white text
+ *
+ * KEPT LIGHT IN DARK MODE (on purpose; see README.txt):
+ *   - the header bar: the logo image has the header's light green (#EAF7EB) baked in, so a dark bar would show it as a light box.
+ *     The header and the avatar menu get their dark styles in a follow-up after PR #115 (the Sign In colours are already set below);
+ *   - the RV Sector Bar (its tab and link greys are fixed with !important and can't be readable on dark);
+ *   - the "Contribute to this sector" button (white with green text, fixed with !important; readable on dark);
+ *   - form fields of other plugins and of the theme (inputs, selects, text areas keep today's colours);
+ *   - RV Listings cards, Find a Service, and the light chips and badges that carry their own dark text.
+ */
+
+/* ==== 1. The switch (the plugin's only markup), both themes =================================================================== */
+.rv-theme-switch {
+	position: fixed;
+	left: max(12px, env(safe-area-inset-left));
+	bottom: max(12px, env(safe-area-inset-bottom));
+	z-index: 99990;
+	display: flex;
+	gap: 2px;
+	margin: 0;
+	padding: 3px;
+	border: 1px solid #c9d4ce;
+	border-radius: 999px;
+	background: #ffffff;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+	font: 600 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Phones (narrower than 768px): where the switch sits. Position only (bottom / visibility); 768px and up stays as above.
+   - Default: 64px up, so at the very bottom of a page it clears the footer's centred "Copyright" line (whose top is 55px above
+     the screen's bottom edge) with an 8-10px gap.
+   - Cookie notice (SureCookie box, 20px above the bottom) open: just above it, 8px gap.
+   - Home story card (#rv-animation-card, 73px above the bottom, full width up to 560px) open: just above it, 8px gap.
+   - Both open, or no room left on a short screen (landscape; home's sticky 192px header): hidden until one of them closes.
+   Both boxes wrap their text, so they grow as the screen narrows; the offsets follow their measured heights (card 197 / 177.7 /
+   173.9 / 155.2px, notice 335.2 / 312.8 / 290.4px). A width between two measured ones takes the taller box. */
+@media (width < 768px) {
+	.rv-theme-switch {
+		bottom: max(64px, calc(env(safe-area-inset-bottom) + 12px));
+	}
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 319px;
+	}
+}
+@media (width < 630px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 341px;
+	}
+}
+@media (width < 346px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 364px;
+	}
+}
+@media (width < 561px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 237px;
+	}
+	html:has(.surecookie-public-banner):has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 381px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 255px;
+	}
+}
+@media (width < 328px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 259px;
+	}
+}
+@media (width < 321px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 278px;
+	}
+}
+@media (width < 768px) and (height < 424px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 768px) and (height < 616px) {
+	html:has(.surecookie-public-banner) body.robovalley-landing-page .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 561px) and (height < 530px) {
+	html:has(#rv-animation-card.rv-animation-show) body.robovalley-landing-page .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+
+.rv-theme-switch .rv-theme-switch__btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	box-shadow: none;
+	color: #15302a;
+	font: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+	cursor: pointer;
+}
+.rv-theme-switch .rv-theme-switch__btn:hover {
+	background: #e3ede7;
+	color: #15302a;
+}
+.rv-theme-switch .rv-theme-switch__btn[aria-pressed="true"] {
+	background: #17694f;
+	color: #ffffff;
+}
+.rv-theme-switch .rv-theme-switch__btn:focus {
+	outline: none;
+}
+.rv-theme-switch .rv-theme-switch__btn:focus-visible {
+	outline: 3px solid #e8a33a;
+	outline-offset: 1px;
+}
+.rv-theme-switch .rv-theme-switch__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+html[data-rv-theme="dark"] .rv-theme-switch {
+	border-color: #2b3f38;
+	background: #15231f;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+html[data-rv-theme="dark"] .rv-theme-switch .rv-theme-switch__btn {
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] .rv-theme-switch .rv-theme-switch__btn:hover {
+	background: #1b2e27;
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] .rv-theme-switch .rv-theme-switch__btn[aria-pressed="true"] {
+	background: #17694f;
+	color: #ffffff;
+}
+@media print {
+	.rv-theme-switch {
+		display: none;
+	}
+}
+
+/* ==== 2. The page and the theme's colours (Astra global colours 0-8, live roles) ============================================= */
+/* The page behind everything (the theme, the home page and the projects page paint body). */
+html[data-rv-theme="dark"] body {
+	background-color: #0f1a17;
+}
+
+/* Below the header: the content and the footer. Astra's colours by their live role: 0 links and accents, 1 hover, 2 headings,
+   3 body text (near-black today), 4 secondary background, 5 page background, 6 borders and subtle backgrounds, 7 the alternate
+   background (near-black today: it stays near-black), 8 extra text. Elementor's copies and the block editor's presets follow. */
+html[data-rv-theme="dark"] #content,
+html[data-rv-theme="dark"] #colophon {
+	--ast-global-color-0: #7fd14a;
+	--ast-global-color-1: #9be06c;
+	--ast-global-color-2: #f1f6f3;
+	--ast-global-color-3: #e7efeb;
+	--ast-global-color-4: #1b2e27;
+	--ast-global-color-5: #0f1a17;
+	--ast-global-color-6: #2b3f38;
+	--ast-global-color-7: #08110e;
+	--ast-global-color-8: #dfe9e4;
+	--ast-global-color-primary: var(--ast-global-color-5);
+	--ast-global-color-secondary: var(--ast-global-color-4);
+	--ast-global-color-alternate-background: var(--ast-global-color-7);
+	--ast-global-color-subtle-background: var(--ast-global-color-6);
+	--ast-bg-style-guide: var(--ast-global-color-secondary, var(--ast-global-color-5));
+	--ast-border-color: var(--ast-global-color-6);
+	--e-global-color-astglobalcolor0: #7fd14a;
+	--e-global-color-astglobalcolor1: #9be06c;
+	--e-global-color-astglobalcolor2: #f1f6f3;
+	--e-global-color-astglobalcolor3: #e7efeb;
+	--e-global-color-astglobalcolor4: #1b2e27;
+	--e-global-color-astglobalcolor5: #0f1a17;
+	--e-global-color-astglobalcolor6: #2b3f38;
+	--e-global-color-astglobalcolor7: #08110e;
+	--e-global-color-astglobalcolor8: #dfe9e4;
+	--wp--preset--color--ast-global-color-0: var(--ast-global-color-0);
+	--wp--preset--color--ast-global-color-1: var(--ast-global-color-1);
+	--wp--preset--color--ast-global-color-2: var(--ast-global-color-2);
+	--wp--preset--color--ast-global-color-3: var(--ast-global-color-3);
+	--wp--preset--color--ast-global-color-4: var(--ast-global-color-4);
+	--wp--preset--color--ast-global-color-5: var(--ast-global-color-5);
+	--wp--preset--color--ast-global-color-6: var(--ast-global-color-6);
+	--wp--preset--color--ast-global-color-7: var(--ast-global-color-7);
+	--wp--preset--color--ast-global-color-8: var(--ast-global-color-8);
+	color: var(--ast-global-color-3);
+}
+
+/* Kept as today, inside the dark content: the theme's filled buttons (colour 0 under white text) and every form field (the
+   theme's and other plugins' fields keep their light look; RoboValley's own fields are styled further down). */
+html[data-rv-theme="dark"] :is(#content, #colophon) :is(.wp-block-button:not(.is-style-outline) .wp-block-button__link, .ast-button, .ast-custom-button, .wp-block-search__button, .wp-block-file__button, .search-submit, input[type="submit"], input[type="button"], input[type="reset"], button),
+html[data-rv-theme="dark"] :is(#content, #colophon) :is(input, select, textarea) {
+	--ast-global-color-0: #377a00;
+	--ast-global-color-1: #2f6a00;
+	--ast-global-color-2: #151716;
+	--ast-global-color-3: #012104;
+	--ast-global-color-4: #eaf7eb;
+	--ast-global-color-5: #ffffff;
+	--ast-global-color-6: #d0ebcf;
+	--ast-global-color-7: #011502;
+	--ast-global-color-8: #222222;
+	--ast-border-color: var(--ast-global-color-6);
+	--e-global-color-astglobalcolor0: #377a00;
+	--e-global-color-astglobalcolor1: #2f6a00;
+	--e-global-color-astglobalcolor3: #012104;
+	--e-global-color-astglobalcolor5: #ffffff;
+}
+html[data-rv-theme="dark"] :is(#content, #colophon) ::selection {
+	color: #0f1a17;
+}
+
+/* Sign In (PR #115 makes its colours these variables). The header stays light for now, so these are today's colours: the
+   follow-up after #115 changes only these values when the header turns dark. Size, padding and margins are never touched. */
+html[data-rv-theme="dark"] {
+	--rv-signin-color: var(--ast-global-color-0, #377a00);
+	--rv-signin-bg: transparent;
+	--rv-signin-border: var(--ast-global-color-0, #377a00);
+	--rv-signin-hover-color: #ffffff;
+	--rv-signin-hover-bg: var(--ast-global-color-1, #2f6a00);
+}
+
+/* ==== 3. RoboValley Landing: the home page (--rh-*) =========================================================================== */
+html[data-rv-theme="dark"] body.robovalley-landing-page .robovalley-home {
+	--rh-bg: #0f1a17;
+	--rh-surface: #15231f;
+	--rh-tint: #1b2e27;
+	--rh-fg: #e7efeb;
+	--rh-muted: #a7bab2;
+	--rh-line: #2b3f38;
+	--rh-brand: #6cc9a3;
+	--rh-ill-bg: #1b2e27;
+	--rh-ill-grid: rgba(108, 201, 163, 0.08);
+	--rh-z1: #8fbbe8;
+	--rh-z2: #f2a27f;
+	--rh-z3: #bfa6ea;
+	--rh-z4: #b0d67a;
+	--rh-z5: #f29ab8;
+	--rh-z6: #6cc9a3;
+}
+/* where the brand colour is a fill under white text it stays the brand green */
+html[data-rv-theme="dark"] body.robovalley-landing-page .robovalley-home :is(.robovalley-btn--primary .elementor-button, .robovalley-button--primary, .robovalley-status, .robovalley-mcard-head, .robovalley-mono .elementor-heading-title, .robovalley-form button.wpforms-submit, .robovalley-cm-stem, .robovalley-cm-row, .robovalley-cm-cell) {
+	--rh-brand: #17694f;
+}
+
+/* ==== 4. RoboValley Projects: the catalogue (--rvp-*) ======================================================================== */
+html[data-rv-theme="dark"] :is(.rvp-page, .rvp-modal-root) {
+	--rvp-bg: #0f1a17;
+	--rvp-surface: #15231f;
+	--rvp-tint: #1b2e27;
+	--rvp-fg: #e7efeb;
+	--rvp-muted: #a7bab2;
+	--rvp-line: #2b3f38;
+	--rvp-brand: #6cc9a3;
+	--rvp-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+html[data-rv-theme="dark"] :is(.rvp-btn-primary, .rvp-check input:checked + .rvp-check-box, .rvp-tab[aria-selected="true"]) {
+	--rvp-brand: #17694f;
+}
+html[data-rv-theme="dark"] .rvp-search {
+	background: #15231f;
+}
+html[data-rv-theme="dark"] .rvp-check-box {
+	background: #0f1a17;
+}
+html[data-rv-theme="dark"] .rvp-modal-root .rvp-modal-close:hover {
+	background: #1b2e27;
+}
+
+/* ==== 5. RoboValley Contribution: the Contribute form (.rv-c2), field errors, sector pages ================================== */
+html[data-rv-theme="dark"] .rv-c2 {
+	--ink: #e7efeb;
+	--muted: #a7bab2;
+	--line: #2b3f38;
+	--green: #6cc9a3;
+	--pale: #1b2e27;
+	background: #0f1a17;
+}
+html[data-rv-theme="dark"] .rv-c2 :is(form, aside, .picker-panel) {
+	background: #15231f;
+}
+html[data-rv-theme="dark"] .rv-c2 :is(input, select, textarea) {
+	border-color: #5f7d72;
+	background: #0f1a17;
+}
+/* The form's native radios and check boxes: drawn white they read as "already chosen" on a dark card. Only these two
+   controls, only in this plugin's own forms; every other field (text, select, file, third-party forms) keeps its look. */
+html[data-rv-theme="dark"] :is(.rv-c2, .rv-rt) input:is([type="radio"], [type="checkbox"]) {
+	color-scheme: dark;
+}
+html[data-rv-theme="dark"] .rv-c2 .picker-toggle {
+	border-color: #5f7d72;
+}
+/* :where() keeps this at the plugin's own ".rv-c2 button" weight, so its primary and "go" buttons keep their fills */
+:where(html[data-rv-theme="dark"]) .rv-c2 button {
+	background: #15231f;
+}
+html[data-rv-theme="dark"] .rv-c2 button.primary {
+	--green: #11634d;
+}
+html[data-rv-theme="dark"] .rv-c2 :focus-visible {
+	outline-color: #7fd0e8;
+}
+html[data-rv-theme="dark"] form.rv-err-scope {
+	--rv-err: #ff9a8f;
+	--rv-err-bg: rgba(255, 154, 143, 0.12);
+}
+
+/* the sector page's own blocks (rv-sector.css: generic variable names, so only inside .rv-sector-page) */
+html[data-rv-theme="dark"] .rv-sector-page {
+	--fg: #e7efeb;
+	--muted: #a7bab2;
+	--surface: #15231f;
+	--line: #2b3f38;
+	--navy: #6cc9a3;
+	--rv-sector-bar-bg: #0f1a17;
+}
+html[data-rv-theme="dark"] .rv-sector-title {
+	color: #f1f6f3;
+}
+
+/* the robot-type card .rv-rt (RoboValley Contribution and RV Sector Bar): dark card; the active chip and the primary action keep
+   their own colours (fixed with !important in RV Sector Bar), the coloured top edge stays */
+html[data-rv-theme="dark"] .rv-rt {
+	border-right-color: #2b3f38;
+	border-bottom-color: #2b3f38;
+	border-left-color: #2b3f38;
+	background: #15231f;
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] .rv-rt :is(.rv-rt-chip, button.rv-rt-chip):not(.is-active) {
+	border-color: #3d544b;
+	background: #1b2e27;
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] .rv-rt .rv-rt-chip:not(.is-active):hover {
+	border-color: #a7bab2;
+}
+html[data-rv-theme="dark"] .rv-rt-placeholder {
+	border-color: #3d544b;
+	background: #1b2e27;
+	color: #a7bab2;
+}
+html[data-rv-theme="dark"] .rv-rt-placeholder span {
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] :is(.rv-rt-empty, .rv-rt-help) {
+	color: #a7bab2;
+}
+html[data-rv-theme="dark"] .rv-rt-callout strong {
+	color: #6cc9a3;
+}
+html[data-rv-theme="dark"] .rv-rt-actions {
+	border-top-color: #2b3f38;
+}
+html[data-rv-theme="dark"] .rv-rt-act:not(.is-primary) {
+	border-color: #a7bab2;
+	background: #15231f;
+	color: #e7efeb;
+}
+html[data-rv-theme="dark"] .rv-rt-act:not(.is-primary):hover {
+	background: #1b2e27;
+}
+html[data-rv-theme="dark"] .rv-rt-act:not(.is-primary) .rv-rt-lock {
+	background: #1b2e27;
+	color: #a7bab2;
+}
+html[data-rv-theme="dark"] .rv-rt-add {
+	background: #15231f;
+}
+
+/* ==== 6. The home page's story animation (--rv-animation-*) ================================================================== */
+html[data-rv-theme="dark"] .rv-animation-root {
+	--rv-animation-surface: #15231f;
+	--rv-animation-fg: #e7efeb;
+	--rv-animation-muted: #a7bab2;
+	--rv-animation-line: #2b3f38;
+	--rv-animation-brand: #6cc9a3;
+	--rv-animation-twist: #f0b46a;
+}
+
+/* ==== 7. The Community page (--rvc-*, the site's Additional CSS) ============================================================== */
+html[data-rv-theme="dark"] .rv-community {
+	--rvc-ink: #e7efeb;
+	--rvc-muted: #a7bab2;
+	--rvc-line: #2b3f38;
+	--rvc-surface: #15231f;
+	--rvc-brand: #6cc9a3;
+	--rvc-soft: #1b2e27;
+	--rvc-grey: #1f272e;
+	--rvc-grey-line: #3a4550;
+	--rvc-grey-ink: #d5dde6;
+	--rvc-blue: #16243a;
+	--rvc-blue-line: #2f4a6e;
+	--rvc-blue-ink: #a9c4f5;
+}
+html[data-rv-theme="dark"] .rv-community .rv-tone-grey .rv-ct {
+	background: #2c3640;
+}
+html[data-rv-theme="dark"] .rv-community .rv-tone-blue .rv-ct {
+	background: #1f3352;
+}
+
+/* ==== 8. RV Web Page Patterns (--rvv-*) ======================================================================================= */
+html[data-rv-theme="dark"] :is(.rvv-page, .rvv-section) {
+	--rvv-ink: #f1f6f3;
+	--rvv-text: #e7efeb;
+	--rvv-muted: #a7bab2;
+	--rvv-line: #2b3f38;
+	--rvv-surface: #15231f;
+	--rvv-soft: #1b2638;
+	--rvv-tint: #1b2e27;
+	--rvv-blue: #8fb6f0;
+	--rvv-green: #6cc9a3;
+	--rvv-green-bg: #1d3a2e;
+}
+/* filled buttons keep their blue under white text (RV Web Page Patterns fixes both with !important) */
+html[data-rv-theme="dark"] .rvv-section .wp-block-button:not(.is-style-outline) .wp-block-button__link {
+	--rvv-blue: #1f5fbf;
+}
+
+/* ==== 9. RV Listings: the empty-list note; the white cards and the light notes keep dark text ================================ */
+html[data-rv-theme="dark"] .rvl-empty {
+	color: #a7bab2;
+}
+html[data-rv-theme="dark"] :is(.rvl-card, .rvl-details, .rvl-ok, .rvl-limit) {
+	color: #1f2937;
+}
+
+/* ==== 10. Contact Form 7: the error under a field (the fields themselves are left as they are) ================================ */
+html[data-rv-theme="dark"] .wpcf7 .wpcf7-not-valid-tip:not(.use-floating-validation-tip *) {
+	color: #ff9a8f;
+}
+
+/* ==== 11. Find a Service (--rv-fas-*): kept light as one block (its boxes are white by fixed colours) ========================= */
+html[data-rv-theme="dark"] .rv-fas {
+	background-color: var(--rv-fas-bg, #f5f4ef);
+}
