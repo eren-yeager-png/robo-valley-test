@@ -102,8 +102,8 @@ CHANGELOG
          the phone Sign In (this fallback and the RoboValley menu's own) takes no width in the theme's header row and sits between
          the logo and the menu button: a short "Sign In" from 360px, a person icon below. The header fits the screen exactly from
          320px up; the logo, the menu button and "Contact Us" are untouched. An invisible tap area makes it easy to tap without
-         changing how it looks: 76x48px for "Sign In", 44x48px for the icon (41x48px at 322px and below, the room there is), ending
-         where the menu button starts and never over the logo. The sector pages' script and stylesheet are
+         changing how it looks: 76x48px for "Sign In", 44x48px for the icon, ending where the menu button starts (never over it);
+         clear of the logo from 323px up, over the logo's last 2px at 320px (1px at 321px). The sector pages' script and stylesheet are
          unchanged: one "Contribute to this sector", next to the heading. Purge LiteSpeed (Purge All) after uploading.
   1.10.2 Long text stays inside its box: a long word, a photo's file name, a link or an email address wraps onto the next line instead
          of sticking out of its card, field, table cell or dialog, on the website's contribution screens (Community Ideas and the portal

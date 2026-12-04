@@ -454,10 +454,12 @@ describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", 
     expect(CSS).toMatch(/::before\{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url\("data:image\/svg\+xml,[^"']+"\) center\/contain no-repeat;mask:/);
     const menu = read("public/rv-header-menu.css");
     for (const v of ["margin: 0 -6px 0 -64px;", "width: 70px; height: 40px; padding: 0 6px; font-size: 13px;", "margin: 0 -6px 0 -26px;", "width: 32px; height: 32px; padding: 0; font-size: 0;"]) expect(menu, v).toContain(v);
-    // the tap area (an invisible ::after): 76x48 'Sign In', 44x48 icon, 41x48 at 322px and below; the same insets as the menu's
+    // the tap area (an invisible ::after): 76x48 'Sign In', 44x48 icon (also at 320-322px, owner 12-2026); the same insets as the menu's
     expect(CSS).toContain(`${MENU} a.rv-signin-btn::after,${PHA}{top:-10px;right:-6px;bottom:-10px;left:-10px}`);
-    expect(CSS).toContain(`@media (max-width:322px){${MENU} a.rv-signin-btn::after,${PHA}{left:-7px}}`);
-    for (const v of ['content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px;', "top: -10px; right: -6px; bottom: -10px; left: -10px;", "::after { left: -7px; }"]) expect(menu, v).toContain(v);
+    expect(CSS).not.toMatch(/@media \(max-width:3(?:[0-4]\d|5[0-8])px\)/);
+    expect(CSS.match(/::after\{/g)).toHaveLength(2);
+    for (const v of ['content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px;', "top: -10px; right: -6px; bottom: -10px; left: -10px;"]) expect(menu, v).toContain(v);
+    expect(menu).not.toContain("::after { left:");
     // the icon is the same picture in both
     const icon = (t: string) => (/data:image\/svg\+xml,([^"]+)"/.exec(t) ?? [])[1];
     expect(icon(CSS)).toBeTruthy();

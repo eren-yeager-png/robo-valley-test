@@ -355,7 +355,7 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(css).not.toMatch(/@media \(max-width: 400px\)/);
   });
 
-  it("12-2026: the phone Sign In's tap area is at least 44px where there is room (an invisible ::after, so nothing looks different): 76x48 'Sign In', 44x48 icon, 41x48 at 322px and below; never over the menu button or the logo", () => {
+  it("12-2026: the phone Sign In's tap area is at least 44x44 at every phone width (an invisible ::after, so nothing looks different): 76x48 'Sign In', 44x48 icon (also at 320-322px); never over the menu button", () => {
     const css = readFileSync("public/rv-header-menu.css", "utf8").replace(/\r\n/g, "\n");
     const block = (q: string) => { const i = css.indexOf(`@media (max-width: ${q}) {\n`); expect(i, q).toBeGreaterThan(0); return css.slice(i, css.indexOf("\n}\n", i)); };
     const AFTER = ".rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after";
@@ -363,8 +363,10 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     expect(block("420px")).toContain(`${AFTER} { content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px; }`);
     // the icon: 32x32 -> (28 + 6 + 10) x (28 + 10 + 10) = 44x48
     expect(block("359px")).toContain(`${AFTER} { top: -10px; right: -6px; bottom: -10px; left: -10px; }`);
-    // 322px and below: only 42-44px between the logo and the menu button; the left edge stays 1px clear of the logo
-    expect(block("322px")).toContain(`${AFTER} { left: -7px; }`);
+    // 320-322px (owner, 12-2026: at least 44x44 there): no narrower override, so the icon keeps 44x48 and reaches over the logo's
+    // last 2px at 320px (1px at 321px) instead of over the menu button; nothing else changes the ::after below 359px
+    expect(css).not.toMatch(/@media \(max-width: 3(?:[0-4]\d|5[0-8])px\)/);
+    expect([...css.matchAll(/a\.rv-signin-btn::after \{/g)]).toHaveLength(2);
     // invisible: no background, border, shadow or content on the ::after
     for (const m of css.matchAll(/a\.rv-signin-btn::after \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/background|border|shadow|content: "[^"]/);
   });

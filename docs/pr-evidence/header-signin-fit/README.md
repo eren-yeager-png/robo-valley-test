@@ -43,9 +43,15 @@ taps at the edges, with the header menu, with plugin 1.10.3's style, and with it
 |---|---|---|---|---|
 | 360-420 | 76x48 (e.g. 360: x 215-291, y 16-64) | 209 | where the tap area ends (360: 291) | none |
 | 323-359 | 44x48 (e.g. 323: x 210-254) | 209 | where the tap area ends (323: 254) | none |
-| 320-322 | 41x48 (320: x 210-251), all the room left between the logo and the menu button, less 1px | 209 | 251 | none |
+| 320-322 | 44x48 (320: x 207-251, 321: x 208-252, 322: x 209-253) | 209 | where the tap area ends (320: 251) | logo: last 2px at 320, last 1px at 321, touching at 322; menu button: none |
 | 421 and up | unchanged (421-544: 92x42, 768: 96x44, desktop 102x49 like "Contact Us") | - | - | none |
 
-At every width and in all three cases: a tap on the menu button's first pixel opened the menu, a tap on Sign In's last pixel
-went to Sign In, and a tap on the logo's last pixel went to the logo. Nothing moved: the logo, the menu button, Sign In and the
+At every width and in all three cases: a tap on the menu button's first pixel opened the menu and a tap on Sign In's last pixel
+went to Sign In. From 323px up a tap on the logo's last pixel went to the logo.
+
+At 320-322px there are only 42-44px between the logo and the menu button. The owner asked for at least 44x44 there (12-2026),
+without covering the menu button or changing the look, so the icon keeps its 44x48 tap area and reaches over the logo instead:
+its last 2px at 320px and its last 1px at 321px go to Sign In; at 322px it touches the logo (a touch on the logo's last pixel goes to the
+logo; a mouse click on its right 3/4 goes to Sign In). Making it 42x48 and touching the logo at 320px was measured too: the same
+mouse click on the logo's last pixel went to Sign In, so it gave no cleaner edge than 44x48. Nothing moved: the logo, the menu button, Sign In and the
 cookie notice have the same positions as before.
