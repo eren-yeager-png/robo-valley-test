@@ -3,6 +3,7 @@
 // never cached, it has no WordPress tables or roles, uninstall keeps everything. And the CURRENT form (rv-contribution-v2) is untouched.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 
 const DIR = "frontend/wordpress/plugins/robovalley-contribution/";
@@ -328,13 +329,15 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
   });
 });
 
-describe("1.10.0 / 1.10.1 / 1.10.2: the header account menu on every page of the website (Part A of the header brief)", () => {
-  it("the version is 1.10.2 in the header and in the constant (1.10.1 on top of 1.9.1, plus the shared text-wrapping rules)", () => {
-    expect(PHP).toMatch(/^ \* Version: 1\.10\.2$/m);
-    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.2';");
+describe("1.10.0 to 1.10.3: the header account menu on every page of the website (Part A of the header brief)", () => {
+  it("the version is 1.10.3 in the header, the constant and the README (1.10.2 plus a Sign In that can never go missing)", () => {
+    expect(PHP).toMatch(/^ \* Version: 1\.10\.3$/m);
+    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.3';");
+    expect(read(DIR + "README.txt")).toMatch(/^RoboValley Contribution - WordPress plugin, version 1\.10\.3\n[\s\S]*\n {2}1\.10\.3 The header Sign In can never go missing\./);
   });
   it("loads the app's shared rv-header-menu.js on every front-end page: from the app address, with the plugin's version, deferred, in the footer", () => {
-    expect(code).toMatch(/function rv_contrib_header_menu_on\(\) \{\s*return '' !== rv_contrib_app_url\(\) && ! is_admin\(\) && ! \( function_exists\( 'is_customize_preview' \) && is_customize_preview\(\) \);/);
+    // 1.10.3: only with a usable app address (set, and not this website's own); see the 1.10.3 tests below
+    expect(code).toMatch(/function rv_contrib_header_menu_on\(\) \{\s*return '' === rv_contrib_app_url_problem\(\) && ! is_admin\(\) && ! \( function_exists\( 'is_customize_preview' \) && is_customize_preview\(\) \);/);
     expect(code).toContain("wp_enqueue_script( 'rv-header-menu', $app . '/rv-header-menu.js', array(), RV_CONTRIB_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );");
     // its own address for the script, should an optimiser rewrite the tag
     expect(code).toContain("wp_add_inline_script( 'rv-header-menu', 'window.RVHeaderMenuApp = ' . wp_json_encode( $app ) . ';', 'before' );");
@@ -344,13 +347,139 @@ describe("1.10.0 / 1.10.1 / 1.10.2: the header account menu on every page of the
     expect(code).toContain(`'<script data-no-optimize="1" data-no-defer="1" data-cfasync="false"'`);
   });
   it("hides the theme's old account widget from the first paint (the script then takes it out); nothing without the app address", () => {
-    expect(code).toContain(String.raw`echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}</style>' . "\n";`);
+    // 1.10.3: the same style also carries the fallback Sign In's look
+    expect(code).toContain(String.raw`echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}' . RV_CONTRIB_SIGNIN_FALLBACK_CSS . '</style>' . "\n";`);
     expect(code).toMatch(/'wp_head',\s*function \(\) \{\s*if \( rv_contrib_header_menu_on\(\) \) \{/);
   });
   it("the menu script itself draws the Sign In button and the avatar (public/rv-header-menu.js 1.2.0), never the plugin's PHP", () => {
     const menu = read("public/rv-header-menu.js");
     expect(menu).toContain('var VERSION = "1.2.0";');
     expect(menu).toContain('el("a", "rv-signin-btn", "Sign In")');
-    expect(code).not.toMatch(/rv-signin-btn|rv-hm-/);
+    // the PHP never draws it; since 1.10.3 it only sizes it on small phones, inside the fallback's stylesheet (the one place it is named)
+    const css = (/const RV_CONTRIB_SIGNIN_FALLBACK_CSS = ([\s\S]*?);\n/.exec(code) ?? [])[0] ?? "";
+    expect(css).toContain("a.rv-signin-btn");
+    expect(code.replace(css, "")).not.toMatch(/rv-signin-btn|rv-hm-/);
+  });
+});
+
+describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", () => {
+  const JS = (/const RV_CONTRIB_SIGNIN_FALLBACK_JS = <<<'JS'\n([\s\S]*?)\nJS;/.exec(PHP) ?? [])[1] ?? "";
+  const CSS = ((/const RV_CONTRIB_SIGNIN_FALLBACK_CSS = ([\s\S]*?);\n/.exec(code) ?? [])[1] ?? "").replace(/'\s*\.\s*'/g, "").replace(/^'|'$/g, "");
+  // Astra's header as the website has it: the old account widget inside "HTML 1", the Contact Us button, the phone header's menu button
+  const HEADER = `<header id="masthead" class="site-header">
+    <div class="ast-builder-grid-row"><div class="site-header-section">
+      <div class="site-header-focus-item ast-header-html-1"><div class="rv-account-corner"><a class="rv-account-link rv-login" href="/old-login">Sign In</a></div></div>
+      <div class="ast-header-button-1"><a class="ast-custom-button-link" href="/contact-us/"><div class="ast-custom-button">Contact Us</div></a></div>
+    </div></div>
+    <div id="ast-mobile-header"><div class="ast-builder-grid-row"><div class="site-header-section">
+      <div class="ast-builder-layout-element" data-section="section-header-mobile-trigger"><button class="menu-toggle">Menu</button></div>
+    </div></div></div>
+  </header><main>page</main>`;
+  const page = (app = "https://app.example.test", url = "https://site.example.test/automotive-mobility/?sector=automotive-mobility&utm_source=x") => {
+    const dom = new JSDOM(`<!doctype html><html><head></head><body>${HEADER}</body></html>`, { url, runScripts: "outside-only" });
+    const win = dom.window; // jsdom's own window type (Event, document, dispatchEvent)
+    const w = win as unknown as { eval: (s: string) => unknown; RVHeaderMenuApp?: string; setTimeout: unknown }; // what the fallback reads
+    const timers: Array<() => void> = [];
+    w.setTimeout = (f: () => void) => { timers.push(f); return timers.length; };
+    w.RVHeaderMenuApp = app;
+    w.eval(JS);
+    const d = win.document;
+    const script = d.createElement("script"); script.id = "rv-header-menu-js"; d.body.appendChild(script); // the app's script tag
+    return {
+      d,
+      fail: () => script.dispatchEvent(new win.Event("error")), // it could not be loaded (404, network, blocked)
+      loaded: () => { win.dispatchEvent(new win.Event("load")); timers.splice(0).forEach((f) => f()); }, // the page loaded; 2 s later
+      links: () => [...d.querySelectorAll("a.rv-signin-fallback")] as HTMLAnchorElement[],
+    };
+  };
+  const back = (u: string) => "https://app.example.test/login?returnTo=" + encodeURIComponent(u);
+
+  it("is printed just before the app's header script (and marked like it, so optimisers leave it alone)", () => {
+    expect(JS.length).toBeGreaterThan(500);
+    expect(code).toContain("wp_add_inline_script( 'rv-header-menu', RV_CONTRIB_SIGNIN_FALLBACK_JS, 'before' );");
+  });
+  it("the header script does not load: a plain Sign In takes the menu's place, after the HTML 1 item and before the phone menu button", () => {
+    const p = page(); p.fail();
+    const [desk, phone] = p.links();
+    expect(p.links()).toHaveLength(2);
+    expect(desk.previousElementSibling?.classList.contains("ast-header-html-1")).toBe(true);
+    expect(phone.nextElementSibling?.getAttribute("data-section")).toBe("section-header-mobile-trigger");
+    expect(phone.classList.contains("rv-signin-fallback--phone")).toBe(true);
+    for (const a of p.links()) {
+      expect(a.textContent).toBe("Sign In");
+      expect(a.href).toBe(back("https://site.example.test/automotive-mobility/?sector=automotive-mobility"));
+    }
+    expect(p.d.documentElement.getAttribute("data-rv-signin-fallback")).toBe("shown");
+  });
+  it("the script loads but draws no menu: the same, two seconds after the page loaded; and never twice", () => {
+    const p = page(); p.loaded();
+    expect(p.links()).toHaveLength(2);
+    p.fail(); p.loaded();
+    expect(p.links()).toHaveLength(2);
+  });
+  it("the menu is there: nothing is added (the menu's own Sign In or avatar stays the only one)", () => {
+    const p = page();
+    p.d.querySelector(".site-header-section")!.insertAdjacentHTML("beforeend", '<div class="rv-header-menu rv-header-menu--site"></div>');
+    p.loaded(); p.fail();
+    expect(p.links()).toHaveLength(0);
+  });
+  it("the way back keeps only ?sector= (and &robot= with one sector), like the menu's own Sign In; nothing at all without an app address", () => {
+    const p = page("https://app.example.test", "https://site.example.test/contribute-now/?sector=agriculture-dairy&robot=milking-robots&x=1"); p.fail();
+    expect(p.links()[0].href).toBe(back("https://site.example.test/contribute-now/?sector=agriculture-dairy&robot=milking-robots"));
+    const q = page("https://app.example.test", "https://site.example.test/robots-by-sector/?sector=Not%20Valid"); q.fail();
+    expect(q.links()[0].href).toBe(back("https://site.example.test/robots-by-sector/"));
+    const none = page(""); none.fail(); none.loaded();
+    expect(none.links()).toHaveLength(0);
+  });
+  it("looks like the menu's own Sign In (the theme's Contact Us button, transparent, colours as CSS variables), sized down at Astra's 921px and 544px steps", () => {
+    for (const rule of ["padding:12px 24px", "border:2px solid var(--rv-signin-border,var(--ast-global-color-0,#377a00))", "border-radius:5px", "background:var(--rv-signin-bg,transparent)",
+      "color:var(--rv-signin-color,var(--ast-global-color-0,#377a00))", 'font-family:"Rubik",sans-serif', "font-size:16px", "font-weight:500", "line-height:1.3", "text-transform:capitalize", "white-space:nowrap",
+      "color:var(--rv-signin-hover-color,#fff);background:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00))"]) expect(CSS).toContain(rule);
+    expect(CSS).toContain("@media (max-width:921px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 24px;font-size:14px}}");
+    expect(CSS).toContain("@media (max-width:544px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 22px;font-size:14px}}");
+    expect(CSS).not.toMatch(/background:#fff/); // no white fill (white is only the hover text and the focus ring's inner edge)
+    // the same numbers as the menu's button (public/rv-header-menu.css)
+    expect(read("public/rv-header-menu.css").replace(/\r\n/g, "\n")).toMatch(/padding: 12px 24px;\n {2}border: 2px solid var\(--rv-signin-border, var\(--ast-global-color-0, #377a00\)\);\n {2}border-radius: 5px;\n {2}background: var\(--rv-signin-bg, transparent\);/);
+    // its selectors: the fallback's own class, or the menu's own phone Sign In; never the logo, the row, the menu button or Contact Us
+    const selectors = [...CSS.matchAll(/(?:^|[{}])([^{}@]+)\{/g)].flatMap((m) => m[1].split(","));
+    expect(selectors.length).toBeGreaterThan(8);
+    expect(selectors.filter((s) => !/a\.rv-signin-fallback/.test(s) && !s.startsWith("#masthead .rv-header-menu.rv-header-menu--phone"))).toEqual([]);
+    expect(CSS).not.toMatch(/site-branding|custom-logo|ast-builder-grid-row|menu-toggle|ast-custom-button/);
+  });
+  it("small phones (420px and below): the phone Sign In (the fallback's and, on the website, the menu's own) takes no width in the header row: a 70px 'Sign In' from 360px, a 32px icon below; the same numbers as public/rv-header-menu.css", () => {
+    const PH = "#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback", MENU = "#masthead .rv-header-menu.rv-header-menu--phone";
+    const PHA = "#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after";
+    expect(CSS).toContain(`@media (max-width:420px){${MENU}:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}${MENU} a.rv-signin-btn,${PH}{position:relative;width:70px;height:40px;padding:0 6px;font-size:13px}${MENU} a.rv-signin-btn::after,${PHA}{content:"";position:absolute;top:-6px;right:-6px;bottom:-6px;left:-4px}${PH}{margin:0 -6px 0 -64px}}`);
+    expect(CSS).toContain(`@media (max-width:359px){${MENU}:has(>a.rv-signin-btn),${PH}{margin:0 -6px 0 -26px}${MENU} a.rv-signin-btn,${PH}{width:32px;height:32px;padding:0;font-size:0}`);
+    expect(CSS).toMatch(/::before\{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url\("data:image\/svg\+xml,[^"']+"\) center\/contain no-repeat;mask:/);
+    const menu = read("public/rv-header-menu.css");
+    for (const v of ["margin: 0 -6px 0 -64px;", "width: 70px; height: 40px; padding: 0 6px; font-size: 13px;", "margin: 0 -6px 0 -26px;", "width: 32px; height: 32px; padding: 0; font-size: 0;"]) expect(menu, v).toContain(v);
+    // the tap area (an invisible ::after): 76x48 'Sign In', 44x48 icon (also at 320-322px, owner 12-2026); the same insets as the menu's
+    expect(CSS).toContain(`${MENU} a.rv-signin-btn::after,${PHA}{top:-10px;right:-6px;bottom:-10px;left:-10px}`);
+    expect(CSS).not.toMatch(/@media \(max-width:3(?:[0-4]\d|5[0-8])px\)/);
+    expect(CSS.match(/::after\{/g)).toHaveLength(2);
+    for (const v of ['content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px;', "top: -10px; right: -6px; bottom: -10px; left: -10px;"]) expect(menu, v).toContain(v);
+    expect(menu).not.toContain("::after { left:");
+    // the icon is the same picture in both
+    const icon = (t: string) => (/data:image\/svg\+xml,([^"]+)"/.exec(t) ?? [])[1];
+    expect(icon(CSS)).toBeTruthy();
+    expect(icon(CSS)).toBe(icon(menu));
+  });
+  it("only with a usable app address: when it is missing or this website's own domain (with or without www.), no header script and no hidden theme control", () => {
+    expect(code).toMatch(/function rv_contrib_host\( \$url \) \{\s*\$h = strtolower\( \(string\) wp_parse_url\( \(string\) \$url, PHP_URL_HOST \) \);\s*return 0 === strpos\( \$h, 'www\.' \) \? substr\( \$h, 4 \) : \$h;/);
+    expect(code).toMatch(/function rv_contrib_app_url_problem\(\) \{\s*\$app = rv_contrib_app_url\(\);\s*if \( '' === \$app \) \{\s*return 'missing';\s*\}\s*return rv_contrib_host\( \$app \) === rv_contrib_host\( home_url\( '\/' \) \) \? 'website' : '';/);
+    // the header script and the early style (which hides the theme's control) both depend on rv_contrib_header_menu_on()
+    expect(code).toMatch(/'wp_enqueue_scripts',\s*function \(\) \{\s*if \( ! rv_contrib_header_menu_on\(\) \) \{\s*return;/);
+    expect(code).toMatch(/'wp_head',\s*function \(\) \{\s*if \( rv_contrib_header_menu_on\(\) \) \{/);
+  });
+  it("warns administrators only, in wp-admin, with the value to set and the line for wp-config.php; visitors never see it", () => {
+    const at = code.indexOf("$problem = rv_contrib_app_url_problem();");
+    const notice = code.slice(code.lastIndexOf("'admin_notices'", at), at + 1800);
+    expect(notice).toMatch(/^'admin_notices',\s*function \(\) \{\s*if \( ! current_user_can\( 'manage_options' \) \) \{\s*return;/);
+    expect(notice).toContain("It must be the RoboValley app\\'s own address: expected %2$s. Set it in wp-config.php: %3$s then purge the page cache (LiteSpeed: Purge All).");
+    expect(notice).toContain(`"define( 'RV_CONTRIBUTION_APP_URL', '" . $expected . "' );"`);
+    expect(notice).toContain("echo '<div class=\"notice notice-error\" id=\"rv-contrib-app-url-notice\"><p>' . esc_html( $text ) . '</p></div>';");
+    expect(code).toMatch(/function rv_contrib_expected_app_url\(\) \{[\s\S]*?apply_filters\( 'robovalley_api_base', get_option\( 'robovalley_api_base', '' \) \)[\s\S]*?return 'https:\/\/app\.' \. \$site;/);
+    expect((code.match(/rv-contrib-app-url-notice/g) ?? []).length).toBe(1); // printed nowhere else, so never on the website's pages
   });
 });
