@@ -11,6 +11,13 @@ A dark theme for the website, with an Auto / Light / Dark switch at the bottom l
   Customizer preview, in feeds or in embeds.
 - The app (the member portal) is a separate site and is not affected. It keeps following the device setting.
 
+Where the switch sits on phones (narrower than 768px; 768px and up it is always 12px from the bottom left):
+- 64px up, clear of the footer's "Copyright" line at the very bottom of a page.
+- While the cookie notice (SureCookie) is open: just above it. While the home page's story card is open: just above it.
+- While both are open, or on a screen too short to fit it above them (e.g. a phone held sideways): hidden until one closes.
+  The offsets follow the notice's and the card's measured heights; if their text or design changes, recheck them (the tests
+  in tests/site-theme-plugin.test.ts list the heights).
+
 
 INSTALL
 -------

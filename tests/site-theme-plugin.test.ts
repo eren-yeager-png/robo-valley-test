@@ -55,7 +55,9 @@ const contrast = (a: string, b: string) => {
 
 describe("site theme plugin: scope", () => {
   const all = rules(css);
-  const isSwitch = (sel: string) => sel.split(",").every((s) => s.trim().startsWith(".rv-theme-switch") || s.includes(`${DARK} .rv-theme-switch`));
+  // the switch's own rules: its look, its dark look, and its phone position (html:has(<cookie notice | story card>) ... .rv-theme-switch)
+  const PLACE = /^html(:has\((\.surecookie-public-banner|#rv-animation-card\.rv-animation-show)\))+( body\.robovalley-landing-page)? \.rv-theme-switch$/;
+  const isSwitch = (sel: string) => sel.split(",").every((s) => s.trim().startsWith(".rv-theme-switch") || s.includes(`${DARK} .rv-theme-switch`) || PLACE.test(s.trim()));
 
   it("has no !important anywhere", () => {
     expect(stripComments(css)).not.toMatch(/!important/i);
@@ -83,10 +85,37 @@ describe("site theme plugin: scope", () => {
     }
   });
 
-  it("the only @media is print, for the switch", () => {
-    const medias = [...new Set(all.map((r) => r.media).filter(Boolean))];
-    expect(medias).toEqual(["@media print"]);
-    expect(all.filter((r) => r.media).every((r) => r.selector === ".rv-theme-switch")).toBe(true);
+  it("the only @media blocks are print and the switch's phone position (narrower than 768px): switch only, position only", () => {
+    for (const r of all.filter((x) => x.media)) {
+      if (r.media === "@media print") { expect(r.selector).toBe(".rv-theme-switch"); continue; }
+      const w = r.media.match(/^@media \(width < (\d+)px\)( and \(height < (\d+)px\))?$/);
+      expect(w, r.media).not.toBeNull();
+      expect(Number(w![1]), r.media).toBeLessThanOrEqual(768); // 768px and up: never touched
+      expect(r.selector === ".rv-theme-switch" || PLACE.test(r.selector), r.selector).toBe(true);
+      for (const d of r.decls) expect(d, r.selector).toMatch(/^(bottom: (max\(64px, calc\(env\(safe-area-inset-bottom\) \+ 12px\)\)|\d+px)|visibility: hidden)$/);
+    }
+  });
+
+  it("phones: the switch clears the copyright line, and sits 8px or more above the cookie notice and the story card", () => {
+    // Measured (headless Edge, the real SureCookie 1.6.1 box and story card): [width range, box height]; the box's bottom edge
+    // is 20px (notice) / 73px (card) above the screen's bottom edge. A width between two measured ones takes the taller box.
+    const notice: [number, number, number][] = [[320, 345, 335.2], [346, 629, 312.8], [630, 767, 290.4]];
+    const card: [number, number, number][] = [[320, 320, 197], [321, 327, 177.7], [328, 380, 173.9], [381, 560, 155.2]];
+    const ph = rules(css).filter((r) => r.media.startsWith("@media (width <") && !r.media.includes("height"));
+    const offset = (w: number, test: (sel: string) => boolean) => {
+      let v = 0; // the rule that applies at width w: the last one in the file whose "width < N" includes w
+      for (const r of ph) if (w < Number(r.media.match(/width < (\d+)px/)![1]) && test(r.selector)) { const d = r.decls.find((x) => /^bottom: \d+px$/.test(x)); if (d) v = Number(d.match(/(\d+)px/)![1]); }
+      return v;
+    };
+    const onlyNotice = (s: string) => s === "html:has(.surecookie-public-banner) .rv-theme-switch";
+    const onlyCard = (s: string) => s === "html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch";
+    for (const [a, b, h] of notice) for (const w of [a, b]) expect(offset(w, onlyNotice) - (20 + h), `notice at ${w}px`).toBeGreaterThanOrEqual(8);
+    for (const [a, b, h] of card) for (const w of [a, b]) expect(offset(w, onlyCard) - (73 + h), `card at ${w}px`).toBeGreaterThanOrEqual(8);
+    expect(offset(561, onlyCard), "from 561px the card sits on the right, clear of the switch").toBe(0);
+    // default: the switch's lower edge 64px above the bottom edge; the copyright line's top is 55px above it -> a 9px gap
+    expect(css).toContain("bottom: max(64px, calc(env(safe-area-inset-bottom) + 12px));");
+    const hide = rules(css).filter((r) => r.decls.includes("visibility: hidden")).map((r) => `${r.media} ${r.selector}`);
+    expect(hide).toContain("@media (width < 561px) html:has(.surecookie-public-banner):has(#rv-animation-card.rv-animation-show) .rv-theme-switch");
   });
 
   it("re-points the site's own variables: Astra 0-8, Elementor's copies, --rh, --rvp, the Contribute form, --rvc, --rv-animation, --rvv", () => {

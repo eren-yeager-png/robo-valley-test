@@ -37,6 +37,72 @@
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 	font: 600 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+/* Phones (narrower than 768px): where the switch sits. Position only (bottom / visibility); 768px and up stays as above.
+   - Default: 64px up, so at the very bottom of a page it clears the footer's centred "Copyright" line (whose top is 55px above
+     the screen's bottom edge) with an 8-10px gap.
+   - Cookie notice (SureCookie box, 20px above the bottom) open: just above it, 8px gap.
+   - Home story card (#rv-animation-card, 73px above the bottom, full width up to 560px) open: just above it, 8px gap.
+   - Both open, or no room left on a short screen (landscape; home's sticky 192px header): hidden until one of them closes.
+   Both boxes wrap their text, so they grow as the screen narrows; the offsets follow their measured heights (card 197 / 177.7 /
+   173.9 / 155.2px, notice 335.2 / 312.8 / 290.4px). A width between two measured ones takes the taller box. */
+@media (width < 768px) {
+	.rv-theme-switch {
+		bottom: max(64px, calc(env(safe-area-inset-bottom) + 12px));
+	}
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 319px;
+	}
+}
+@media (width < 630px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 341px;
+	}
+}
+@media (width < 346px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		bottom: 364px;
+	}
+}
+@media (width < 561px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 237px;
+	}
+	html:has(.surecookie-public-banner):has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 381px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 255px;
+	}
+}
+@media (width < 328px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 259px;
+	}
+}
+@media (width < 321px) {
+	html:has(#rv-animation-card.rv-animation-show) .rv-theme-switch {
+		bottom: 278px;
+	}
+}
+@media (width < 768px) and (height < 424px) {
+	html:has(.surecookie-public-banner) .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 768px) and (height < 616px) {
+	html:has(.surecookie-public-banner) body.robovalley-landing-page .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+@media (width < 561px) and (height < 530px) {
+	html:has(#rv-animation-card.rv-animation-show) body.robovalley-landing-page .rv-theme-switch {
+		visibility: hidden;
+	}
+}
+
 .rv-theme-switch .rv-theme-switch__btn {
 	position: relative;
 	display: inline-flex;
