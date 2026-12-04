@@ -29,7 +29,8 @@ import { NextRequest } from "next/server";
 
 const SECRET = "unit-test-secret-unit-test-secret-1234";
 const signIn = (id: string, role = "admin") => { m.cookie = createSessionToken({ id, role }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token; };
-const html = async (node: Promise<React.ReactElement | null> | React.ReactElement | null) => renderToStaticMarkup((await node) as React.ReactElement);
+// <wbr/> marks where Users & Roles may break an email ("a@<wbr/>example.<wbr/>com"); the checks below read the text a person sees
+const html = async (node: Promise<React.ReactElement | null> | React.ReactElement | null) => renderToStaticMarkup((await node) as React.ReactElement).replace(/<wbr\/>/g, "");
 const chartData = (h: string, label: string) => {
   const tag = h.match(new RegExp(`<figure[^>]*aria-label="${label}[^"]*"[^>]*>`))?.[0] ?? "";
   return JSON.parse((tag.match(/data-json="([^"]*)"/)?.[1] ?? "[]").replace(/&quot;/g, '"')) as Record<string, number | string>[];

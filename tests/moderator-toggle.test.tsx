@@ -22,7 +22,8 @@ import { moderatorFlags, recentModeratorChanges, setModerator } from "../src/lib
 const SECRET = "unit-test-secret-unit-test-secret-1234";
 const tokenFor = (id: string, role: string) => createSessionToken({ id, role }, false, Date.now(), { SESSION_SECRET: SECRET } as never).token;
 const q = (sql: string, p: unknown[] = []) => testDb().raw.query(sql, p);
-const page = async () => renderToStaticMarkup((await UsersPage()) as React.ReactElement);
+// <wbr/> marks where the page may break an email ("ann@<wbr/>example.<wbr/>com"); the checks read the text a person sees
+const page = async () => renderToStaticMarkup((await UsersPage()) as React.ReactElement).replace(/<wbr\/>/g, "");
 let admin: { id: string }, ann: { id: string }, bob: { id: string };
 
 beforeEach(async () => {
@@ -58,7 +59,7 @@ describe("the Users page with migration 015", () => {
     expect((await setModerator(pool as never, Number(admin.id), Number(bob.id), true)).ok).toBe(true);
     const h = await page();
     expect(h).toContain("Remove moderator flag from Bob Sample");
-    expect(h).toMatch(/adm-pill">Moderator</);
+    expect(h).toMatch(/adm-pill">Yes</); // the pill under the "Moderator" heading says Yes or No
     expect(h).toContain("Make a moderator: Ann Sample");
   });
 
