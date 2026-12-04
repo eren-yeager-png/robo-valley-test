@@ -78,7 +78,7 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
                 <ModeratorSectors userId={u.id} name={u.name} sectors={sectorChoices} current={perSector.map.get(u.id) ?? []} />
               )}
             </td>
-          )}<td className="cell-wrap adm-uemail"><EmailText email={u.email} /></td><td className="adm-urole"><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}>{u.roleLabel}</span></td><JoinedCell iso={u.joined} /><td className="adm-uview"><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
+          )}<td className="cell-wrap adm-uemail"><EmailText email={u.email} /></td><td className="adm-urole"><span className={"adm-pill" + (u.role === "admin" ? " warn" : "")}><RoleText label={u.roleLabel} /></span></td><JoinedCell iso={u.joined} /><td className="adm-uview"><a className="btn" href={`/admin/users/${u.id}/view`} aria-label={`View as ${u.name}`}>View as</a></td>
           <VerificationCell state={verified.map.get(u.id) ?? ""} /></tr>
         ))} />
       {mods.ready && changes.length > 0 && (
@@ -101,6 +101,15 @@ export default async function UsersPage({ searchParams }: { searchParams?: Promi
 function EmailText({ email }: { email: string }) {
   const parts = email.split(/(?<=[@._+-])/);
   return <>{parts.map((p, i) => <Fragment key={i}>{i > 0 && <wbr />}{p}</Fragment>)}</>;
+}
+
+/** A role's name that may wrap only at its spaces (so after " / " too), never inside a hyphenated word: "in-charge" stays whole
+ *  instead of "in-" / "charge". Each hyphenated word sits in a no-wrap span; a span adds no character, so the role reads and copies
+ *  exactly as it is. */
+function RoleText({ label }: { label: string }) {
+  // "Teacher / lab in-charge" -> ["Teacher / lab ", "in-charge", ""]: the odd pieces are the hyphenated words
+  const parts = label.split(/(?<=^|\s)(\S*-\S*)(?=\s|$)/);
+  return <>{parts.map((p, i) => (i % 2 ? <span key={i} className="adm-nobr">{p}</span> : p && <Fragment key={i}>{p}</Fragment>))}</>;
 }
 
 /** "Joined" as two pieces, the date and the time ("2026-12-02" "07:17 UTC"), each kept on one line. With room (1366px) the cell

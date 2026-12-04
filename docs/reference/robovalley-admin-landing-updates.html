@@ -418,6 +418,9 @@ video {
 .rv .moderator-cell>*{flex-shrink:0}
 .rv .moderator-toggle .adm-sub{width:0;min-width:100%;margin:6px 0 0;white-space:normal}
 .rv .adm-table td.col-moderator{min-width:230px;vertical-align:middle}
+/* A role pill wraps only at its spaces (so after " / " too): a hyphenated word such as "in-charge" stays whole, never "in-" / "charge"
+   (users/page.tsx RoleText; the span adds no character, so the role copies as it is). */
+.rv .adm-table td.adm-urole .adm-nobr{white-space:nowrap}
 @media (min-width:768px) and (max-width:1279.98px){.rv .adm-table td.col-moderator .moderator-cell .btn{font-size:12px;padding:6px 12px}}
 /* From 1280px the table fits its card. The Role cell asks for the one-line width of the longest role ("3D printing / fabrication
    service"), like Joined above, so with room (1366px and up) a role stays on one line; only when the table would not fit its card

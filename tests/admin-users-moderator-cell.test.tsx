@@ -70,6 +70,22 @@ describe("Users & Roles: the Moderator cell is one row, the pill then the button
   });
 });
 
+describe("Users & Roles: a role pill never splits a hyphenated word (owner, 04-12-2026)", () => {
+  it("wraps 'in-charge' in a no-wrap span; the rest of the role stays plain text that may wrap at its spaces", async () => {
+    const h = await raw();
+    expect(h.match(/<td class="adm-urole"><span class="adm-pill">Teacher \/ lab <span class="adm-nobr">in-charge<\/span><\/span><\/td>/g)).toHaveLength(2);
+    expect(h).toContain('<td class="adm-urole"><span class="adm-pill warn">Administrator</span></td>'); // no hyphen: unchanged markup
+    expect(CSS).toContain(".rv .adm-table td.adm-urole .adm-nobr{white-space:nowrap}");
+  });
+
+  it("copies as the same plain text: no added characters (soft hyphen, no-break hyphen, joiners, zero-width spaces)", async () => {
+    const pills = [...(await raw()).matchAll(/<td class="adm-urole"><span class="adm-pill[^"]*">([\s\S]*?)<\/span><\/td>/g)].map((m) => m[1]);
+    const text = pills.map((p) => p.replace(/<[^>]+>/g, ""));
+    expect(text.sort()).toEqual(["Administrator", "Teacher / lab in-charge", "Teacher / lab in-charge"]);
+    for (const t of text) expect(t).not.toMatch(/[­‑⁠​-‍﻿]|&[#\w]+;|<!--/);
+  });
+});
+
 describe("Users & Roles: the Moderator column's CSS", () => {
   it("one flex row, 8px gap, never wrapped, neither child shrinks; the column at least 230px", () => {
     expect(CSS).toContain(".rv .moderator-cell{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap}");
@@ -110,5 +126,6 @@ describe("Users & Roles: the Moderator column's CSS", () => {
   it("is this page's alone: the new classes are used by the Users page, its toggle and admin.css only", () => {
     expect(filesUsing("src", "moderator-cell").sort()).toEqual(["src/app/admin/_components/ModeratorToggle.tsx", "src/app/admin/admin.css"]);
     expect(filesUsing("src", "adm-urow").sort()).toEqual(["src/app/admin/admin.css", "src/app/admin/users/page.tsx"]);
+    expect(filesUsing("src", "adm-nobr").sort()).toEqual(["src/app/admin/admin.css", "src/app/admin/users/page.tsx"]);
   });
 });
