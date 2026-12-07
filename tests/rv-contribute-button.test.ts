@@ -72,8 +72,10 @@ describe("Contribution button mu-plugin", () => {
     expect(rules).toHaveLength(2);
     expect(rules[1]).toBe("#ast-desktop-header .ast-builder-grid-row-container.ast-container:has(.rv-sector-bar){max-width:none!important;width:auto!important;margin-left:max(20px,calc((100% - 1080px) / 2))!important;margin-right:0!important}");
     // the same left edge as the site's frame (max-width 1080px, width calc(100% - 40px), centred): max(20px, (100% - 1080px) / 2)
-    expect(rules[1]).toContain(":has(.rv-sector-bar){");
-    expect(rules[1]).not.toMatch(/overflow|display|grid|flex|padding|@media|nav|\.rv-sector-bar\{/);
+    const [selector, declarations] = rules[1].split("{");
+    expect(selector.endsWith(":has(.rv-sector-bar)")).toBe(true);
+    // only the frame's width and side margins change: no overflow, layout, padding or media rules
+    expect(declarations).not.toMatch(/overflow|display|grid|flex|padding|@media/);
   });
   it("1.3.0 (#118): the fit style prints on every front-end page, also where the button is hidden (administrators, Contact Us)", () => {
     const at = php.indexOf("rv-sector-bar-fit-css");
