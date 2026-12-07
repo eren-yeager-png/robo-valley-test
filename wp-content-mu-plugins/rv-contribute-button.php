@@ -3,6 +3,7 @@
  * Plugin Name: RoboValley Contribution button
  * Description: Adds the "Contribution" button to the right end of the Robots by Sector / RoboValley Directory bar (rv-sector-bar 2.0.0). Does not edit that plugin.
  * Version: 1.3.0
+ * Built from commit: e90447d6b68661de7daafe70d32be188c842dde5
  *
  * Settings (optional, in wp-config.php):
  *   define( 'RV_CONTRIBUTE_URL', 'https://techytree.in/contribute-now/' ); // where the button goes (default: /contribute-now/ on this site)
