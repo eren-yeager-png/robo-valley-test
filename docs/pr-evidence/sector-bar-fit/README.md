@@ -23,7 +23,7 @@ Live site, signed out, GET requests only, our own headless Edge. The two rules w
 | Contact Us (no button), with 1.3.0 | 0px | 0px | 0px | 0px | 0px | 0px | 0px | 0px | 0px | 0px | 0px |
 
 
-The bar is hidden at 922px and below (phone header), so those widths are 0 before and after.
+At 922px and below the phone header shows its own copy of the bar. 1.3.0 does not change it: same position and width, same button, 0 page scroll before and after (measured by the reviewer). The per-width table below covers the desktop header's bar only, which is hidden at those widths.
 
 ## The bar itself
 
