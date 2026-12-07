@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution button
  * Description: Adds the "Contribution" button to the right end of the Robots by Sector / RoboValley Directory bar (rv-sector-bar 2.0.0). Does not edit that plugin.
- * Version: 1.2.0
+ * Version: 1.3.0
  *
  * Settings (optional, in wp-config.php):
  *   define( 'RV_CONTRIBUTE_URL', 'https://techytree.in/contribute-now/' ); // where the button goes (default: /contribute-now/ on this site)
@@ -13,6 +13,14 @@
  * How it hooks in: rv-sector-bar prints its bar only through the [rv_sector_bar] shortcode, as
  * <nav class="rv-sector-bar" id="rv-sector-bar"> .rv-fixed (the two tabs), one .rv-group per tab, then </nav>.
  * The filter below adds the button as the last child of that nav, so it is outside .rv-fixed and there is exactly one per bar.
+ *
+ * Since 1.3.0 (issue #118): the bar no longer makes the page scroll sideways (live: 14px on the home page and 27px on a sector page
+ * at a 1280px window, about 200px at 1024px). Two rules, both only where the header holds the bar (:has(.rv-sector-bar)):
+ *  - min-width:0 on the four wrappers around the bar, so the bar can be narrower than its links on one line and scroll inside itself;
+ *  - the header row that holds the bar keeps its left edge on the site's 1080px frame but may reach the window's right edge.
+ * Wide windows (1366px and up) look exactly as before: the bar still runs past the 1080px frame to its natural width. Narrower
+ * windows: the bar stops at the window edge and scrolls inside itself. Printed on every page that can show the bar (also for
+ * administrators and on Contact Us, where the button is hidden). Nothing else changes.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -81,6 +89,33 @@ add_action(
 			. '.rv-sector-bar .rv-contribute-btn{flex:0 0 auto;position:sticky;right:0;z-index:2}'
 			. '@media (max-width:720px){.rv-contribute-btn{min-height:44px}.rv-sector-bar .rv-contribute-btn{right:8px}}'
 			. '@media (prefers-reduced-motion:reduce){.rv-contribute-btn{transition:none}.rv-contribute-btn:hover{transform:none}}'
+			. '</style>' . "\n";
+	},
+	99
+);
+
+/*
+ * 1.3.0 (issue #118): the page never scrolls sideways because of the bar.
+ * 1) Astra's header row (.ast-builder-grid-row, a grid with auto columns) holds the bar in .site-header-section >
+ *    .ast-builder-layout-element > .ast-header-html > .ast-builder-html-element > nav.rv-sector-bar; each of those four is a flex
+ *    item whose minimum width is its content's, so the whole bar on one line. min-width:0, only on wrappers that hold the bar, lets
+ *    them be narrower; the bar then scrolls inside itself as it already does on phones.
+ * 2) The site's Additional CSS puts every desktop header row in a 1080px frame (max-width:1080px; width:calc(100% - 40px), centred,
+ *    all !important). The bar has always been wider than that frame and ran past its right edge; with 1) alone it would be cut to
+ *    the frame on every desktop. So the row that holds the bar keeps the frame's left edge (the same max(20px, (100% - 1080px) / 2))
+ *    but may reach the window's right edge. !important only because the frame rule uses it; the logo/menu row does not match.
+ *    If the site's frame width (1080px) or side margin (20px) ever changes, change them here too.
+ * Printed on every front-end page, whether or not the button shows.
+ */
+add_action(
+	'wp_head',
+	function () {
+		if ( is_admin() || is_feed() ) {
+			return;
+		}
+		echo '<style id="rv-sector-bar-fit-css">'
+			. '.site-header-section:has(.rv-sector-bar),.site-header-section>.ast-builder-layout-element:has(.rv-sector-bar),.ast-header-html:has(.rv-sector-bar),.ast-builder-html-element:has(.rv-sector-bar){min-width:0}'
+			. '#ast-desktop-header .ast-builder-grid-row-container.ast-container:has(.rv-sector-bar){max-width:none!important;width:auto!important;margin-left:max(20px,calc((100% - 1080px) / 2))!important;margin-right:0!important}'
 			. '</style>' . "\n";
 	},
 	99

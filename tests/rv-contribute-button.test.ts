@@ -49,11 +49,42 @@ describe("Contribution button mu-plugin", () => {
   it("shows only once RV_CONTRIBUTE_PUBLIC is true and never to WordPress administrators (1.2.0), never on Contact Us, URL from RV_CONTRIBUTE_URL (default /contribute-now/)", () => {
     expect(php).toContain("$show   = $public && ! current_user_can( 'manage_options' );");
     expect(php).not.toContain("$public || current_user_can");
-    expect(php).toContain(" * Version: 1.2.0");
+    expect(php).toContain(" * Version: 1.3.0"); // 1.3.0 adds only the bar-fit style (#118); 1.2.0 hid the button from administrators
     expect(php).toContain("RV_CONTRIBUTE_PUBLIC");
     expect(php).toContain("array( 'contact-us', 'contact' )");
     expect(php).toContain("RV_CONTRIBUTE_URL");
     expect(php).toContain("home_url( '/contribute-now/' )");
+  });
+  // the two rules exactly as measured on the live site (owner's option B): the bar scrolls inside itself instead of widening the page
+  const fitCss = () => {
+    const at = php.indexOf('<style id="rv-sector-bar-fit-css">');
+    const block = php.slice(at, php.indexOf("'</style>'", at));
+    return [...block.matchAll(/\.\s*'([^']*)'/g)].map((m) => m[1]);
+  };
+  it("1.3.0 (#118): the four Astra wrappers that hold the bar get min-width:0, and nothing else", () => {
+    const [wrappers] = fitCss();
+    expect(wrappers).toBe(".site-header-section:has(.rv-sector-bar),.site-header-section>.ast-builder-layout-element:has(.rv-sector-bar),.ast-header-html:has(.rv-sector-bar),.ast-builder-html-element:has(.rv-sector-bar){min-width:0}");
+    expect(wrappers.replace(/\{min-width:0\}$/, "").split(",").every((sel) => sel.endsWith(":has(.rv-sector-bar)"))).toBe(true);
+    expect(wrappers).not.toMatch(/overflow|max-width|display|grid|flex|!important|@media/);
+  });
+  it("1.3.0 (#118): only the header row that holds the bar may reach the window edge; its left edge stays on the 1080px frame", () => {
+    const rules = fitCss();
+    expect(rules).toHaveLength(2);
+    expect(rules[1]).toBe("#ast-desktop-header .ast-builder-grid-row-container.ast-container:has(.rv-sector-bar){max-width:none!important;width:auto!important;margin-left:max(20px,calc((100% - 1080px) / 2))!important;margin-right:0!important}");
+    // the same left edge as the site's frame (max-width 1080px, width calc(100% - 40px), centred): max(20px, (100% - 1080px) / 2)
+    expect(rules[1]).toContain(":has(.rv-sector-bar){");
+    expect(rules[1]).not.toMatch(/overflow|display|grid|flex|padding|@media|nav|\.rv-sector-bar\{/);
+  });
+  it("1.3.0 (#118): the fit style prints on every front-end page, also where the button is hidden (administrators, Contact Us)", () => {
+    const at = php.indexOf("rv-sector-bar-fit-css");
+    const block = php.slice(php.lastIndexOf("add_action(", at), at);
+    expect(block).toContain("if ( is_admin() || is_feed() ) {");
+    expect(block).not.toContain("rv_contribute_visible()");
+    expect(php.match(/rv-sector-bar-fit-css/g)?.length).toBe(1);
+  });
+  it("1.3.0 (#118): the button's own style still prints only when the button can show", () => {
+    const at = php.indexOf('<style id="rv-contribute-btn-css">');
+    expect(php.slice(php.lastIndexOf("add_action(", at), at)).toContain("if ( ! rv_contribute_visible() ) {");
   });
   it("makes no network or storage calls and edits no other plugin", () => {
     expect(php).not.toMatch(/fetch\(|XMLHttpRequest|localStorage|wp_remote_|update_option|file_put_contents/);
