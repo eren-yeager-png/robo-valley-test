@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.10.3
+RoboValley Contribution - WordPress plugin, version 1.10.4
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -92,6 +92,9 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.10.4 Phones 421-544px wide: the phone Sign In (the fallback's and the RoboValley menu's own) keeps the theme's 92x42px button,
+         and an invisible tap area makes it 48px tall (92x48px) without changing how anything looks. It grows only up and down, so
+         it never reaches the logo or the menu button. Nothing else changes. Purge LiteSpeed (Purge All) after uploading.
   1.10.3 The header Sign In can never go missing. (1) The RoboValley header menu is used only with a usable app address: when
          RV_CONTRIBUTION_APP_URL (or the robovalley_api_base option) is missing or is this website's own address, the theme's own
          account control stays as it was, and administrators (only them, in wp-admin) get a warning with the value to set, e.g.

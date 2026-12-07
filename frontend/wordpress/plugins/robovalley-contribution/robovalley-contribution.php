@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.10.3
+ * Version: 1.10.4
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.10.3';
+const RV_CONTRIB_VERSION = '1.10.4';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
@@ -493,13 +493,17 @@ JS;
  *  theme's row then fits the screen exactly; the logo, the menu button and Contact Us are untouched, and so is every width above 420px.
  *  Touch area: an invisible ::after makes the tap area 48px tall, 76px wide for "Sign In" and 44px for the icon. It ends where the
  *  menu button starts and never covers the button; nothing looks different. From 323px up it stays clear of the logo; at 320-322px
- *  (only 42-44px between the logo and the menu button) the icon's 44px reach over the logo's last 2px at 320px, 1px at 321px. */
+ *  (only 42-44px between the logo and the menu button) the icon's 44px reach over the logo's last 2px at 320px, 1px at 321px.
+ *  1.10.4: from 421px to 544px the phone Sign In keeps the theme's 92x42 button; its invisible ::after makes the tap area 48px tall
+ *  (3px above and below the button, its sides on the button's), so it never reaches the logo or the menu button and nothing looks
+ *  different. */
 const RV_CONTRIB_SIGNIN_FALLBACK_CSS = '#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{display:inline-flex;align-items:center;justify-content:center;align-self:center;margin:0 0 0 12px;padding:12px 24px;border:2px solid var(--rv-signin-border,var(--ast-global-color-0,#377a00));border-radius:5px;background:var(--rv-signin-bg,transparent);color:var(--rv-signin-color,var(--ast-global-color-0,#377a00));font-family:"Rubik",sans-serif;font-size:16px;font-weight:500;line-height:1.3;letter-spacing:0;text-transform:capitalize;text-decoration:none;white-space:nowrap;box-shadow:none;transition:all .2s linear}'
 	. '#masthead a.rv-signin-fallback:hover,a.rv-signin-fallback.rv-signin-fallback:hover{color:var(--rv-signin-hover-color,#fff);background:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00));border-color:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00))}'
 	. '#masthead a.rv-signin-fallback:focus-visible,a.rv-signin-fallback.rv-signin-fallback:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(55,122,0,.6)}'
 	. '#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 6px 0 0}'
 	. '@media (max-width:921px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 24px;font-size:14px}}'
 	. '@media (max-width:544px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 22px;font-size:14px}}'
+	. '@media (min-width:421px) and (max-width:544px){#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{position:relative}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{content:"";position:absolute;top:-5px;right:-2px;bottom:-5px;left:-2px}}'
 	. '@media (max-width:420px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{position:relative;width:70px;height:40px;padding:0 6px;font-size:13px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{content:"";position:absolute;top:-6px;right:-6px;bottom:-6px;left:-4px}#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -64px}}'
 	. '@media (max-width:359px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn),#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -26px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{width:32px;height:32px;padding:0;font-size:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{top:-10px;right:-6px;bottom:-10px;left:-10px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::before,#masthead a.rv-signin-fallback--phone::before,a.rv-signin-fallback--phone.rv-signin-fallback::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat}}';
 add_action(

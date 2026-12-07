@@ -329,11 +329,11 @@ describe("1.8.0: every contribute button goes through the app, which routes by r
   });
 });
 
-describe("1.10.0 to 1.10.3: the header account menu on every page of the website (Part A of the header brief)", () => {
-  it("the version is 1.10.3 in the header, the constant and the README (1.10.2 plus a Sign In that can never go missing)", () => {
-    expect(PHP).toMatch(/^ \* Version: 1\.10\.3$/m);
-    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.3';");
-    expect(read(DIR + "README.txt")).toMatch(/^RoboValley Contribution - WordPress plugin, version 1\.10\.3\n[\s\S]*\n {2}1\.10\.3 The header Sign In can never go missing\./);
+describe("1.10.0 to 1.10.4: the header account menu on every page of the website (Part A of the header brief)", () => {
+  it("the version is 1.10.4 in the header, the constant and the README (1.10.3 plus a 48px tall Sign In tap area at 421-544px)", () => {
+    expect(PHP).toMatch(/^ \* Version: 1\.10\.4$/m);
+    expect(code).toContain("const RV_CONTRIB_VERSION = '1.10.4';");
+    expect(read(DIR + "README.txt")).toMatch(/^RoboValley Contribution - WordPress plugin, version 1\.10\.4\n[\s\S]*\n {2}1\.10\.4 Phones 421-544px wide: [\s\S]*\n {2}1\.10\.3 The header Sign In can never go missing\./);
   });
   it("loads the app's shared rv-header-menu.js on every front-end page: from the app address, with the plugin's version, deferred, in the footer", () => {
     // 1.10.3: only with a usable app address (set, and not this website's own); see the 1.10.3 tests below
@@ -457,9 +457,14 @@ describe("1.10.3: the header Sign In can never go missing (owner, 03-12-2026)", 
     // the tap area (an invisible ::after): 76x48 'Sign In', 44x48 icon (also at 320-322px, owner 12-2026); the same insets as the menu's
     expect(CSS).toContain(`${MENU} a.rv-signin-btn::after,${PHA}{top:-10px;right:-6px;bottom:-10px;left:-10px}`);
     expect(CSS).not.toMatch(/@media \(max-width:3(?:[0-4]\d|5[0-8])px\)/);
-    expect(CSS.match(/::after\{/g)).toHaveLength(2);
+    expect(CSS.match(/::after\{/g)).toHaveLength(3);
     for (const v of ['content: ""; position: absolute; top: -6px; right: -6px; bottom: -6px; left: -4px;', "top: -10px; right: -6px; bottom: -10px; left: -10px;"]) expect(menu, v).toContain(v);
     expect(menu).not.toContain("::after { left:");
+    // 1.10.4 (#119): 421-544px keeps the theme's 92x42 button; the ::after adds 3px above and below (48px tall) with its sides on the
+    // button's, so it never reaches the logo or the menu button; the same insets as the menu's own (public/rv-header-menu.css)
+    expect(CSS).toContain(`@media (min-width:421px) and (max-width:544px){${MENU} a.rv-signin-btn,${PH}{position:relative}${MENU} a.rv-signin-btn::after,${PHA}{content:"";position:absolute;top:-5px;right:-2px;bottom:-5px;left:-2px}}`);
+    expect(menu).toContain("@media (min-width: 421px) and (max-width: 544px) {");
+    expect(menu).toContain('a.rv-signin-btn::after { content: ""; position: absolute; top: -5px; right: -2px; bottom: -5px; left: -2px; }');
     // the icon is the same picture in both
     const icon = (t: string) => (/data:image\/svg\+xml,([^"]+)"/.exec(t) ?? [])[1];
     expect(icon(CSS)).toBeTruthy();

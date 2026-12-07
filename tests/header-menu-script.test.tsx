@@ -366,7 +366,14 @@ describe("on techytree.in (one <script> tag from the app)", () => {
     // 320-322px (owner, 12-2026: at least 44x44 there): no narrower override, so the icon keeps 44x48 and reaches over the logo's
     // last 2px at 320px (1px at 321px) instead of over the menu button; nothing else changes the ::after below 359px
     expect(css).not.toMatch(/@media \(max-width: 3(?:[0-4]\d|5[0-8])px\)/);
-    expect([...css.matchAll(/a\.rv-signin-btn::after \{/g)]).toHaveLength(2);
+    expect([...css.matchAll(/a\.rv-signin-btn::after \{/g)]).toHaveLength(3);
+    // #119: 421-544px, the theme's 92x42 button: 3px above and below it (38 + 5 + 5 = 48 from inside the border), its sides on the
+    // button's (-2px = the border), so it grows only up and down and never reaches the logo or the menu button
+    const at = css.indexOf("@media (min-width: 421px) and (max-width: 544px) {\n");
+    expect(at).toBeGreaterThan(0);
+    const mid = css.slice(at, css.indexOf("\n}\n", at));
+    expect(mid).toContain(".rv-header-menu.rv-header-menu--phone a.rv-signin-btn { position: relative; }");
+    expect(mid).toContain(`${AFTER} { content: ""; position: absolute; top: -5px; right: -2px; bottom: -5px; left: -2px; }`);
     // invisible: no background, border, shadow or content on the ::after
     for (const m of css.matchAll(/a\.rv-signin-btn::after \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/background|border|shadow|content: "[^"]/);
   });
