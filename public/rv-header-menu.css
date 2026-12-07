@@ -210,6 +210,16 @@
 .rv-header-menu.rv-header-menu--site { margin-left: 12px; }
 .rv-header-menu.rv-header-menu--phone { margin: 0 6px 0 0; }
 
+/* 12-2026 (#119): phones 421-544px wide. The phone Sign In keeps the theme's button size there (92x42: 10px 22px padding, 14px text),
+   2px under the 44px minimum height. An invisible ::after (part of the link, so a tap on it is a tap on Sign In) makes the tap area
+   48px tall without changing how anything looks: 3px above and below the button, its sides exactly on the button's (insets count
+   from inside the 2px border: -5px and -2px). It grows only up and down, inside the theme's phone header row where nothing else is,
+   so it never reaches the logo or the menu button. The plugin (1.10.4) prints the same rule on the website, for its own fallback Sign In too. */
+@media (min-width: 421px) and (max-width: 544px) {
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn { position: relative; }
+  .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after { content: ""; position: absolute; top: -5px; right: -2px; bottom: -5px; left: -2px; }
+}
+
 /* 12-2026: small phones (420px wide and below). The theme's phone header row (logo 185px, menu button 55px, 20px gap, 24px sides)
    leaves no room for a full Sign In below 416px; it would widen the row past the screen and phones zoom out. So the phone Sign In
    takes NO width in the row (its negative margins equal its width): the theme's own row fits the screen exactly, unchanged, and
