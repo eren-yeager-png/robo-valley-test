@@ -46,7 +46,13 @@ describe("B3: the .rv-rt block", () => {
       let t = read(f).replace(/\/\*[\s\S]*?\*\//g, ""); // rules, not mentions in comments
       if (f.replace(/\\/g, "/").endsWith("robovalley-site-theme/assets/site-theme.css")) {
         t = t.replace(darkRule, (rule, body: string) => {
-          if (!/\.rv-rt\b/.test(rule.slice(0, rule.indexOf("{")))) return rule;
+          const selector = rule.slice(0, rule.indexOf("{"));
+          if (!/\.rv-rt\b/.test(selector)) return rule;
+          // every selector in the list must be dark-scoped: split on commas outside :is(...) / [...] and check each part
+          const parts: string[] = []; let depth = 0, cur = "";
+          for (const ch of selector) { if ("([".includes(ch)) depth++; if (")]".includes(ch)) depth--; if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch; }
+          parts.push(cur);
+          if (!parts.every((p) => p.trim().startsWith('html[data-rv-theme="dark"]'))) return rule; // left in, so the check below fails
           darkRtRules++;
           for (const decl of body.split(";").map((d) => d.trim()).filter(Boolean)) expect(decl.split(":")[0].trim(), rule).toMatch(COLOURS_ONLY);
           return "";
