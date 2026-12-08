@@ -1,4 +1,4 @@
-RoboValley Contribution - WordPress plugin, version 1.10.2
+RoboValley Contribution - WordPress plugin, version 1.10.4
 
 WHAT IT IS
 The website part of the Contribution Publishing Workflow: the "Share Your Idea" form and the public "Community Ideas" page.
@@ -92,6 +92,22 @@ UNINSTALL
   options removed. Pages are never deleted automatically.
 
 CHANGELOG
+  1.10.4 Phones 421-544px wide: the phone Sign In (the fallback's and the RoboValley menu's own) keeps the theme's 92x42px button,
+         and an invisible tap area makes it 48px tall (92x48px) without changing how anything looks. It grows only up and down, so
+         it never reaches the logo or the menu button. Nothing else changes. Purge LiteSpeed (Purge All) after uploading.
+  1.10.3 The header Sign In can never go missing. (1) The RoboValley header menu is used only with a usable app address: when
+         RV_CONTRIBUTION_APP_URL (or the robovalley_api_base option) is missing or is this website's own address, the theme's own
+         account control stays as it was, and administrators (only them, in wp-admin) get a warning with the value to set, e.g.
+         define( 'RV_CONTRIBUTION_APP_URL', 'https://app.<this domain>' ); (2) If the app's header script does not load (404, the
+         app is down, a blocker) or draws no menu, a plain "Sign In" styled like "Contact Us" takes its place, opens the app's /login
+         and comes back to the page (keeping ?sector=). It is transparent like "Contact Us" (no white fill; its colours are CSS
+         variables --rv-signin-color/-bg/-border/-hover-color/-hover-bg a site theme can set). (3) Small phones (420px and below):
+         the phone Sign In (this fallback and the RoboValley menu's own) takes no width in the theme's header row and sits between
+         the logo and the menu button: a short "Sign In" from 360px, a person icon below. The header fits the screen exactly from
+         320px up; the logo, the menu button and "Contact Us" are untouched. An invisible tap area makes it easy to tap without
+         changing how it looks: 76x48px for "Sign In", 44x48px for the icon, ending where the menu button starts (never over it);
+         clear of the logo from 323px up, over the logo's last 2px at 320px (1px at 321px). The sector pages' script and stylesheet are
+         unchanged: one "Contribute to this sector", next to the heading. Purge LiteSpeed (Purge All) after uploading.
   1.10.2 Long text stays inside its box: a long word, a photo's file name, a link or an email address wraps onto the next line instead
          of sticking out of its card, field, table cell or dialog, on the website's contribution screens (Community Ideas and the portal
          screens, whose stylesheet now ends with the shared rules) and in the built-in Contribute form (0.1.21: a photo's file name in

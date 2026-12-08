@@ -396,12 +396,70 @@ video {
 .rv .adm-table tr:last-child td{border-bottom:0}
 .rv .adm-table td.cell-wrap{overflow-wrap:anywhere;min-width:160px}
 /* Users & Roles (the only admin table with "View as" links): from 1024px every button and pill keeps its words on one line, and so do
-   the cells that hold only text (the date "Joined", "—"); a cell with a pill and a button may stack them. The name and email columns,
+   the cells that hold only text (the date "Joined", "—"); the Moderator pill and button never stack (below). The name and email columns,
    which wrap anywhere, give up the room, and its cells' side padding is 10px instead of 14px, so the table fits a 1366px screen
    with the Verification column too; a table that is still too wide scrolls inside its own box. Phones keep the wrapping. */
 @media (min-width:1024px){.rv .adm-table:has(a[href$="/view"]) :is(.btn,.adm-pill),.rv .adm-table:has(a[href$="/view"]) td:not(.cell-wrap):not(:has(*)){white-space:nowrap}
   .rv .adm-table:has(a[href$="/view"]) td.cell-wrap{min-width:120px}
   .rv .adm-table:has(a[href$="/view"]) :is(th,td){padding-left:10px;padding-right:10px}}
+/* Users & Roles at 1280px: the table fits its card. Emails break only after "@", ".", "_" or "+" (<wbr> points written by the page;
+   a hyphen is one already), never inside a word. "Joined" is the date and the time (td.adm-joined, only on this page), each kept
+   whole. From 1024px the cell asks for its one-line width, and a table gives a cell with a set width its room before the free
+   columns (names, emails): with room (1366px) the date stays on one line; only when the table would not fit its card (1280px) does
+   the time move under the date. */
+.rv .adm-table td.adm-joined>span{white-space:nowrap}
+@media (min-width:1024px){.rv .adm-table td.adm-joined{width:calc(11em + 20px)}}
+/* Users & Roles, Moderator column (owner's spec of 03-12-2026): the "No" / "Yes" pill and the "Make moderator" / "Remove moderator"
+   button always sit side by side on ONE line, 320px to 1920px; neither shrinks nor wraps. A note or an error goes under that line,
+   wrapped to its width, so it never widens the column. The column is never narrower than 230px: from 1280px the name and email
+   columns take the squeeze; from 768px to 1279px the table keeps its columns and scrolls sideways inside its card (.adm-tablewrap),
+   with a smaller button. */
+.rv .moderator-cell{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;white-space:nowrap}
+.rv .moderator-cell>*{flex-shrink:0}
+.rv .moderator-toggle .adm-sub{width:0;min-width:100%;margin:6px 0 0;white-space:normal}
+.rv .adm-table td.col-moderator{min-width:230px;vertical-align:middle}
+/* A role pill wraps only at its spaces (so after " / " too): a hyphenated word such as "in-charge" stays whole, never "in-" / "charge"
+   (users/page.tsx RoleText; the span adds no character, so the role copies as it is). */
+.rv .adm-table td.adm-urole .adm-nobr{white-space:nowrap}
+@media (min-width:768px) and (max-width:1279.98px){.rv .adm-table td.col-moderator .moderator-cell .btn{font-size:12px;padding:6px 12px}}
+/* From 1280px the table fits its card. The Role cell asks for the one-line width of the longest role ("3D printing / fabrication
+   service"), like Joined above, so with room (1366px and up) a role stays on one line; only when the table would not fit its card
+   (1280px) may a long role go onto two lines inside its pill. The cells' sides are 8px (10px from 1024px), so the table still
+   fits a 1280px screen whose page scroll bar takes 15-17px, and names and emails keep their 120px. */
+@media (min-width:1280px){.rv .adm-table td.adm-urole{width:calc(14.4em + 20px)}.rv .adm-table td.adm-urole .adm-pill{white-space:normal}
+  .rv .adm-table:has(tr.adm-urow) :is(th,td){padding-left:8px;padding-right:8px}}
+/* Phones (below 768px): one card per member instead of the table: name, email, a "MODERATOR" row (the label on the left, the pill and
+   the button on the right), the role and verification pills and the join date, then "View as" across the card. The same rows and
+   cells as the table (no second copy of the buttons), laid out as cards. In a card narrower than 300px (a 320-360px phone) the label
+   becomes "MOD." and the button and gap get smaller: still one line. */
+@media (max-width:767.98px){
+  .rv .adm-tablewrap:has(tr.adm-urow){overflow:visible;border:0;border-radius:0;background:none;box-shadow:none}
+  .rv .adm-table:has(tr.adm-urow),.rv .adm-table:has(tr.adm-urow)>tbody{display:block;width:100%}
+  .rv .adm-table:has(tr.adm-urow)>thead{display:none}
+  .rv .adm-table tr.adm-urow{container:ucard/inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow)}
+  .rv .adm-table tbody tr.adm-urow:hover{background:var(--surface)}
+  .rv .adm-table tr.adm-urow>td{display:block;min-width:0;padding:0;border:0}
+  .rv .adm-table tr.adm-urow>td.adm-uname{order:1;flex:1 1 100%;font-weight:700;font-size:1rem}
+  .rv .adm-table tr.adm-urow>td.adm-uemail{order:2;flex:1 1 100%;margin-top:-6px;color:var(--muted);font-size:.85rem}
+  .rv .adm-table tr.adm-urow>td.col-moderator{order:3;flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:4px 0}
+  .rv .adm-table tr.adm-urow>td.col-moderator::before{content:"Moderator";font:700 .72rem var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .rv .adm-table tr.adm-urow>td.col-moderator>:not(.moderator-toggle){flex-basis:100%}
+  .rv .adm-table tr.adm-urow .moderator-toggle{text-align:right}
+  .rv .adm-table tr.adm-urow .moderator-cell .btn{font-size:12px;padding:6px 12px}
+  .rv .adm-table tr.adm-urow>td.adm-urole{order:4}
+  .rv .adm-table tr.adm-urow>td.adm-uverif{order:5}
+  .rv .adm-table tr.adm-urow>td.adm-uverif.none{display:none}
+  .rv .adm-table tr.adm-urow>td:is(.adm-joined,.adm-ujoined){order:6;color:var(--muted);font-size:.8rem;white-space:nowrap}
+  .rv .adm-table tr.adm-urow>td:is(.adm-joined,.adm-ujoined)::before{content:"Joined "}
+  .rv .adm-table tr.adm-urow>td.adm-joined>span+span{display:none}
+  .rv .adm-table tr.adm-urow>td.adm-uview{order:7;flex:1 1 100%;margin-top:4px}
+  .rv .adm-table tr.adm-urow>td.adm-uview>.btn{display:block;width:100%;text-align:center}
+}
+@container ucard (max-width:300px){
+  .rv .adm-table tr.adm-urow>td.col-moderator::before{content:"Mod."}
+  .rv .adm-table tr.adm-urow .moderator-cell{gap:6px}
+  .rv .adm-table tr.adm-urow .moderator-cell .btn{padding:5px 10px}
+}
 .rv .adm-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .rv .adm-table tbody th{text-align:left;font-weight:700;white-space:nowrap}
 .rv .adm-table tr.adm-total th,.rv .adm-table tr.adm-total td{background:var(--bg);font-weight:700}

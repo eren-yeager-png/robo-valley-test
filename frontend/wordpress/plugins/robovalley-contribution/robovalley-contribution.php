@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RoboValley Contribution
  * Description: The Contribution Publishing Workflow on the website: the "Share Your Idea" form ([rv_contribution_form]) and the public "Community Ideas" page ([rv_community_ideas]). A thin shell: the screens are plain HTML, CSS and JavaScript, and all data lives in the RoboValley app (no WordPress tables, no WordPress roles). The Moderator Workspace and the Admin Approval Dashboard are in the app's admin portal.
- * Version: 1.10.2
+ * Version: 1.10.4
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: RoboValley
@@ -52,7 +52,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const RV_CONTRIB_VERSION = '1.10.2';
+const RV_CONTRIB_VERSION = '1.10.4';
 const RV_CONTRIB_OPTION  = 'rv_contrib_setup_version';
 const RV_CONTRIB_SWITCH  = 'rv_contrib_switch_over';
 const RV_CONTRIB_DB_VERSION = '2';            // the version of the settings this plugin keeps (1: up to 1.5.0; 2: from 1.6.0)
@@ -170,6 +170,36 @@ function rv_contrib_app_url() {
 	$u = defined( 'RV_CONTRIBUTION_APP_URL' ) ? (string) RV_CONTRIBUTION_APP_URL : (string) get_option( 'robovalley_api_base', '' );
 	$u = rtrim( trim( $u ), '/' );
 	return preg_match( '#^https?://[A-Za-z0-9.\-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~\-/]*)?$#', $u ) ? $u : '';
+}
+
+/** A web address's host in lower case, without a leading "www." ('' if there is none). */
+function rv_contrib_host( $url ) {
+	$h = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	return 0 === strpos( $h, 'www.' ) ? substr( $h, 4 ) : $h;
+}
+
+/**
+ * 1.10.3: is the app address usable? '' when it is; 'missing' when it is not set; 'website' when it is this website's own address.
+ * The app address must be the RoboValley app's own domain: with the website's address there, the header loaded its script from the
+ * website (which has no such file, 404), so visitors saw no Sign In at all.
+ */
+function rv_contrib_app_url_problem() {
+	$app = rv_contrib_app_url();
+	if ( '' === $app ) {
+		return 'missing';
+	}
+	return rv_contrib_host( $app ) === rv_contrib_host( home_url( '/' ) ) ? 'website' : '';
+}
+
+/** 1.10.3: the value the app address should have here, for the administrators' warning: the RoboValley Landing plugin's app address
+ *  when that is another domain, else app.<this website's domain>. Never used as the address itself. */
+function rv_contrib_expected_app_url() {
+	$site = rv_contrib_host( home_url( '/' ) );
+	$o    = rtrim( trim( (string) apply_filters( 'robovalley_api_base', get_option( 'robovalley_api_base', '' ) ) ), '/' );
+	if ( preg_match( '#^https://[A-Za-z0-9.\-]+(:[0-9]{1,5})?$#', $o ) && rv_contrib_host( $o ) !== $site ) {
+		return $o;
+	}
+	return 'https://app.' . $site;
 }
 
 /**
@@ -397,10 +427,85 @@ add_action(
  * 1.10.1: the same on top of 1.9.1 (one "Contribute to this sector" per sector page). The menu (the app's script 1.2.0) also has
  * "My dashboard" for members, never loads Bootstrap on the website (its own dropdown instead), and its Sign In keeps the
  * Contribute form's chosen sector.
+ * 1.10.3: the Sign In can never go missing. (1) Only with a usable app address (rv_contrib_app_url_problem()): when it is missing or
+ * is this website's own address, the theme's own account control stays as it was and administrators get a warning in wp-admin.
+ * (2) A fallback: if the script does not load (404, the app is down, a blocker) or draws no menu, a plain "Sign In" to the app's
+ * /login takes the menu's place (RV_CONTRIB_SIGNIN_FALLBACK_JS, styled like "Contact Us" by RV_CONTRIB_SIGNIN_FALLBACK_CSS).
  */
 function rv_contrib_header_menu_on() {
-	return '' !== rv_contrib_app_url() && ! is_admin() && ! ( function_exists( 'is_customize_preview' ) && is_customize_preview() );
+	return '' === rv_contrib_app_url_problem() && ! is_admin() && ! ( function_exists( 'is_customize_preview' ) && is_customize_preview() );
 }
+
+/**
+ * 1.10.3: printed just before the app's header script (and marked like it, so optimisers leave it alone). If that script does not
+ * load (its error event) or has drawn no menu two seconds after the page loaded, it puts a plain "Sign In" where the menu goes: after
+ * Astra's "HTML 1" item (one per header row) and, in the phone header, before the menu button, exactly like the script would. The
+ * link opens the app's /login and comes back to this page, keeping ?sector= (and &robot=) as the menu's own Sign In does.
+ */
+const RV_CONTRIB_SIGNIN_FALLBACK_JS = <<<'JS'
+(function () {
+	var app = String(window.RVHeaderMenuApp || "").replace(/\/+$/, ""), done = false;
+	if (!/^https?:\/\/[^\/]+/.test(app)) return;
+	function page() {
+		var p = location.origin + location.pathname, m = /[?&]sector=([a-z0-9,-]{1,700})(?:&|$)/.exec(location.search);
+		if (!m) return p;
+		var s = m[1].split(","), ok = s.length <= 20;
+		for (var i = 0; ok && i < s.length; i++) ok = s[i].length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s[i]) && s.indexOf(s[i]) === i;
+		if (!ok) return p;
+		var r = /[?&]robot=([a-z0-9-]{1,60})(?:&|$)/.exec(location.search);
+		return p + "?sector=" + m[1] + (r && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(r[1]) && s.length === 1 ? "&robot=" + r[1] : "");
+	}
+	function link(phone) {
+		var a = document.createElement("a");
+		a.className = "rv-signin-fallback" + (phone ? " rv-signin-fallback--phone" : "");
+		a.href = app + "/login?returnTo=" + encodeURIComponent(page());
+		a.title = "Sign in / Join";
+		a.textContent = "Sign In";
+		return a;
+	}
+	function show() {
+		if (done || document.querySelector(".rv-header-menu")) return;
+		done = true;
+		var n = 0;
+		Array.prototype.forEach.call(document.querySelectorAll(".rv-account-corner, .site-header a.rv-signin"), function (old) {
+			var item = old.closest(".ast-header-html-1, .site-header-focus-item");
+			var parent = item && item.parentNode ? item.parentNode : old.parentNode;
+			if (!parent || parent.querySelector(":scope > .rv-signin-fallback")) return;
+			parent.insertBefore(link(false), item && item.parentNode ? item.nextSibling : old);
+			n++;
+		});
+		var t = document.querySelector("#ast-mobile-header [data-section='section-header-mobile-trigger']");
+		if (t && t.parentNode) { t.parentNode.insertBefore(link(true), t); n++; }
+		document.documentElement.setAttribute("data-rv-signin-fallback", n ? "shown" : "no-place");
+	}
+	window.addEventListener("error", function (e) { if (e.target && e.target.id === "rv-header-menu-js") show(); }, true);
+	window.addEventListener("load", function () { setTimeout(show, 2000); });
+})();
+JS;
+
+/** 1.10.3: the fallback "Sign In" looks like the menu's own (public/rv-header-menu.css .rv-signin-btn: the theme's "Contact Us" button,
+ *  transparent like it), sized down at Astra's 921px and 544px steps, 12px from its neighbour (6px before the phone menu button).
+ *  Its colours are CSS variables (--rv-signin-color, -bg, -border, -hover-color, -hover-bg) defaulting to that look, so a site theme
+ *  (a dark/light switch) can restyle it by setting them. Small phones (420px and below): the theme's phone header row has no room for
+ *  a full Sign In below 416px (logo 185px + menu button + gaps), so the PHONE Sign In (this fallback and the menu's own, which these
+ *  rules also cover on the website) takes no width in the row (negative margins = its width) and sits in the empty space between the
+ *  logo and the menu button: a short "Sign In" (70px) from 360px, a 32px person icon below (the words stay for screen readers). The
+ *  theme's row then fits the screen exactly; the logo, the menu button and Contact Us are untouched, and so is every width above 420px.
+ *  Touch area: an invisible ::after makes the tap area 48px tall, 76px wide for "Sign In" and 44px for the icon. It ends where the
+ *  menu button starts and never covers the button; nothing looks different. From 323px up it stays clear of the logo; at 320-322px
+ *  (only 42-44px between the logo and the menu button) the icon's 44px reach over the logo's last 2px at 320px, 1px at 321px.
+ *  1.10.4: from 421px to 544px the phone Sign In keeps the theme's 92x42 button; its invisible ::after makes the tap area 48px tall
+ *  (3px above and below the button, its sides on the button's), so it never reaches the logo or the menu button and nothing looks
+ *  different. */
+const RV_CONTRIB_SIGNIN_FALLBACK_CSS = '#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{display:inline-flex;align-items:center;justify-content:center;align-self:center;margin:0 0 0 12px;padding:12px 24px;border:2px solid var(--rv-signin-border,var(--ast-global-color-0,#377a00));border-radius:5px;background:var(--rv-signin-bg,transparent);color:var(--rv-signin-color,var(--ast-global-color-0,#377a00));font-family:"Rubik",sans-serif;font-size:16px;font-weight:500;line-height:1.3;letter-spacing:0;text-transform:capitalize;text-decoration:none;white-space:nowrap;box-shadow:none;transition:all .2s linear}'
+	. '#masthead a.rv-signin-fallback:hover,a.rv-signin-fallback.rv-signin-fallback:hover{color:var(--rv-signin-hover-color,#fff);background:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00));border-color:var(--rv-signin-hover-bg,var(--ast-global-color-1,#2f6a00))}'
+	. '#masthead a.rv-signin-fallback:focus-visible,a.rv-signin-fallback.rv-signin-fallback:focus-visible{outline:2px solid transparent;box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(55,122,0,.6)}'
+	. '#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 6px 0 0}'
+	. '@media (max-width:921px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 24px;font-size:14px}}'
+	. '@media (max-width:544px){#masthead a.rv-signin-fallback,a.rv-signin-fallback.rv-signin-fallback{padding:10px 22px;font-size:14px}}'
+	. '@media (min-width:421px) and (max-width:544px){#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{position:relative}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{content:"";position:absolute;top:-5px;right:-2px;bottom:-5px;left:-2px}}'
+	. '@media (max-width:420px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn){margin:0 -6px 0 -64px;padding:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{position:relative;width:70px;height:40px;padding:0 6px;font-size:13px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{content:"";position:absolute;top:-6px;right:-6px;bottom:-6px;left:-4px}#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -64px}}'
+	. '@media (max-width:359px){#masthead .rv-header-menu.rv-header-menu--phone:has(>a.rv-signin-btn),#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{margin:0 -6px 0 -26px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn,#masthead a.rv-signin-fallback--phone,a.rv-signin-fallback--phone.rv-signin-fallback{width:32px;height:32px;padding:0;font-size:0}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::after,#masthead a.rv-signin-fallback--phone::after,a.rv-signin-fallback--phone.rv-signin-fallback::after{top:-10px;right:-6px;bottom:-10px;left:-10px}#masthead .rv-header-menu.rv-header-menu--phone a.rv-signin-btn::before,#masthead a.rv-signin-fallback--phone::before,a.rv-signin-fallback--phone.rv-signin-fallback::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%274%27/%3E%3Cpath d=%27M4 21a8 8 0 0 1 16 0z%27/%3E%3C/svg%3E") center/contain no-repeat}}';
 add_action(
 	'wp_enqueue_scripts',
 	function () {
@@ -411,6 +516,8 @@ add_action(
 		wp_enqueue_script( 'rv-header-menu', $app . '/rv-header-menu.js', array(), RV_CONTRIB_VERSION, array( 'in_footer' => true, 'strategy' => 'defer' ) );
 		// the app's address for the script, should an optimiser rewrite its tag (then the script cannot read its own address)
 		wp_add_inline_script( 'rv-header-menu', 'window.RVHeaderMenuApp = ' . wp_json_encode( $app ) . ';', 'before' );
+		// 1.10.3: the fallback "Sign In", should the script above not load or draw no menu
+		wp_add_inline_script( 'rv-header-menu', RV_CONTRIB_SIGNIN_FALLBACK_JS, 'before' );
 	}
 );
 add_filter(
@@ -428,7 +535,7 @@ add_action(
 	'wp_head',
 	function () {
 		if ( rv_contrib_header_menu_on() ) {
-			echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}</style>' . "\n";
+			echo '<style id="rv-header-menu-early">.rv-account-corner{display:none!important}' . RV_CONTRIB_SIGNIN_FALLBACK_CSS . '</style>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- fixed CSS
 		}
 	},
 	1
@@ -457,13 +564,32 @@ add_shortcode(
 	}
 );
 
-/* Tell administrators when the app address is missing (visitors see a plain "not available" note). */
+/* Tell administrators when the app address is missing or (1.10.3) is this website's own address, with the value to set. Only in
+   wp-admin and only to administrators (manage_options): visitors never see it. Meanwhile the website keeps the theme's own Sign In
+   (the header script is not loaded) and visitors see a plain "not available" note where a screen needs the app. */
 add_action(
 	'admin_notices',
 	function () {
-		if ( current_user_can( 'manage_options' ) && '' === rv_contrib_app_url() ) {
-			echo '<div class="notice notice-warning"><p>' . esc_html__( 'RoboValley Contribution: the app address is missing (RV_CONTRIBUTION_APP_URL in wp-config.php, as for the current Contribute form).', 'robovalley-contribution' ) . '</p></div>';
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
 		}
+		$problem = rv_contrib_app_url_problem();
+		if ( '' === $problem ) {
+			return;
+		}
+		$expected = rv_contrib_expected_app_url();
+		$now      = 'missing' === $problem
+			? __( 'is not set', 'robovalley-contribution' )
+			/* translators: %s: the address set now */
+			: sprintf( __( 'is %s, this website\'s own address', 'robovalley-contribution' ), rv_contrib_app_url() );
+		$text = sprintf(
+			/* translators: 1: what is set now, 2: the expected address, 3: the line for wp-config.php */
+			__( 'RoboValley Contribution: the app address (RV_CONTRIBUTION_APP_URL) %1$s. It must be the RoboValley app\'s own address: expected %2$s. Set it in wp-config.php: %3$s then purge the page cache (LiteSpeed: Purge All). Until then the header shows the theme\'s own Sign In, not the RoboValley account menu.', 'robovalley-contribution' ),
+			$now,
+			$expected,
+			"define( 'RV_CONTRIBUTION_APP_URL', '" . $expected . "' );"
+		);
+		echo '<div class="notice notice-error" id="rv-contrib-app-url-notice"><p>' . esc_html( $text ) . '</p></div>';
 	}
 );
 
