@@ -97,7 +97,7 @@ describe("site theme plugin: scope", () => {
   });
 
   it("phones: the switch clears the copyright line, and sits 8px or more above the cookie notice and the story card", () => {
-    // Measured (headless Edge, the real SureCookie 1.6.1 box and story card): [width range, box height]; the box's bottom edge
+    // Measured (headless Edge, the real cookie notice and story card): [width range, box height]; the box's bottom edge
     // is 20px (notice) / 73px (card) above the screen's bottom edge. A width between two measured ones takes the taller box.
     const notice: [number, number, number][] = [[320, 345, 335.2], [346, 629, 312.8], [630, 767, 290.4]];
     const card: [number, number, number][] = [[320, 320, 197], [321, 327, 177.7], [328, 380, 173.9], [381, 560, 155.2]];
@@ -126,7 +126,7 @@ describe("site theme plugin: scope", () => {
     for (const v of ["--rh-fg", "--rh-brand", "--rvp-fg", "--rvp-brand", "--rvc-ink", "--rvc-brand", "--rv-animation-fg", "--rvv-text", "--rv-err"]) expect(css).toContain(v + ":");
   });
 
-  it("treats Astra colours 3 and 7 by their live role: 3 is body text (turns light), 7 is the near-black alternate background (stays near-black)", () => {
+  it("treats Astra colours 3 and 7 by their role: 3 is body text (turns light), 7 is the near-black alternate background (stays near-black)", () => {
     const block = all.find((r) => r.selector === `${DARK} #content, ${DARK} #colophon`)!;
     const val = (p: string) => block.decls.find((d) => d.startsWith(p + ":"))!.split(":")[1].trim();
     expect(luminance(val("--ast-global-color-3"))).toBeGreaterThan(0.6);

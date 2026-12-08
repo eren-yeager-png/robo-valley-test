@@ -49,7 +49,7 @@ frontend/
 ├── assets/images/uploads/2026/10/       The 7 Media Library images the homepage uses
 ├── tests/find-a-service/                Browser test scripts for the Find a Service page (Node, no dependencies)
 └── docs/
-    ├── environment.json                 WordPress, PHP, theme and plugin versions: the local site (October) and the live check of 03-12-2026
+    ├── environment.json                 WordPress, PHP, theme and active plugin versions on the local site
     ├── media-manifest.json              Which upload files each page references
     └── screenshots/                     Desktop / tablet / mobile screenshots from the last test run
 ```
