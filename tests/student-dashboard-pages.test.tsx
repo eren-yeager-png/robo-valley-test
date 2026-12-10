@@ -52,7 +52,7 @@ describe("a student's pages show their own records (sample data on a preview cop
     const p = await everyPage();
     expect(p.home).toContain("Welcome, Ananya!");
     expect(p.home).toMatch(/<span class="lab">Learning progress<\/span><span class="val">\d+%<\/span>/);
-    expect(p.home).toContain("Show the numbers"); // every chart has its table
+    expect(p.home).toContain('aria-label="Overall progress '); // "Your progress" (st-charts): the ring replaced the heatmap and weekly charts
     expect(p.projects).toContain("Line-follower robot");
     expect(p.projects).toContain("Smart dustbin");
     expect(p.projects).toContain("Buzzer"); // the plant alarm needs a kit the school's list doesn't have
@@ -81,6 +81,28 @@ describe("a student's pages show their own records (sample data on a preview cop
     expect(k.mentors).toContain("Helping with drone basics.");
     expect(k.mentors).not.toContain("Ravi Kumar"); // assigned to Ananya only
     expect(k.portfolio).not.toContain("Line-follower robot – build log");
+  });
+
+  it("Your progress (st-charts): the ring, totals, newest achievement and next goal are each student's own records, never the other's", async () => {
+    const progress = (home: string) => home.slice(home.indexOf('<section class="dsec st-charts"'), home.indexOf('aria-labelledby="act-h"'));
+    signIn("ananya.student");
+    const a = progress(await html(DashboardHome()));
+    expect(a).toContain('aria-label="Overall progress 82 percent"'); // (6 + 3) of (6 + 5) steps in the two projects she started
+    expect(a).toMatch(/<span class="st-charts__val">9<\/span><span class="st-charts__lab">Steps completed/);
+    expect(a).toMatch(/<span class="st-charts__val">1<\/span><span class="st-charts__lab">Projects finished<\/span><span class="st-charts__hint">of 4 projects/);
+    expect(a).toMatch(/<span class="st-charts__val">3<\/span><span class="st-charts__lab">Certificates earned/);
+    expect(a).toContain("Certificate: ATL Tinkering Club – active member"); // her newest achievement (14 days ago; the result 27, the project 47)
+    expect(a).toContain("Finish Smart dustbin");
+    expect(a).toContain("<b>3 / 5</b> steps");
+    expect(a).toMatch(/href="\/dashboard\/projects#proj-\d+">/);
+    signIn("kiran.student");
+    const k = progress(await html(DashboardHome()));
+    expect(k).toContain('aria-label="Overall progress 33 percent"'); // 2 of 6 steps of the line-follower robot
+    expect(k).toMatch(/<span class="st-charts__val">0<\/span><span class="st-charts__lab">Certificates earned/);
+    expect(k).toContain("Runner-up in RoboCity League – district round"); // his only achievement: a published result
+    expect(k).toContain("Finish Line-follower robot");
+    expect(k).not.toContain("ATL Tinkering Club"); // Ananya's certificate
+    expect(k).not.toContain("82 percent");
   });
 
   it("downloads only through the owner-checked endpoints, and no admin, moderator or other-portal link", async () => {
