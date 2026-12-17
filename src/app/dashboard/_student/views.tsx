@@ -4,10 +4,10 @@ import Link from "next/link";
 import type { Task } from "../../../lib/dashboardData";
 import type { ActivityEvent, DayCell, HomeSummary, Notice, WeekPoint } from "../../../lib/student/analytics";
 import type { CertificateView, ClubView, CompetitionView, DocumentItem, MentorView, ProjectView, WorkSample } from "../../../lib/student/records";
-import { ActivityHeatmap, WeekBars } from "./charts";
 import { DownloadLink, Empty, PageHead, Progress, SampleBadge, StatusPill, fmtDate, fmtSize, plural } from "./parts";
 import StepToggle from "./StepToggle";
 import LiveRefresh from "./LiveRefresh";
+import StCharts from "./st-charts/StCharts";
 
 const CONSENT = "Parent or guardian consent is pending.";
 
@@ -56,11 +56,12 @@ export type HomeProps = {
    */
   consent: { granted: boolean; guardian: string | null } | null;
   projects: ProjectView[]; timeline: ActivityEvent[]; heat: DayCell[]; steps: WeekPoint[]; activeDays: WeekPoint[]; today: string;
+  /** "Your progress": the newest certificate, published competition result or finished project (from activityEvents), or null. */
+  achievement: ActivityEvent | null;
 };
 
 export function StudentHomeView(p: HomeProps) {
   const s = p.summary;
-  const learning = p.projects.filter((x) => x.status !== "not_started").slice(0, 5);
   return (
     <>
       <LiveRefresh />
@@ -113,27 +114,7 @@ export function StudentHomeView(p: HomeProps) {
         </div>
       </section>
 
-      <section className="dsec" aria-labelledby="prog-h">
-        <div className="st-head-row"><h2 id="prog-h">Your progress</h2><span className="st-note">Built only from your own records</span></div>
-        <div className="st-charts">
-          <ActivityHeatmap cells={p.heat} today={p.today} title="Your activity, last 12 weeks" unit={["thing done", "things done"]} />
-          <WeekBars title="Steps completed per week" points={p.steps} unit={["step", "steps"]} note={`${plural(s.stepsCompleted, "step", "steps")} completed in all · ${plural(s.completedProjects, "project", "projects")} finished`} />
-          <WeekBars title="Days active per week" points={p.activeDays} unit={["day", "days"]} fixedMax={7} note="Days you signed in or did something, out of 7" />
-          <div className="st-chart wide">
-            <h3>Learning progress</h3>
-            {learning.length ? (
-              <ul className="st-steps">
-                {learning.map((x) => (
-                  <li key={x.id} style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}><b style={{ fontWeight: 600 }}>{x.title}</b> <StatusPill status={x.status} /> <SampleBadge show={x.isDemo} /></span>
-                    <Progress done={x.done} total={x.total} label={`${x.title} progress`} />
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="st-note">When you start a project, its progress shows here.</p>}
-          </div>
-        </div>
-      </section>
+      <StCharts summary={s} projects={p.projects} lastActivity={p.timeline[0]} achievement={p.achievement} today={p.today} />
 
       <section className="dsec" aria-labelledby="act-h">
         <div className="st-head-row"><h2 id="act-h">Recent activity</h2><Link className="st-link" href="/dashboard/notifications">Notifications</Link></div>

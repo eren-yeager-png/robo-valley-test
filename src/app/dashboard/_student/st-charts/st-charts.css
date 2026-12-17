@@ -1,0 +1,137 @@
+/* "Your progress" (st-charts) on the Student Portal home: StCharts.tsx only. Every rule is scoped to .st-charts (class prefix
+   .st-charts__). Built on the portal's own tokens (--bg, --surface, --line, --fg, --muted, --navy, --teal, --amber: join.css) plus a
+   few of its own accents: blue/teal for progress, purple for the next goal, gold for achievements, each with a light and a dark value
+   (the portal follows the device setting). Text colours meet WCAG AA (4.5:1) on their backgrounds in both modes; the ring, bars and
+   icons are graphics (3:1). Breakpoints: the app's shared 480 / 768 / 1280px (tests/responsive-foundations.test.ts). */
+.rv .st-charts{--stc-blue:#1f5fd0;--stc-teal:var(--teal);--stc-track:#e3e8ee;--stc-card-a:#eef4ff;--stc-card-b:#e8f6f5;
+  --stc-purple:#6b46c1;--stc-purple-soft:#f2edfd;--stc-gold:#e9a21a;--stc-gold-deep:#a86500;--stc-gold-soft:#fdf4de;--stc-cta-a:#2563eb;--stc-cta-b:#4f46e5}
+@media (prefers-color-scheme:dark){.rv .st-charts{--stc-blue:#5b9dff;--stc-track:#26344c;--stc-card-a:#172a4c;--stc-card-b:#12303a;
+  --stc-purple:#a78bfa;--stc-purple-soft:#211b3c;--stc-gold:#f0b23c;--stc-gold-deep:#f6c867;--stc-gold-soft:#2f2410}}
+/* one column of cards (wins over the old grid rule for .st-charts in student.css, which this section no longer uses) */
+.rv .st-charts.dsec{display:flex;flex-direction:column;gap:14px}
+
+.rv .st-charts__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.rv .st-charts__titlebox{display:flex;align-items:center;gap:12px;min-width:0}
+.rv .st-charts__icon{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--stc-cta-a),var(--stc-teal))}
+.rv .st-charts__icon svg{width:22px;height:22px}
+.rv .st-charts__title{font-size:1.25rem;line-height:1.2}
+.rv .st-charts__sub{font-size:.9rem;color:var(--muted);margin:2px 0 0}
+.rv .st-charts__card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+@media (min-width:768px){.rv .st-charts__card{padding:22px 24px}}
+.rv .st-charts h3{margin:0;color:var(--fg);line-height:1.25}
+.rv .st-charts h4{margin:0;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.rv .st-charts p{margin:0}
+
+/* icon colours (the SVGs carry classes, not colours) */
+.rv .st-charts__gold{fill:var(--stc-gold)}
+.rv .st-charts__gold-deep{fill:var(--stc-gold-deep)}
+.rv .st-charts__gold-line{fill:none;stroke:var(--stc-gold);stroke-width:3}
+.rv .st-charts__white{fill:#fff;opacity:.9}
+.rv .st-charts__ring-line{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2}
+.rv .st-charts__shine{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;opacity:.85}
+.rv .st-charts__stop-a{stop-color:var(--stc-blue)}
+.rv .st-charts__stop-b{stop-color:var(--stc-teal)}
+
+/* A) overview: ring | message + bar | tiles, then last active + Continue. Stacked on phones; ring and message side by side from 768px;
+      one row from 1280px (the message keeps at least 260px, the tiles share the rest, so a long hint can't squeeze it). */
+.rv .st-charts__overview{display:grid;gap:18px;background:linear-gradient(135deg,var(--stc-card-a),var(--stc-card-b));grid-template-columns:minmax(0,1fr);grid-template-areas:"ring" "msg" "tiles" "foot"}
+@media (min-width:768px){.rv .st-charts__overview{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ring msg" "tiles tiles" "foot foot";column-gap:24px}}
+@media (min-width:1280px){.rv .st-charts__overview{grid-template-columns:auto minmax(260px,1fr) minmax(0,1.15fr);grid-template-areas:"ring msg tiles" "foot foot foot"}}
+.rv .st-charts__ring{grid-area:ring;justify-self:center;align-self:center;position:relative;width:148px;height:148px}
+.rv .st-charts__ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.rv .st-charts__ring .st-charts__track{fill:none;stroke:var(--stc-track);stroke-width:12}
+.rv .st-charts__ring .st-charts__arc{fill:none;stroke-width:12;stroke-linecap:round;stroke-dasharray:var(--stc-len) var(--stc-len);stroke-dashoffset:var(--stc-off);animation:stc-ring 1s ease-out both}
+@keyframes stc-ring{from{stroke-dashoffset:var(--stc-len)}}
+.rv .st-charts__ring .st-charts__pct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.rv .st-charts__ring .st-charts__pct svg{width:22px;height:22px;transform:none;color:var(--stc-blue)}
+.rv .st-charts__ring .st-charts__pct b{font-size:2rem;font-weight:750;line-height:1;color:var(--fg)}
+.rv .st-charts__ring .st-charts__pct span{font-size:.8rem;color:var(--muted)}
+.rv .st-charts__msg{grid-area:msg;display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0;text-align:center}
+@media (min-width:768px){.rv .st-charts__msg{text-align:left}}
+.rv .st-charts__msg h3{font-size:1.35rem}
+.rv .st-charts__msg p{color:var(--muted)}
+.rv .st-charts__bar{height:12px;border-radius:999px;background:var(--stc-track);overflow:hidden}
+.rv .st-charts__bar i{display:block;height:100%;width:var(--stc-pct);border-radius:inherit;background:linear-gradient(90deg,var(--stc-blue),var(--stc-teal));animation:stc-grow 1s ease-out both}
+@keyframes stc-grow{from{width:0}}
+.rv .st-charts__barline{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 12px;font-size:.9rem;color:var(--muted)}
+@media (min-width:768px){.rv .st-charts__barline{justify-content:flex-start}}
+.rv .st-charts__barline b{color:var(--fg)}
+.rv .st-charts__tiles{grid-area:tiles;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin:0;padding:0;list-style:none;align-self:center}
+@media (min-width:480px){.rv .st-charts__tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rv .st-charts__tile{height:100%;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic val" "ic lab" "ic hint";column-gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;text-decoration:none;min-width:0}
+@media (min-width:480px){.rv .st-charts__tile{grid-template-columns:minmax(0,1fr);grid-template-areas:"ic" "val" "lab" "hint";justify-items:center;text-align:center;row-gap:2px;padding:14px 10px}}
+.rv a.st-charts__tile:hover{border-color:var(--teal)}
+.rv .st-charts__tile svg{grid-area:ic;width:28px;height:28px}
+.rv .st-charts__tile .st-charts__val{grid-area:val;font-size:1.7rem;font-weight:750;line-height:1.1;color:var(--fg)}
+.rv .st-charts__tile .st-charts__lab{grid-area:lab;font-size:.84rem;color:var(--fg);font-weight:600}
+.rv .st-charts__tile .st-charts__hint{grid-area:hint;font-size:.76rem;color:var(--muted);line-height:1.3}
+.rv .st-charts__tile .ic-blue{color:var(--stc-blue)}
+.rv .st-charts__tile .ic-teal{color:var(--teal)}
+.rv .st-charts__tile .ic-purple{color:var(--stc-purple)}
+.rv .st-charts__foot{grid-area:foot;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 16px;border-top:1px solid var(--line);padding-top:16px}
+.rv .st-charts__last{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted)}
+.rv .st-charts__last svg{flex:none;width:20px;height:20px;color:var(--teal)}
+.rv .st-charts__last b{color:var(--fg)}
+/* the section's own button look (the shared .btn keeps its shape; the colours are this section's, white on blue/indigo, 5:1 and up) */
+.rv .st-charts .btn.st-charts__cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-color:transparent;color:#fff;background:linear-gradient(90deg,var(--stc-cta-a),var(--stc-cta-b))}
+.rv .st-charts .btn.st-charts__cta:hover{filter:brightness(1.1)}
+.rv .st-charts .btn.st-charts__cta svg{width:16px;height:16px;flex:none}
+@media (max-width:767.98px){.rv .st-charts .btn.st-charts__cta{width:100%}}
+
+/* B) achievements & milestones: from 768px the recent achievement and the next goal side by side, the milestones (the current
+      project's real steps, whose titles are longer than one word) on their own full-width row below; stacked on phones */
+.rv .st-charts__ach{display:flex;flex-direction:column;gap:16px}
+.rv .st-charts__ach-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.rv .st-charts__ach-title{display:flex;align-items:center;gap:12px;min-width:0}
+.rv .st-charts__ach-title svg{flex:none;width:34px;height:34px}
+.rv .st-charts__ach-title h3{font-size:1.15rem}
+.rv .st-charts__ach-title p{font-size:.88rem;color:var(--muted)}
+.rv .st-charts__link{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;color:var(--fg);font-weight:600;font-size:.9rem;text-decoration:none}
+.rv .st-charts__link:hover{border-color:var(--teal);color:var(--teal)}
+.rv .st-charts__link svg{width:16px;height:16px}
+.rv .st-charts__ach-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:768px){.rv .st-charts__ach-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense}.rv .st-charts__miles{grid-column:1/-1}}
+.rv .st-charts__recent{display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;background:var(--stc-gold-soft);border:1px solid var(--line);min-width:0}
+.rv .st-charts__recent>svg{flex:none;width:58px;height:58px}
+.rv .st-charts__recent .st-charts__txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rv .st-charts__recent b{font-size:1.02rem;color:var(--fg);line-height:1.3;overflow-wrap:anywhere}
+.rv .st-charts__recent .st-charts__what{font-size:.88rem;color:var(--muted)}
+.rv .st-charts__recent .st-charts__when{display:flex;align-items:center;gap:6px;font-size:.84rem;color:var(--muted)}
+.rv .st-charts__recent .st-charts__when svg{width:15px;height:15px}
+.rv .st-charts__recent.is-empty{background:transparent;border-style:dashed}
+.rv .st-charts__recent.is-empty>svg{opacity:.55}
+.rv .st-charts__miles{display:flex;flex-direction:column;gap:12px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.rv .st-charts__miles .st-charts__name{font-size:.95rem;color:var(--fg);font-weight:600;overflow-wrap:anywhere}
+.rv .st-charts__steps{list-style:none;margin:0;padding:0;display:flex;align-items:flex-start}
+.rv .st-charts__steps li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+.rv .st-charts__steps li::before{content:"";position:absolute;top:16px;right:50%;width:100%;height:3px;background:var(--stc-track)}
+.rv .st-charts__steps li:first-child::before{display:none}
+.rv .st-charts__steps li.is-done::before,.rv .st-charts__steps li.is-now::before{background:linear-gradient(90deg,var(--stc-blue),var(--stc-teal))}
+.rv .st-charts__steps .st-charts__dot{position:relative;z-index:1;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.85rem;border:2px solid var(--stc-track);background:var(--surface);color:var(--muted)}
+.rv .st-charts__steps li.is-done .st-charts__dot{border-color:transparent;color:#fff;background:linear-gradient(135deg,var(--stc-cta-a),var(--stc-teal))}
+.rv .st-charts__steps li.is-now .st-charts__dot{border-color:var(--stc-blue);color:var(--stc-blue);box-shadow:0 0 0 4px rgba(37,99,235,.18)}
+.rv .st-charts__steps .st-charts__step-name{display:none}
+@media (min-width:480px){.rv .st-charts__steps .st-charts__step-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.76rem;line-height:1.3;color:var(--muted);padding:0 2px;overflow-wrap:anywhere}
+  .rv .st-charts__steps li.is-now .st-charts__step-name{color:var(--fg);font-weight:600}}
+.rv .st-charts__miles .st-charts__cap{font-size:.88rem;color:var(--muted)}
+.rv .st-charts__miles .st-charts__cap b{color:var(--fg)}
+.rv .st-charts__goal{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:var(--stc-purple-soft);border:1px solid var(--line);border-left:4px solid var(--stc-purple);min-width:0}
+.rv .st-charts__goal>svg{flex:none;width:46px;height:46px;color:var(--stc-purple)}
+.rv .st-charts__goal .st-charts__txt{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rv .st-charts__goal b{font-size:1rem;color:var(--fg);line-height:1.3;overflow-wrap:anywhere}
+.rv .st-charts__goal .st-charts__bar{height:10px}
+.rv .st-charts__goal .st-charts__bar i{background:var(--stc-purple)}
+.rv .st-charts__goal .st-charts__count{font-size:.86rem;color:var(--muted)}
+.rv .st-charts__goal .st-charts__count b{font-size:inherit}
+
+/* C) motivation */
+.rv .st-charts__motivate{display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:linear-gradient(120deg,var(--stc-card-a),var(--stc-purple-soft))}
+@media (min-width:768px){.rv .st-charts__motivate{flex-direction:row;align-items:center}}
+.rv .st-charts__motivate>svg{flex:none;width:48px;height:48px}
+.rv .st-charts__motivate .st-charts__txt{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.rv .st-charts__motivate h3{font-size:1.15rem}
+.rv .st-charts__motivate p{color:var(--muted)}
+
+/* motion, touch */
+@media (prefers-reduced-motion:reduce){.rv .st-charts__ring .st-charts__arc,.rv .st-charts__bar i{animation:none}}
+@media (pointer:coarse){.rv .st-charts .btn,.rv .st-charts__link{min-height:var(--touch)}}

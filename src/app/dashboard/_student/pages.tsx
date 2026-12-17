@@ -44,6 +44,7 @@ export async function studentHomePage(a: Account, dash: RoleDashboard) {
       summary={A.homeSummary(r)} projects={r.projects} timeline={events.slice(0, 8)} today={today}
       heat={A.dailyGrid(events.map((e) => e.day), today)} steps={A.weeklyCounts(stepDays, today)}
       activeDays={A.activeDaysPerWeek([...events.map((e) => e.day), ...r.signIns.map(A.dayOf)], today)}
+      achievement={events.find((e) => e.kind === "certificate" || e.kind === "result" || e.kind === "project") ?? null}
     />
   );
 }
