@@ -37,12 +37,32 @@ describe("B3: the .rv-rt block", () => {
   });
   it("is defined once: no other stylesheet or plugin file of ours has an .rv-rt rule, an 880px width or an inline width", () => {
     const files = [...walk("frontend/wordpress/plugins"), ...walk("public"), "frontend/wordpress/additional-css.css"].filter((f) => /\.(css|php|html|js)$/.test(f));
+    // The RoboValley Site Theme plugin re-colours .rv-rt in dark mode only: those rules sit under html[data-rv-theme="dark"]
+    // and may set colours only (never a width, a margin or any other layout), so the block is still defined once.
+    const COLOURS_ONLY = /^(color|color-scheme|background|background-color|border-color|border-(top|right|bottom|left)-color)$/;
+    const darkRule = /html\[data-rv-theme="dark"\][^{}]*\{([^{}]*)\}/g;
+    let darkRtRules = 0;
     for (const f of files) {
-      const t = read(f).replace(/\/\*[\s\S]*?\*\//g, ""); // rules, not mentions in comments
+      let t = read(f).replace(/\/\*[\s\S]*?\*\//g, ""); // rules, not mentions in comments
+      if (f.replace(/\\/g, "/").endsWith("robovalley-site-theme/assets/site-theme.css")) {
+        t = t.replace(darkRule, (rule, body: string) => {
+          const selector = rule.slice(0, rule.indexOf("{"));
+          if (!/\.rv-rt\b/.test(selector)) return rule;
+          // every selector in the list must be dark-scoped: split on commas outside :is(...) / [...] and check each part
+          const parts: string[] = []; let depth = 0, cur = "";
+          for (const ch of selector) { if ("([".includes(ch)) depth++; if (")]".includes(ch)) depth--; if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch; }
+          parts.push(cur);
+          if (!parts.every((p) => p.trim().startsWith('html[data-rv-theme="dark"]'))) return rule; // left in, so the check below fails
+          darkRtRules++;
+          for (const decl of body.split(";").map((d) => d.trim()).filter(Boolean)) expect(decl.split(":")[0].trim(), rule).toMatch(COLOURS_ONLY);
+          return "";
+        });
+      }
       if (!f.replace(/\\/g, "/").endsWith("rv-contribution-v2/assets/rv-site.css")) expect(t, f).not.toMatch(/\.rv-rt\b[^{};]*\{/); // a rule, not a mention in a comment
       if (!f.replace(/\\/g, "/").endsWith("rv-contribution-v2/assets/rv-site.css")) expect(t, f).not.toMatch(/880px/); // the width is set in rv-site.css only
       expect(t, f).not.toMatch(/class="[^"]*\brv-rt\b[^"]*"[^>]*style=/);
     }
+    expect(darkRtRules).toBeGreaterThan(0); // the exemption above is in use, so it can't silently cover nothing
   });
 });
 
